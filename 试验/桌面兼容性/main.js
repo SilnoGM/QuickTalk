@@ -6,6 +6,20 @@ const { spawn } = require("node:child_process");
 let mainWindow;
 let runtimeAssetsDir;
 let lastTarget = null;
+let win32 = null;
+
+if (process.platform === "win32") {
+  try {
+    const koffi = require("koffi");
+    const user32 = koffi.load("user32.dll");
+    win32 = {
+      allowForeground: user32.func("bool __stdcall AllowSetForegroundWindow(uint32_t)"),
+      setForeground: user32.func("bool __stdcall SetForegroundWindow(intptr_t)"),
+    };
+  } catch (error) {
+    console.error("koffi windows api unavailable", error);
+  }
+}
 
 function materializeAssets() {
   runtimeAssetsDir = path.join(app.getPath("temp"), "quicktalk-spike-assets");
@@ -115,6 +129,7 @@ app.whenReady().then(async () => {
       arch: process.arch,
       electron: process.versions.electron,
       node: process.versions.node,
+      koffiWin32: Boolean(win32),
     };
     try {
       const buffer = fs.readFileSync(assetPath("test-image.png"));
@@ -233,6 +248,19 @@ ipcMain.handle("spike:capture-foreground", async () => {
 });
 ipcMain.handle("spike:restore-paste", async () => {
   if (!lastTarget) return { ok: false, error: "尚未记录目标窗口" };
+
+  // Electron 当前是前台进程，先授予前台权限并直接激活目标窗口；
+  // 这一步必须在隐藏面板之前执行，否则 Electron 已失去前台权限。
+  if (process.platform === "win32" && win32) {
+    try {
+      win32.allowForeground(0xffffffff);
+      const activated = win32.setForeground(BigInt(lastTarget.hwnd));
+      console.log("win32 setForeground", activated, lastTarget.hwnd);
+    } catch (error) {
+      console.error("win32 foreground failed", error);
+    }
+  }
+
   if (mainWindow) {
     mainWindow.hide();
     await new Promise((resolve) => setTimeout(resolve, 250));
