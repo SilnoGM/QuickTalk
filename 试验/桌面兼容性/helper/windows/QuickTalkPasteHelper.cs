@@ -21,6 +21,12 @@ internal static class Program
     private static extern void SwitchToThisWindow(IntPtr hWnd, bool fAltTab);
 
     [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsZoomed(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     [DllImport("user32.dll")]
@@ -181,7 +187,12 @@ internal static class Program
             AttachThreadInput(currentThread, targetThread, true);
         }
 
-        ShowWindow(hwnd, SW_RESTORE);
+        bool wasIconic = IsIconic(hwnd);
+        bool wasZoomed = IsZoomed(hwnd);
+        if (wasIconic)
+        {
+            ShowWindow(hwnd, SW_RESTORE);
+        }
         SetForegroundWindow(hwnd);
 
         for (int i = 0; i < 20 && GetForegroundWindow() != hwnd; i++)
@@ -201,10 +212,16 @@ internal static class Program
         bool isForeground = GetForegroundWindow() == hwnd;
         bool focusRestored = false;
 
+        if (isForeground)
+        {
+            // 等窗口激活/布局稳定后再恢复输入控件焦点。
+            Thread.Sleep(300);
+        }
+
         if (isForeground && focusHwnd != IntPtr.Zero && targetThread != 0)
         {
             SetFocus(focusHwnd);
-            Thread.Sleep(100);
+            Thread.Sleep(200);
 
             var info = new GUITHREADINFO { cbSize = Marshal.SizeOf(typeof(GUITHREADINFO)) };
             GetGUIThreadInfo(targetThread, ref info);
@@ -238,11 +255,13 @@ internal static class Program
         }
 
         Console.WriteLine(
-            "isForeground={0} focusRestored={1} foreground={2} target={3}",
+            "isForeground={0} focusRestored={1} foreground={2} target={3} iconic={4} zoomed={5}",
             isForeground,
             focusRestored,
             GetForegroundWindow(),
-            hwnd
+            hwnd,
+            wasIconic,
+            wasZoomed
         );
 
         if (!isForeground)
@@ -251,9 +270,10 @@ internal static class Program
             return false;
         }
 
-        Thread.Sleep(350);
+        // 浏览器/聊天窗口从最大化/最小化切换后布局需要时间，等稳定再粘贴。
+        Thread.Sleep(600);
         Paste();
-        Thread.Sleep(200);
+        Thread.Sleep(300);
         return true;
     }
 

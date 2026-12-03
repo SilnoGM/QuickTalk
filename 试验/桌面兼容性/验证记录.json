@@ -170,12 +170,12 @@
       "autoPasteOnWin10": "通过",
       "focusRestoreToOtherApp": "未通过（待复测）"
     },
-    "note": "macOS/Win10 当前前台输入框自动粘贴通过；真实聊天窗口焦点恢复改用 Electron 前台进程调用 Win32 API，待复测。",
+    "note": "macOS/Win10 当前前台输入框自动粘贴通过；真实聊天/浏览器窗口焦点恢复仍在调试（窗口状态 + 前台锁）。",
     "realChatWindowFocusRestore": {
       "result": "未通过",
       "testedAt": "2026-12-03",
       "detail": "焦点切回目标窗口，但未成功粘贴",
-      "note": "第四次复测：前台锁仍使目标窗口未保持前台。已改为 Electron 主进程（当前前台）通过 Koffi 调用 AllowSetForegroundWindow + SetForegroundWindow，再隐藏面板并让 helper 聚焦/粘贴；打包自测 koffiWin32=true，待真实聊天窗口复测。"
+      "note": "第五次复测（浏览器）：窗口从最大化被缩小，光标闪烁但未粘贴。已定位为 helper 无条件 ShowWindow(SW_RESTORE) 导致取消最大化；已改为仅在最小化时恢复，并延长激活/聚焦/粘贴等待。待复测。"
     }
   }
 }
