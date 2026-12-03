@@ -3,9 +3,18 @@ const path = require("node:path");
 const fs = require("node:fs");
 
 let mainWindow;
+let runtimeAssetsDir;
+
+function materializeAssets() {
+  runtimeAssetsDir = path.join(app.getPath("temp"), "quicktalk-spike-assets");
+  fs.mkdirSync(runtimeAssetsDir, { recursive: true });
+  for (const name of ["test-image.png", "test-video.mp4", "test-hevc.mov", "test-file.txt"]) {
+    fs.copyFileSync(path.join(__dirname, "assets", name), path.join(runtimeAssetsDir, name));
+  }
+}
 
 function assetPath(name) {
-  return path.join(__dirname, "assets", name);
+  return path.join(runtimeAssetsDir || path.join(__dirname, "assets"), name);
 }
 
 function createWindow() {
@@ -27,6 +36,8 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  materializeAssets();
+
   if (process.argv.includes("--self-test")) {
     const os = require("node:os");
     const result = {
@@ -110,8 +121,8 @@ ipcMain.handle("spike:copy-value", async (_event, text) => {
 ipcMain.on("spike:drag", (event, fileName) => {
   const file = assetPath(fileName);
   if (!fs.existsSync(file)) return;
-  event.sender.startDrag({
-    files: [file],
-    icon: assetPath("test-image.png"),
-  });
+  const item = { files: [file] };
+  // macOS 要求 icon 非空；Windows 下不传 icon，避免 ICO/路径差异干扰拖拽。
+  if (process.platform === "darwin") item.icon = assetPath("test-image.png");
+  event.sender.startDrag(item);
 });
