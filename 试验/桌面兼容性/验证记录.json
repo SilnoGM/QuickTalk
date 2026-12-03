@@ -163,13 +163,13 @@
     "macOS": {
       "trusted": true,
       "autoPasteToFocusedInput": "通过",
-      "focusRestoreToOtherApp": "未测"
+      "focusRestoreToOtherApp": "部分通过：helper 直接激活 TextEdit 并 Cmd+V 成功"
     },
     "windows": {
       "helperCompiled": true,
       "autoPasteOnWin10": "通过",
       "focusRestoreToOtherApp": "未测"
     },
-    "note": "macOS 与 Win10 的当前前台输入框自动粘贴均已通过；焦点恢复到其他聊天应用尚未实现。"
+    "note": "当前前台输入框自动粘贴 macOS/Win10 通过；macOS helper activate-paste 对 TextEdit 通过；Electron 记录目标窗口成功；真实聊天窗口完整链路与 Windows activate <hwnd> 仍待测。"
   }
 }

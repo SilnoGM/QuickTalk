@@ -150,6 +150,19 @@
       </section>
 
       <section class="card" style="margin-top: 16px;">
+        <h2>焦点恢复</h2>
+        <div class="row">
+          <button id="capture-target">3 秒后记录前台窗口</button>
+          <button id="restore-paste">恢复并粘贴</button>
+          <span id="target-info" class="muted small">尚未记录目标窗口</span>
+        </div>
+        <div class="muted small" style="margin-top: 8px;">
+          测试步骤：复制测试文本 → 点“3 秒后记录前台窗口” → 立刻切到 TextEdit/记事本 → 回到本窗口 → 点“恢复并粘贴”。目标窗口应被激活并自动粘贴。
+        </div>
+        <div id="restore-status" class="status muted"></div>
+      </section>
+
+      <section class="card" style="margin-top: 16px;">
         <h2>兼容性记录</h2>
         <table>
           <thead>
@@ -284,6 +297,42 @@
           helperStatus.textContent = result.ok
             ? `helper 已发送粘贴：${result.stdout || "ok"}`
             : `helper 粘贴失败：${result.error || result.stderr || result.code}`;
+        });
+
+        const restoreStatus = document.getElementById("restore-status");
+        const targetInfo = document.getElementById("target-info");
+
+        document.getElementById("capture-target").addEventListener("click", () => {
+          let left = 3;
+          restoreStatus.className = "status muted";
+          restoreStatus.textContent = `${left} 秒后记录前台窗口，请立刻切到目标应用`;
+          const timer = setInterval(async () => {
+            left -= 1;
+            if (left > 0) {
+              restoreStatus.textContent = `${left} 秒后记录前台窗口，请立刻切到目标应用`;
+              return;
+            }
+            clearInterval(timer);
+            const result = await window.spike.captureForeground();
+            if (result.ok) {
+              targetInfo.textContent = `${result.target.name || "(未命名)"} · pid=${result.target.pid}${result.target.bundleId ? ` · ${result.target.bundleId}` : ""}`;
+              restoreStatus.className = "status ok";
+              restoreStatus.textContent = "已记录目标窗口，回到本窗口点“恢复并粘贴”。";
+            } else {
+              restoreStatus.className = "status fail";
+              restoreStatus.textContent = `记录失败：${result.helper?.error || result.helper?.stderr || "未识别前台窗口"}`;
+            }
+          }, 1000);
+        });
+
+        document.getElementById("restore-paste").addEventListener("click", async () => {
+          restoreStatus.className = "status muted";
+          restoreStatus.textContent = "正在恢复目标窗口并粘贴…";
+          const result = await window.spike.restorePaste();
+          restoreStatus.className = result.ok ? "status ok" : "status fail";
+          restoreStatus.textContent = result.ok
+            ? `已恢复并发送粘贴：${result.stdout || "ok"}`
+            : `恢复/粘贴失败：${result.error || result.stderr || result.code}`;
         });
 
         for (const [id, file] of [

@@ -20,6 +20,39 @@ func paste() {
     up?.post(tap: .cghidEventTap)
 }
 
+func foregroundJSON() {
+    let app = NSWorkspace.shared.frontmostApplication
+    let info: [String: Any] = [
+        "pid": app?.processIdentifier ?? 0,
+        "bundleId": app?.bundleIdentifier ?? "",
+        "name": app?.localizedName ?? "",
+    ]
+    if let data = try? JSONSerialization.data(withJSONObject: info),
+       let text = String(data: data, encoding: .utf8) {
+        print(text)
+    } else {
+        print("{}")
+    }
+}
+
+func activateAndPaste(pidString: String) {
+    guard let pidValue = Int32(pidString) else {
+        fputs("invalid pid\n", stderr)
+        exit(2)
+    }
+    guard let app = NSRunningApplication(processIdentifier: pid_t(pidValue)) else {
+        fputs("application not found\n", stderr)
+        exit(3)
+    }
+    if !app.activate(options: [.activateIgnoringOtherApps]) {
+        fputs("activate failed\n", stderr)
+        exit(4)
+    }
+    usleep(250_000)
+    paste()
+    print("ok")
+}
+
 let args = CommandLine.arguments
 let command = args.count > 1 ? args[1] : ""
 
@@ -30,7 +63,9 @@ case "paste":
 case "trusted":
     print(isTrusted() ? "true" : "false")
 case "foreground":
-    print(NSWorkspace.shared.frontmostApplication?.localizedName ?? "")
+    foregroundJSON()
+case "activate-paste":
+    activateAndPaste(pidString: args.count > 2 ? args[2] : "")
 default:
-    print("usage: QuickTalkPasteHelper paste|trusted|foreground")
+    print("usage: QuickTalkPasteHelper paste|trusted|foreground|activate-paste <pid>")
 }

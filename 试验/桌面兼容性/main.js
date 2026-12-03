@@ -5,6 +5,7 @@ const { spawn } = require("node:child_process");
 
 let mainWindow;
 let runtimeAssetsDir;
+let lastTarget = null;
 
 function materializeAssets() {
   runtimeAssetsDir = path.join(app.getPath("temp"), "quicktalk-spike-assets");
@@ -28,14 +29,14 @@ function helperPath() {
   return path.join(base, "macos", "QuickTalkPasteHelper");
 }
 
-function runHelper(command) {
+function runHelper(command, args = []) {
   return new Promise((resolve) => {
     const helper = helperPath();
     if (!fs.existsSync(helper)) {
       resolve({ ok: false, error: "helper not found", path: helper, command });
       return;
     }
-    const child = spawn(helper, [command], { windowsHide: true });
+    const child = spawn(helper, [command, ...args], { windowsHide: true });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (data) => {
@@ -58,6 +59,22 @@ function runHelper(command) {
       });
     });
   });
+}
+
+function parseForeground(result) {
+  if (!result.ok || !result.stdout) return null;
+  if (process.platform === "darwin") {
+    try {
+      const info = JSON.parse(result.stdout);
+      if (!info.pid) return null;
+      return { pid: info.pid, bundleId: info.bundleId, name: info.name };
+    } catch {
+      return null;
+    }
+  }
+  const match = result.stdout.match(/^hwnd=(\d+) pid=(\d+) title=(.*)$/s);
+  if (!match) return null;
+  return { hwnd: match[1], pid: match[2], name: match[3] };
 }
 
 function createWindow() {
@@ -191,6 +208,20 @@ ipcMain.handle("spike:helper-info", () => ({
   exists: fs.existsSync(helperPath()),
   platform: process.platform,
 }));
+ipcMain.handle("spike:capture-foreground", async () => {
+  const result = await runHelper("foreground");
+  const target = parseForeground(result);
+  if (target) lastTarget = target;
+  return { ok: Boolean(target), target, helper: result };
+});
+ipcMain.handle("spike:restore-paste", async () => {
+  if (!lastTarget) return { ok: false, error: "尚未记录目标窗口" };
+  if (process.platform === "darwin") {
+    return runHelper("activate-paste", [String(lastTarget.pid)]);
+  }
+  return runHelper("activate", [String(lastTarget.hwnd)]);
+});
+ipcMain.handle("spike:target-info", () => lastTarget);
 
 ipcMain.on("spike:drag", (event, fileName) => {
   const file = assetPath(fileName);
