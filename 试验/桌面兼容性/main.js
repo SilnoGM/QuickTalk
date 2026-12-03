@@ -72,14 +72,18 @@ function parseForeground(result) {
       return null;
     }
   }
-  const match = result.stdout.match(/^hwnd=(\d+) pid=(\d+) thread=(\d+) focus=(\d+) title=(.*)$/s);
+  const match = result.stdout.match(
+    /^hwnd=(\d+) pid=(\d+) thread=(\d+) focus=(\d+) cursorX=(-?\d+) cursorY=(-?\d+) title=(.*)$/s,
+  );
   if (!match) return null;
   return {
     hwnd: match[1],
     pid: match[2],
     threadId: match[3],
     focusHwnd: match[4],
-    name: match[5],
+    cursorX: match[5],
+    cursorY: match[6],
+    name: match[7],
   };
 }
 
@@ -229,6 +233,8 @@ ipcMain.handle("spike:restore-paste", async () => {
     String(lastTarget.hwnd),
     String(lastTarget.focusHwnd || 0),
     String(lastTarget.threadId || 0),
+    String(lastTarget.cursorX ?? -1),
+    String(lastTarget.cursorY ?? -1),
   ]);
 });
 ipcMain.handle("spike:target-info", () => lastTarget);

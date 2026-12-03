@@ -170,12 +170,12 @@
       "autoPasteOnWin10": "通过",
       "focusRestoreToOtherApp": "未通过（待复测）"
     },
-    "note": "macOS/Win10 当前前台输入框自动粘贴通过；真实聊天窗口焦点恢复初次未成功粘贴，已修复输入控件焦点恢复，待复测。",
+    "note": "macOS/Win10 当前前台输入框自动粘贴通过；真实聊天窗口焦点恢复两次尝试未成功，已加鼠标落点点击兜底，待复测。",
     "realChatWindowFocusRestore": {
       "result": "未通过",
       "testedAt": "2026-12-03",
       "detail": "焦点切回目标窗口，但未成功粘贴",
-      "note": "已修复：记录 hwndFocus/threadId，恢复时 AttachThreadInput + SetFocus 后发送 Ctrl+V；待复测。"
+      "note": "焦点切回但未粘贴；第一次修复用 AttachThreadInput + SetFocus，仍无光标；已增加记录鼠标落点并在目标 pid 内模拟点击，再发 Ctrl+V，待复测。"
     }
   }
 }

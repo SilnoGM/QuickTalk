@@ -29,6 +29,25 @@ internal static class Program
     [DllImport("kernel32.dll")]
     private static extern uint GetCurrentThreadId();
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(POINT point);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out POINT point);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetCursorPos(int x, int y);
+
+    [DllImport("user32.dll")]
+    private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int x;
+        public int y;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct RECT
     {
@@ -83,6 +102,8 @@ internal static class Program
     private const ushort VK_CONTROL = 0x11;
     private const ushort VK_V = 0x56;
     private const int SW_RESTORE = 9;
+    private const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
+    private const uint MOUSEEVENTF_LEFTUP = 0x0004;
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
@@ -121,17 +142,27 @@ internal static class Program
         GetGUIThreadInfo(threadId, ref info);
         var title = new StringBuilder(512);
         GetWindowText(hwnd, title, title.Capacity);
+        POINT cursor;
+        GetCursorPos(out cursor);
         return string.Format(
-            "hwnd={0} pid={1} thread={2} focus={3} title={4}",
+            "hwnd={0} pid={1} thread={2} focus={3} cursorX={4} cursorY={5} title={6}",
             hwnd,
             pid,
             threadId,
             info.hwndFocus,
+            cursor.x,
+            cursor.y,
             title
         );
     }
 
-    private static bool ActivateAndPaste(IntPtr hwnd, IntPtr focusHwnd, uint targetThread)
+    private static bool ActivateAndPaste(
+        IntPtr hwnd,
+        IntPtr focusHwnd,
+        uint targetThread,
+        int cursorX,
+        int cursorY
+    )
     {
         ShowWindow(hwnd, SW_RESTORE);
         if (!SetForegroundWindow(hwnd))
@@ -151,6 +182,23 @@ internal static class Program
             AttachThreadInput(currentThread, targetThread, true);
             SetFocus(focusHwnd);
             AttachThreadInput(currentThread, targetThread, false);
+        }
+
+        // 某些聊天窗口的输入区不是标准控件，SetFocus 不生效；用记录时的鼠标落点补一次点击。
+        uint targetPid;
+        GetWindowThreadProcessId(hwnd, out targetPid);
+        if (cursorX >= 0 && cursorY >= 0)
+        {
+            POINT point = new POINT { x = cursorX, y = cursorY };
+            IntPtr hit = WindowFromPoint(point);
+            uint hitPid;
+            GetWindowThreadProcessId(hit, out hitPid);
+            if (hitPid == targetPid)
+            {
+                SetCursorPos(cursorX, cursorY);
+                mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
+                mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero);
+            }
         }
 
         Thread.Sleep(350);
@@ -176,18 +224,20 @@ internal static class Program
             case "activate":
                 if (args.Length < 2)
                 {
-                    Console.Error.WriteLine("usage: QuickTalkPasteHelper activate <hwnd> [focusHwnd] [threadId]");
+                    Console.Error.WriteLine("usage: QuickTalkPasteHelper activate <hwnd> [focusHwnd] [threadId] [cursorX] [cursorY]");
                     return 2;
                 }
                 IntPtr hwnd = new IntPtr(long.Parse(args[1]));
                 IntPtr focus = args.Length > 2 ? new IntPtr(long.Parse(args[2])) : IntPtr.Zero;
                 uint thread = args.Length > 3 ? uint.Parse(args[3]) : 0;
-                if (!ActivateAndPaste(hwnd, focus, thread)) return 3;
-                Console.WriteLine("ok hwnd={0} focus={1}", hwnd, focus);
+                int cursorX = args.Length > 4 ? int.Parse(args[4]) : -1;
+                int cursorY = args.Length > 5 ? int.Parse(args[5]) : -1;
+                if (!ActivateAndPaste(hwnd, focus, thread, cursorX, cursorY)) return 3;
+                Console.WriteLine("ok hwnd={0} focus={1} cursor={2},{3}", hwnd, focus, cursorX, cursorY);
                 return 0;
 
             default:
-                Console.WriteLine("usage: QuickTalkPasteHelper paste|foreground|activate <hwnd> [focusHwnd] [threadId]");
+                Console.WriteLine("usage: QuickTalkPasteHelper paste|foreground|activate <hwnd> [focusHwnd] [threadId] [cursorX] [cursorY]");
                 return 0;
         }
     }
