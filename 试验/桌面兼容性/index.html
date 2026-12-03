@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QuickTalk 桌面兼容性试验</title>
+    <style>
+      :root {
+        --primary: #2563eb;
+        --bg: #f8fafc;
+        --panel: #ffffff;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --muted: #64748b;
+        --success: #16a34a;
+        --danger: #dc2626;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      header {
+        padding: 18px 24px 12px;
+        border-bottom: 1px solid var(--border);
+        background: var(--panel);
+      }
+      h1 { margin: 0 0 6px; font-size: 20px; }
+      .muted { color: var(--muted); font-size: 13px; line-height: 1.6; }
+      main { padding: 18px 24px 28px; max-width: 1100px; margin: 0 auto; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 16px;
+      }
+      .card h2 { margin: 0 0 10px; font-size: 15px; }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      button {
+        border: 1px solid var(--border);
+        background: #fff;
+        color: var(--text);
+        border-radius: 6px;
+        padding: 8px 12px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+      button:active { transform: translateY(1px); }
+      .drag-card {
+        border: 1px dashed #94a3b8;
+        border-radius: 8px;
+        padding: 14px;
+        margin-top: 10px;
+        cursor: grab;
+        background: #f8fafc;
+      }
+      .drag-card:active { cursor: grabbing; }
+      .drag-card strong { display: block; margin-bottom: 4px; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+      .status { margin-top: 10px; font-size: 13px; min-height: 20px; }
+      .ok { color: var(--success); }
+      .fail { color: var(--danger); }
+      table { width: 100%; border-collapse: collapse; font-size: 12px; }
+      th, td { border: 1px solid var(--border); padding: 6px; text-align: left; vertical-align: top; }
+      th { background: #f1f5f9; font-weight: 600; }
+      select { font-size: 12px; padding: 4px; border: 1px solid var(--border); border-radius: 4px; }
+      .hint { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.6; }
+      .small { font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>QuickTalk 桌面兼容性试验</h1>
+      <div class="muted">
+        用于验证剪贴板、文件拖拽、置顶窗口和目标聊天软件兼容性。请使用测试账号/草稿，不要发送真实客户消息。
+      </div>
+      <div id="env" class="mono" style="margin-top: 8px;"></div>
+    </header>
+
+    <main>
+      <div class="hint">
+        <strong>测试顺序：</strong>
+        1）点击“复制测试图片”；2）切到目标聊天窗口输入框，按 Ctrl/Cmd+V；3）回到本窗口，拖动下方文件到目标窗口；
+        4）在表格中记录结果；5）点击“复制验证结果”保存 JSON。
+      </div>
+
+      <div class="grid" style="margin-top: 16px;">
+        <section class="card">
+          <h2>剪贴板与窗口</h2>
+          <div class="row">
+            <button class="primary" id="copy-image">复制测试图片</button>
+            <button id="copy-text">复制测试文本</button>
+            <button id="toggle-top">切换置顶</button>
+          </div>
+          <div id="clip-status" class="status muted"></div>
+          <div class="muted small" style="margin-top: 10px;">
+            图片复制后，先在目标输入框按一次 Ctrl/Cmd+V；不要按发送键。
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>拖拽测试</h2>
+          <div id="drag-image" class="drag-card" draggable="true">
+            <strong>拖动：测试图片</strong>
+            <span class="muted small">test-image.png</span>
+          </div>
+          <div id="drag-video" class="drag-card" draggable="true">
+            <strong>拖动：测试视频</strong>
+            <span class="muted small">test-video.mp4</span>
+          </div>
+          <div id="drag-hevc" class="drag-card" draggable="true">
+            <strong>拖动：HEVC 视频</strong>
+            <span class="muted small">test-hevc.mov</span>
+          </div>
+          <div id="drag-file" class="drag-card" draggable="true">
+            <strong>拖动：测试文件</strong>
+            <span class="muted small">test-file.txt</span>
+          </div>
+          <div id="drag-status" class="status muted"></div>
+        </section>
+      </div>
+
+      <section class="card" style="margin-top: 16px;">
+        <h2>兼容性记录</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>目标应用</th>
+              <th>图片粘贴</th>
+              <th>视频拖拽</th>
+              <th>文件拖拽</th>
+              <th>焦点/粘贴稳定性</th>
+              <th>复制兜底</th>
+            </tr>
+          </thead>
+          <tbody id="matrix-body"></tbody>
+        </table>
+        <div class="row" style="margin-top: 12px;">
+          <button id="copy-result" class="primary">复制验证结果</button>
+          <button id="reset">重置表格</button>
+        </div>
+        <div id="result-status" class="status muted"></div>
+      </section>
+    </main>
+
+    <script>
+      const apps = [
+        "Facebook 网页",
+        "Meta Business Suite 网页",
+        "LINE 桌面",
+        "微信桌面",
+        "企业微信桌面",
+      ];
+      const columns = ["图片粘贴", "视频拖拽", "文件拖拽", "焦点/粘贴稳定性", "复制兜底"];
+      const values = ["未测", "通过", "失败", "不适用"];
+
+      function selectHtml(app, col) {
+        return `<select data-app="${app}" data-col="${col}">${values
+          .map((v) => `<option value="${v}">${v}</option>`)
+          .join("")}</select>`;
+      }
+
+      function renderMatrix() {
+        const body = document.getElementById("matrix-body");
+        body.innerHTML = apps
+          .map(
+            (app) =>
+              `<tr><td>${app}</td>${columns
+                .map((col) => `<td>${selectHtml(app, col)}</td>`)
+                .join("")}</tr>`,
+          )
+          .join("");
+      }
+
+      function collect() {
+        const rows = [];
+        for (const app of apps) {
+          const row = { app };
+          for (const col of columns) {
+            const el = document.querySelector(`select[data-app="${app}"][data-col="${col}"]`);
+            row[col] = el ? el.value : "未测";
+          }
+          rows.push(row);
+        }
+        return {
+          capturedAt: new Date().toISOString(),
+          env: window.__spikeEnv || null,
+          results: rows,
+        };
+      }
+
+      window.addEventListener("DOMContentLoaded", async () => {
+        renderMatrix();
+        window.__spikeEnv = await window.spike.info();
+        document.getElementById("env").textContent =
+          `${window.__spikeEnv.platform} / ${window.__spikeEnv.arch} · Electron ${window.__spikeEnv.versions.electron} · Node ${window.__spikeEnv.versions.node}`;
+
+        document.getElementById("copy-image").addEventListener("click", async () => {
+          const result = await window.spike.copyImage();
+          document.getElementById("clip-status").className = result.ok ? "status ok" : "status fail";
+          document.getElementById("clip-status").textContent = result.ok
+            ? `图片已复制（${result.bytes} 字节），请到目标输入框粘贴。`
+            : `复制失败：${result.error}`;
+        });
+
+        document.getElementById("copy-text").addEventListener("click", async () => {
+          const result = await window.spike.copyText();
+          document.getElementById("clip-status").className = result.ok ? "status ok" : "status fail";
+          document.getElementById("clip-status").textContent = result.ok
+            ? `文本已复制（${result.length} 字符），请到目标输入框粘贴。`
+            : "文本复制失败";
+        });
+
+        document.getElementById("toggle-top").addEventListener("click", async () => {
+          const result = await window.spike.toggleTop();
+          document.getElementById("clip-status").className = "status muted";
+          document.getElementById("clip-status").textContent = `置顶：${result.alwaysOnTop ? "开" : "关"}`;
+        });
+
+        for (const [id, file] of [
+          ["drag-image", "test-image.png"],
+          ["drag-video", "test-video.mp4"],
+          ["drag-hevc", "test-hevc.mov"],
+          ["drag-file", "test-file.txt"],
+        ]) {
+          const el = document.getElementById(id);
+          el.addEventListener("dragstart", (event) => {
+            event.preventDefault();
+            window.spike.drag(file);
+            document.getElementById("drag-status").textContent = `开始拖拽：${file}`;
+          });
+        }
+
+        document.getElementById("copy-result").addEventListener("click", async () => {
+          const payload = collect();
+          await window.spike.copyValue(JSON.stringify(payload, null, 2));
+          document.getElementById("result-status").className = "status ok";
+          document.getElementById("result-status").textContent = "验证结果已复制到剪贴板。";
+        });
+
+        document.getElementById("reset").addEventListener("click", () => {
+          for (const el of document.querySelectorAll("select")) el.value = "未测";
+          document.getElementById("result-status").textContent = "已重置。";
+        });
+      });
+    </script>
+  </body>
+</html>

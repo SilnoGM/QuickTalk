@@ -1,0 +1,44 @@
+{
+  "capturedAt": "2026-12-03",
+  "environment": {
+    "macOS": "Apple Silicon, macOS 26.x",
+    "windows": "Windows 11 ARM64 VM (Parallels)",
+    "electron": "45.6.0"
+  },
+  "selfTest": {
+    "macOS": {
+      "platform": "darwin",
+      "arch": "arm64",
+      "image": {
+        "ok": true,
+        "types": [
+          "image/png",
+          "electron application/osclipboard;format=\"Apple PNG pasteboard type\"",
+          "electron application/osclipboard;format=\"NeXT TIFF v4.0 pasteboard type\""
+        ]
+      },
+      "text": "QuickTalk self test"
+    },
+    "windows11Arm64": {
+      "platform": "win32",
+      "arch": "arm64",
+      "image": {
+        "ok": true,
+        "types": ["image/png"]
+      },
+      "text": "QuickTalk self test"
+    }
+  },
+  "targetMatrix": {
+    "Facebook 网页": "未测",
+    "Meta Business Suite 网页": "未测",
+    "LINE 桌面": "未测",
+    "微信桌面": "未测",
+    "企业微信桌面": "未测"
+  },
+  "notes": [
+    "Electron 45 移除了 clipboard.writeImage，改用 ClipboardItem + clipboard.write。",
+    "Windows 11 ARM64 仅作预验证，最终需在 Windows 10 x64 真机复测。",
+    "Windows VM 未安装目标聊天软件。"
+  ]
+}
