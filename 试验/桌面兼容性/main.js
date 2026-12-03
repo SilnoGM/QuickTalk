@@ -72,9 +72,15 @@ function parseForeground(result) {
       return null;
     }
   }
-  const match = result.stdout.match(/^hwnd=(\d+) pid=(\d+) title=(.*)$/s);
+  const match = result.stdout.match(/^hwnd=(\d+) pid=(\d+) thread=(\d+) focus=(\d+) title=(.*)$/s);
   if (!match) return null;
-  return { hwnd: match[1], pid: match[2], name: match[3] };
+  return {
+    hwnd: match[1],
+    pid: match[2],
+    threadId: match[3],
+    focusHwnd: match[4],
+    name: match[5],
+  };
 }
 
 function createWindow() {
@@ -219,7 +225,11 @@ ipcMain.handle("spike:restore-paste", async () => {
   if (process.platform === "darwin") {
     return runHelper("activate-paste", [String(lastTarget.pid)]);
   }
-  return runHelper("activate", [String(lastTarget.hwnd)]);
+  return runHelper("activate", [
+    String(lastTarget.hwnd),
+    String(lastTarget.focusHwnd || 0),
+    String(lastTarget.threadId || 0),
+  ]);
 });
 ipcMain.handle("spike:target-info", () => lastTarget);
 

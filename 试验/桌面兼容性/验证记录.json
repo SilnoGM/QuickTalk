@@ -168,13 +168,14 @@
     "windows": {
       "helperCompiled": true,
       "autoPasteOnWin10": "通过",
-      "focusRestoreToOtherApp": "未测"
+      "focusRestoreToOtherApp": "未通过（待复测）"
     },
-    "note": "macOS 与 Win10 当前前台输入框自动粘贴通过；macOS helper activate-paste 对 TextEdit 通过；真实聊天窗口焦点恢复链路用户实测通过。",
+    "note": "macOS/Win10 当前前台输入框自动粘贴通过；真实聊天窗口焦点恢复初次未成功粘贴，已修复输入控件焦点恢复，待复测。",
     "realChatWindowFocusRestore": {
-      "result": "通过",
+      "result": "未通过",
       "testedAt": "2026-12-03",
-      "note": "用户实测真实聊天窗口“记录目标 → 恢复焦点 → 自动粘贴”通过；具体 macOS/Win10 未分别记录。"
+      "detail": "焦点切回目标窗口，但未成功粘贴",
+      "note": "已修复：记录 hwndFocus/threadId，恢复时 AttachThreadInput + SetFocus 后发送 Ctrl+V；待复测。"
     }
   }
 }
