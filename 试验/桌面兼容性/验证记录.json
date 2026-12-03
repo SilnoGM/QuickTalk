@@ -167,9 +167,9 @@
     },
     "windows": {
       "helperCompiled": true,
-      "autoPasteOnWin10": "未测",
+      "autoPasteOnWin10": "通过",
       "focusRestoreToOtherApp": "未测"
     },
-    "note": "macOS helper 使用 CGEvent 发送 Cmd+V；Windows helper 使用 SendInput；全局快捷键与焦点恢复仍需完整验证。"
+    "note": "macOS 与 Win10 的当前前台输入框自动粘贴均已通过；焦点恢复到其他聊天应用尚未实现。"
   }
 }
