@@ -170,6 +170,11 @@
       "autoPasteOnWin10": "通过",
       "focusRestoreToOtherApp": "未测"
     },
-    "note": "当前前台输入框自动粘贴 macOS/Win10 通过；macOS helper activate-paste 对 TextEdit 通过；Electron 记录目标窗口成功；真实聊天窗口完整链路与 Windows activate <hwnd> 仍待测。"
+    "note": "macOS 与 Win10 当前前台输入框自动粘贴通过；macOS helper activate-paste 对 TextEdit 通过；真实聊天窗口焦点恢复链路用户实测通过。",
+    "realChatWindowFocusRestore": {
+      "result": "通过",
+      "testedAt": "2026-12-03",
+      "note": "用户实测真实聊天窗口“记录目标 → 恢复焦点 → 自动粘贴”通过；具体 macOS/Win10 未分别记录。"
+    }
   }
 }
