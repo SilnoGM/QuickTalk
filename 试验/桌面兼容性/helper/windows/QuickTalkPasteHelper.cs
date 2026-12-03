@@ -108,8 +108,9 @@ internal static class Program
 
     private const uint INPUT_KEYBOARD = 1;
     private const uint KEYEVENTF_KEYUP = 0x0002;
-    private const ushort VK_CONTROL = 0x11;
-    private const ushort VK_V = 0x56;
+    private const uint KEYEVENTF_SCANCODE = 0x0008;
+    private const ushort SCAN_CONTROL = 0x1D;
+    private const ushort SCAN_V = 0x2F;
     private const int SW_RESTORE = 9;
     private const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
     private const uint MOUSEEVENTF_LEFTUP = 0x0004;
@@ -117,7 +118,7 @@ internal static class Program
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
 
-    private static void Key(ushort vk, bool up)
+    private static void KeyScan(ushort scan, bool up)
     {
         INPUT input = new INPUT
         {
@@ -126,20 +127,28 @@ internal static class Program
             {
                 ki = new KEYBDINPUT
                 {
-                    wVk = vk,
-                    dwFlags = up ? KEYEVENTF_KEYUP : 0
+                    wVk = 0,
+                    wScan = scan,
+                    dwFlags = KEYEVENTF_SCANCODE | (up ? KEYEVENTF_KEYUP : 0)
                 }
             }
         };
-        SendInput(1, new[] { input }, Marshal.SizeOf(typeof(INPUT)));
+        uint sent = SendInput(1, new[] { input }, Marshal.SizeOf(typeof(INPUT)));
+        if (sent == 0)
+        {
+            Console.Error.WriteLine("SendInput failed: " + Marshal.GetLastWin32Error());
+        }
     }
 
     private static void Paste()
     {
-        Key(VK_CONTROL, false);
-        Key(VK_V, false);
-        Key(VK_V, true);
-        Key(VK_CONTROL, true);
+        KeyScan(SCAN_CONTROL, false);
+        Thread.Sleep(30);
+        KeyScan(SCAN_V, false);
+        Thread.Sleep(30);
+        KeyScan(SCAN_V, true);
+        Thread.Sleep(30);
+        KeyScan(SCAN_CONTROL, true);
     }
 
     private static string Foreground()
@@ -245,15 +254,6 @@ internal static class Program
             }
         }
 
-        if (targetThread != 0)
-        {
-            AttachThreadInput(currentThread, targetThread, false);
-        }
-        if (previousThread != 0)
-        {
-            AttachThreadInput(currentThread, previousThread, false);
-        }
-
         Console.WriteLine(
             "isForeground={0} focusRestored={1} foreground={2} target={3} iconic={4} zoomed={5}",
             isForeground,
@@ -266,14 +266,19 @@ internal static class Program
 
         if (!isForeground)
         {
+            if (targetThread != 0) AttachThreadInput(currentThread, targetThread, false);
+            if (previousThread != 0) AttachThreadInput(currentThread, previousThread, false);
             Console.Error.WriteLine("target did not become foreground");
             return false;
         }
 
-        // 浏览器/聊天窗口从最大化/最小化切换后布局需要时间，等稳定再粘贴。
+        // 保持附加状态下发送，确保按键进入目标线程；布局稳定后再粘贴。
         Thread.Sleep(600);
         Paste();
         Thread.Sleep(300);
+
+        if (targetThread != 0) AttachThreadInput(currentThread, targetThread, false);
+        if (previousThread != 0) AttachThreadInput(currentThread, previousThread, false);
         return true;
     }
 

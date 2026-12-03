@@ -170,12 +170,12 @@
       "autoPasteOnWin10": "通过",
       "focusRestoreToOtherApp": "未通过（待复测）"
     },
-    "note": "macOS/Win10 当前前台输入框自动粘贴通过；真实聊天/浏览器窗口焦点恢复仍在调试（窗口状态 + 前台锁）。",
+    "note": "macOS/Win10 当前前台输入框自动粘贴通过；真实聊天/浏览器窗口焦点恢复仍在调试（前台+输入已恢复，按键未落点）。",
     "realChatWindowFocusRestore": {
       "result": "未通过",
       "testedAt": "2026-12-03",
       "detail": "焦点切回目标窗口，但未成功粘贴",
-      "note": "第五次复测（浏览器）：窗口从最大化被缩小，光标闪烁但未粘贴。已定位为 helper 无条件 ShowWindow(SW_RESTORE) 导致取消最大化；已改为仅在最小化时恢复，并延长激活/聚焦/粘贴等待。待复测。"
+      "note": "第六次复测（浏览器）：最大化保持，光标闪烁但仍未粘贴。已改为保持 AttachThreadInput 附加状态下用扫描码发送 Ctrl+V，并在按键间加 30ms 延迟，同时记录 SendInput 失败错误。待复测。"
     }
   }
 }
