@@ -27,6 +27,16 @@
         "types": ["image/png"]
       },
       "text": "QuickTalk self test"
+    },
+    "windows11Arm64EmulatedX64": {
+      "platform": "win32",
+      "arch": "x64",
+      "image": {
+        "ok": true,
+        "types": ["image/png"]
+      },
+      "text": "QuickTalk self test",
+      "note": "x64 包在 Win11 ARM64 的 x64 模拟下运行；不代表真实 Win10 x64 结论"
     }
   },
   "targetMatrix": {
