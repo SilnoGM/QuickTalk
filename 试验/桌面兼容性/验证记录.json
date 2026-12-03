@@ -24,7 +24,9 @@
       "arch": "arm64",
       "image": {
         "ok": true,
-        "types": ["image/png"]
+        "types": [
+          "image/png"
+        ]
       },
       "text": "QuickTalk self test"
     },
@@ -33,7 +35,9 @@
       "arch": "x64",
       "image": {
         "ok": true,
-        "types": ["image/png"]
+        "types": [
+          "image/png"
+        ]
       },
       "text": "QuickTalk self test",
       "note": "x64 包在 Win11 ARM64 的 x64 模拟下运行；不代表真实 Win10 x64 结论"
@@ -93,56 +97,66 @@
         {
           "app": "Facebook 网页",
           "图片粘贴": "通过",
-          "视频拖拽": "失败",
-          "文件拖拽": "失败",
+          "视频拖拽": "通过",
+          "文件拖拽": "通过",
           "焦点/粘贴稳定性": "通过",
           "复制兜底": "通过"
         },
         {
           "app": "Meta Business Suite 网页",
           "图片粘贴": "通过",
-          "视频拖拽": "失败",
-          "文件拖拽": "失败",
+          "视频拖拽": "通过",
+          "文件拖拽": "通过",
           "焦点/粘贴稳定性": "通过",
           "复制兜底": "通过"
         },
         {
           "app": "LINE 桌面",
           "图片粘贴": "通过",
-          "视频拖拽": "失败",
-          "文件拖拽": "失败",
+          "视频拖拽": "通过",
+          "文件拖拽": "通过",
           "焦点/粘贴稳定性": "通过",
           "复制兜底": "通过"
         },
         {
           "app": "微信桌面",
           "图片粘贴": "通过",
-          "视频拖拽": "失败",
-          "文件拖拽": "失败",
+          "视频拖拽": "通过",
+          "文件拖拽": "通过",
           "焦点/粘贴稳定性": "通过",
           "复制兜底": "通过"
         },
         {
           "app": "企业微信桌面",
           "图片粘贴": "通过",
-          "视频拖拽": "失败",
-          "文件拖拽": "失败",
+          "视频拖拽": "通过",
+          "文件拖拽": "通过",
           "焦点/粘贴稳定性": "通过",
           "复制兜底": "通过"
         }
       ],
-      "diagnosis": "首轮失败疑似 app.asar 路径；后续省略 icon 复测报 Error: 'icon' parameter is required。已确认 Electron 45 在 Windows 也要求 icon；现改为临时目录真实素材 + 始终传 icon，待重新打包复测。"
+      "diagnosis": "首轮因试验壳 app.asar 路径与 startDrag 缺少 icon 失败；修复后复测，5 个目标应用的图片粘贴、视频/文件拖拽、手动粘贴稳定性、复制兜底全部通过。",
+      "retest": "修复 icon 参数后复测：全部成功"
     },
     "pending": [
-      "Windows 10 x64 修复后拖拽复测",
       "HEVC 单独结果",
       "自动焦点恢复与模拟 Ctrl/Cmd+V"
-    ]
+    ],
+    "windows11Arm64DragToDesktop": {
+      "testedAt": "2026-12-03",
+      "testedOn": "Windows 11 ARM64 VM, Electron 45.6.0",
+      "results": {
+        "图片拖到桌面": "通过",
+        "视频拖到桌面": "通过",
+        "文件拖到桌面": "通过"
+      },
+      "note": "VM 未安装 LINE/微信/企业微信，只验证了桌面落点"
+    }
   },
   "notes": [
     "Electron 45 移除了 clipboard.writeImage，改用 ClipboardItem + clipboard.write。",
-    "Windows 11 ARM64 仅作预验证，最终需在 Windows 10 x64 真机复测。",
-    "Windows VM 未安装目标聊天软件。",
-    "macOS 结果来自用户手动测试，不能替代自动焦点恢复验证。"
+    "Electron 45 的 startDrag 在 Windows/macOS 都要求 icon 非空；icon 与待拖文件都应使用真实路径。",
+    "Windows 11 ARM64 仅作预验证；目标应用矩阵已在真实 Win10 x64 复测通过。",
+    "macOS/Win10 的焦点/粘贴稳定性仍为手动 Cmd+V；自动焦点恢复尚未实现。"
   ]
 }
