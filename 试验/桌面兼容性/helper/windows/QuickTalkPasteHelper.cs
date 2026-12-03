@@ -176,19 +176,25 @@ internal static class Program
             Thread.Sleep(50);
         }
 
+        bool focusRestored = false;
         if (focusHwnd != IntPtr.Zero && targetThread != 0)
         {
             uint currentThread = GetCurrentThreadId();
             AttachThreadInput(currentThread, targetThread, true);
             SetFocus(focusHwnd);
             AttachThreadInput(currentThread, targetThread, false);
+            Thread.Sleep(100);
+
+            var info = new GUITHREADINFO { cbSize = Marshal.SizeOf(typeof(GUITHREADINFO)) };
+            GetGUIThreadInfo(targetThread, ref info);
+            focusRestored = info.hwndFocus == focusHwnd;
         }
 
-        // 某些聊天窗口的输入区不是标准控件，SetFocus 不生效；用记录时的鼠标落点补一次点击。
-        uint targetPid;
-        GetWindowThreadProcessId(hwnd, out targetPid);
-        if (cursorX >= 0 && cursorY >= 0)
+        // 只有 SetFocus 未生效时才用鼠标落点补点击，避免点击把刚拿到的光标弄丢。
+        if (!focusRestored && cursorX >= 0 && cursorY >= 0)
         {
+            uint targetPid;
+            GetWindowThreadProcessId(hwnd, out targetPid);
             POINT point = new POINT { x = cursorX, y = cursorY };
             IntPtr hit = WindowFromPoint(point);
             uint hitPid;
@@ -203,6 +209,12 @@ internal static class Program
 
         Thread.Sleep(350);
         Paste();
+        Console.WriteLine(
+            "focusRestored={0} foreground={1} focus={2}",
+            focusRestored,
+            GetForegroundWindow(),
+            hwnd
+        );
         return true;
     }
 

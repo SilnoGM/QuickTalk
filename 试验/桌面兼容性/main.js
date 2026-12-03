@@ -226,16 +226,31 @@ ipcMain.handle("spike:capture-foreground", async () => {
 });
 ipcMain.handle("spike:restore-paste", async () => {
   if (!lastTarget) return { ok: false, error: "尚未记录目标窗口" };
-  if (process.platform === "darwin") {
-    return runHelper("activate-paste", [String(lastTarget.pid)]);
+  if (mainWindow) {
+    mainWindow.hide();
+    await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  return runHelper("activate", [
-    String(lastTarget.hwnd),
-    String(lastTarget.focusHwnd || 0),
-    String(lastTarget.threadId || 0),
-    String(lastTarget.cursorX ?? -1),
-    String(lastTarget.cursorY ?? -1),
-  ]);
+  const result = process.platform === "darwin"
+    ? await runHelper("activate-paste", [String(lastTarget.pid)])
+    : await runHelper("activate", [
+        String(lastTarget.hwnd),
+        String(lastTarget.focusHwnd || 0),
+        String(lastTarget.threadId || 0),
+        String(lastTarget.cursorX ?? -1),
+        String(lastTarget.cursorY ?? -1),
+      ]);
+  if (mainWindow) {
+    setTimeout(() => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        try {
+          mainWindow.showInactive();
+        } catch {
+          mainWindow.show();
+        }
+      }
+    }, 800);
+  }
+  return result;
 });
 ipcMain.handle("spike:target-info", () => lastTarget);
 
