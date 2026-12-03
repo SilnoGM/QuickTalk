@@ -170,12 +170,12 @@
       "autoPasteOnWin10": "通过",
       "focusRestoreToOtherApp": "未通过（待复测）"
     },
-    "note": "macOS/Win10 当前前台输入框自动粘贴通过；真实聊天窗口焦点恢复第三次修复（隐藏面板 + 条件点击）待复测。",
+    "note": "macOS/Win10 当前前台输入框自动粘贴通过；真实聊天窗口焦点恢复第四次修复（前台线程绑定 + 不自动弹回）待复测。",
     "realChatWindowFocusRestore": {
       "result": "未通过",
       "testedAt": "2026-12-03",
       "detail": "焦点切回目标窗口，但未成功粘贴",
-      "note": "第二次复测：目标窗口光标短暂闪烁后消失；判断为面板抢回焦点/坐标点击把焦点移走。已改为恢复前隐藏面板，并仅在 SetFocus 未生效时点击；待复测。"
+      "note": "第三次复测：光标短暂显示后消失；已改为恢复前隐藏面板、不自动弹回；helper 绑定原前台线程+目标线程后 SetForegroundWindow/SwitchToThisWindow，并在非目标前台时拒绝粘贴。待复测。"
     }
   }
 }

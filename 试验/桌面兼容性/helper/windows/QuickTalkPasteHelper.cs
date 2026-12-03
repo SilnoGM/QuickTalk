@@ -18,6 +18,9 @@ internal static class Program
     private static extern bool SetForegroundWindow(IntPtr hWnd);
 
     [DllImport("user32.dll")]
+    private static extern void SwitchToThisWindow(IntPtr hWnd, bool fAltTab);
+
+    [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     [DllImport("user32.dll")]
@@ -164,25 +167,43 @@ internal static class Program
         int cursorY
     )
     {
-        ShowWindow(hwnd, SW_RESTORE);
-        if (!SetForegroundWindow(hwnd))
+        uint currentThread = GetCurrentThreadId();
+        IntPtr previousForeground = GetForegroundWindow();
+        uint previousPid;
+        uint previousThread = GetWindowThreadProcessId(previousForeground, out previousPid);
+
+        if (previousThread != 0)
         {
-            Console.Error.WriteLine("SetForegroundWindow failed");
-            return false;
+            AttachThreadInput(currentThread, previousThread, true);
         }
+        if (targetThread != 0)
+        {
+            AttachThreadInput(currentThread, targetThread, true);
+        }
+
+        ShowWindow(hwnd, SW_RESTORE);
+        SetForegroundWindow(hwnd);
 
         for (int i = 0; i < 20 && GetForegroundWindow() != hwnd; i++)
         {
             Thread.Sleep(50);
         }
 
-        bool focusRestored = false;
-        if (focusHwnd != IntPtr.Zero && targetThread != 0)
+        if (GetForegroundWindow() != hwnd)
         {
-            uint currentThread = GetCurrentThreadId();
-            AttachThreadInput(currentThread, targetThread, true);
+            SwitchToThisWindow(hwnd, true);
+            for (int i = 0; i < 20 && GetForegroundWindow() != hwnd; i++)
+            {
+                Thread.Sleep(50);
+            }
+        }
+
+        bool isForeground = GetForegroundWindow() == hwnd;
+        bool focusRestored = false;
+
+        if (isForeground && focusHwnd != IntPtr.Zero && targetThread != 0)
+        {
             SetFocus(focusHwnd);
-            AttachThreadInput(currentThread, targetThread, false);
             Thread.Sleep(100);
 
             var info = new GUITHREADINFO { cbSize = Marshal.SizeOf(typeof(GUITHREADINFO)) };
@@ -191,7 +212,7 @@ internal static class Program
         }
 
         // 只有 SetFocus 未生效时才用鼠标落点补点击，避免点击把刚拿到的光标弄丢。
-        if (!focusRestored && cursorX >= 0 && cursorY >= 0)
+        if (isForeground && !focusRestored && cursorX >= 0 && cursorY >= 0)
         {
             uint targetPid;
             GetWindowThreadProcessId(hwnd, out targetPid);
@@ -207,14 +228,32 @@ internal static class Program
             }
         }
 
-        Thread.Sleep(350);
-        Paste();
+        if (targetThread != 0)
+        {
+            AttachThreadInput(currentThread, targetThread, false);
+        }
+        if (previousThread != 0)
+        {
+            AttachThreadInput(currentThread, previousThread, false);
+        }
+
         Console.WriteLine(
-            "focusRestored={0} foreground={1} focus={2}",
+            "isForeground={0} focusRestored={1} foreground={2} target={3}",
+            isForeground,
             focusRestored,
             GetForegroundWindow(),
             hwnd
         );
+
+        if (!isForeground)
+        {
+            Console.Error.WriteLine("target did not become foreground");
+            return false;
+        }
+
+        Thread.Sleep(350);
+        Paste();
+        Thread.Sleep(200);
         return true;
     }
 

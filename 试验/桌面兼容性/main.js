@@ -150,6 +150,13 @@ app.whenReady().then(async () => {
     console.error("globalShortcut Alt+Shift+V registration failed");
   }
 
+  globalShortcut.register("Alt+Shift+S", () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -239,17 +246,6 @@ ipcMain.handle("spike:restore-paste", async () => {
         String(lastTarget.cursorX ?? -1),
         String(lastTarget.cursorY ?? -1),
       ]);
-  if (mainWindow) {
-    setTimeout(() => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        try {
-          mainWindow.showInactive();
-        } catch {
-          mainWindow.show();
-        }
-      }
-    }, 800);
-  }
   return result;
 });
 ipcMain.handle("spike:target-info", () => lastTarget);
