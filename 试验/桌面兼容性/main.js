@@ -1,6 +1,7 @@
-const { app, BrowserWindow, ClipboardItem, clipboard, ipcMain } = require("electron");
+const { app, BrowserWindow, ClipboardItem, clipboard, globalShortcut, ipcMain } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
+const { spawn } = require("node:child_process");
 
 let mainWindow;
 let runtimeAssetsDir;
@@ -15,6 +16,48 @@ function materializeAssets() {
 
 function assetPath(name) {
   return path.join(runtimeAssetsDir || path.join(__dirname, "assets"), name);
+}
+
+function helperPath() {
+  const base = app.isPackaged
+    ? path.join(process.resourcesPath, "helper")
+    : path.join(__dirname, "helper");
+  if (process.platform === "win32") {
+    return path.join(base, "windows", "QuickTalkPasteHelper.exe");
+  }
+  return path.join(base, "macos", "QuickTalkPasteHelper");
+}
+
+function runHelper(command) {
+  return new Promise((resolve) => {
+    const helper = helperPath();
+    if (!fs.existsSync(helper)) {
+      resolve({ ok: false, error: "helper not found", path: helper, command });
+      return;
+    }
+    const child = spawn(helper, [command], { windowsHide: true });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (data) => {
+      stdout += data.toString();
+    });
+    child.stderr.on("data", (data) => {
+      stderr += data.toString();
+    });
+    child.on("error", (error) => {
+      resolve({ ok: false, error: String(error), path: helper, command });
+    });
+    child.on("close", (code) => {
+      resolve({
+        ok: code === 0,
+        code,
+        stdout: stdout.trim(),
+        stderr: stderr.trim(),
+        path: helper,
+        command,
+      });
+    });
+  });
 }
 
 function createWindow() {
@@ -69,9 +112,24 @@ app.whenReady().then(async () => {
   }
 
   createWindow();
+
+  const registered = globalShortcut.register("Alt+Shift+V", async () => {
+    const result = await runHelper("paste");
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("spike:helper-status", result);
+    }
+  });
+  if (!registered) {
+    console.error("globalShortcut Alt+Shift+V registration failed");
+  }
+
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+app.on("will-quit", () => {
+  globalShortcut.unregisterAll();
 });
 
 app.on("window-all-closed", () => {
@@ -117,6 +175,22 @@ ipcMain.handle("spike:copy-value", async (_event, text) => {
   await clipboard.writeText(String(text));
   return { ok: true, length: String(text).length };
 });
+
+ipcMain.handle("spike:helper-trusted", () => runHelper("trusted"));
+ipcMain.handle("spike:helper-paste", async () => {
+  if (mainWindow) {
+    mainWindow.show();
+    mainWindow.focus();
+    if (process.platform === "darwin") app.focus({ steal: true });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  return runHelper("paste");
+});
+ipcMain.handle("spike:helper-info", () => ({
+  path: helperPath(),
+  exists: fs.existsSync(helperPath()),
+  platform: process.platform,
+}));
 
 ipcMain.on("spike:drag", (event, fileName) => {
   const file = assetPath(fileName);

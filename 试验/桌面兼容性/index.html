@@ -71,6 +71,16 @@
       select { font-size: 12px; padding: 4px; border: 1px solid var(--border); border-radius: 4px; }
       .hint { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.6; }
       .small { font-size: 12px; }
+      textarea {
+        width: 100%;
+        min-height: 90px;
+        margin-top: 10px;
+        padding: 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font: inherit;
+        resize: vertical;
+      }
     </style>
   </head>
   <body>
@@ -124,6 +134,20 @@
           <div id="drag-status" class="status muted"></div>
         </section>
       </div>
+
+      <section class="card" style="margin-top: 16px;">
+        <h2>自动粘贴 helper</h2>
+        <div class="row">
+          <button id="helper-trusted">检查 helper 权限</button>
+          <button id="helper-paste">3 秒后自动粘贴</button>
+          <span id="helper-info" class="muted small"></span>
+        </div>
+        <textarea id="paste-target" placeholder="先点“复制测试文本”，把光标放在这里，然后按 Alt+Shift+V"></textarea>
+        <div class="muted small" style="margin-top: 8px;">
+          快捷键方式：复制文本 → 光标放到上面的输入框 → 按 Alt+Shift+V。按钮方式：点“3 秒后自动粘贴”，随后立刻点输入框。
+        </div>
+        <div id="helper-status" class="status muted"></div>
+      </section>
 
       <section class="card" style="margin-top: 16px;">
         <h2>兼容性记录</h2>
@@ -220,6 +244,46 @@
           const result = await window.spike.toggleTop();
           document.getElementById("clip-status").className = "status muted";
           document.getElementById("clip-status").textContent = `置顶：${result.alwaysOnTop ? "开" : "关"}`;
+        });
+
+        const helperStatus = document.getElementById("helper-status");
+        const helperInfo = await window.spike.helperInfo();
+        document.getElementById("helper-info").textContent = helperInfo.exists
+          ? `helper: ${helperInfo.path}`
+          : `helper 不存在：${helperInfo.path}`;
+
+        document.getElementById("helper-trusted").addEventListener("click", async () => {
+          const result = await window.spike.helperTrusted();
+          helperStatus.className = result.ok && result.stdout === "true" ? "status ok" : "status fail";
+          helperStatus.textContent = result.ok
+            ? `Accessibility/helper 状态：${result.stdout || "(空)"}${result.stderr ? `，${result.stderr}` : ""}`
+            : `helper 检查失败：${result.error || result.stderr || result.code}`;
+        });
+
+        document.getElementById("helper-paste").addEventListener("click", async () => {
+          let left = 3;
+          helperStatus.className = "status muted";
+          helperStatus.textContent = `${left} 秒后自动粘贴，请立刻点击输入框`;
+          const timer = setInterval(async () => {
+            left -= 1;
+            if (left > 0) {
+              helperStatus.textContent = `${left} 秒后自动粘贴，请立刻点击输入框`;
+              return;
+            }
+            clearInterval(timer);
+            const result = await window.spike.helperPaste();
+            helperStatus.className = result.ok ? "status ok" : "status fail";
+            helperStatus.textContent = result.ok
+              ? `helper 已发送粘贴：${result.stdout || "ok"}`
+              : `helper 粘贴失败：${result.error || result.stderr || result.code}`;
+          }, 1000);
+        });
+
+        window.spike.onHelperStatus((result) => {
+          helperStatus.className = result.ok ? "status ok" : "status fail";
+          helperStatus.textContent = result.ok
+            ? `helper 已发送粘贴：${result.stdout || "ok"}`
+            : `helper 粘贴失败：${result.error || result.stderr || result.code}`;
         });
 
         for (const [id, file] of [

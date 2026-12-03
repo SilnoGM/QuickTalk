@@ -158,5 +158,18 @@
     "Electron 45 的 startDrag 在 Windows/macOS 都要求 icon 非空；icon 与待拖文件都应使用真实路径。",
     "Windows 11 ARM64 仅作预验证；目标应用矩阵已在真实 Win10 x64 复测通过。",
     "macOS/Win10 的焦点/粘贴稳定性仍为手动 Cmd+V；自动焦点恢复尚未实现。"
-  ]
+  ],
+  "nativeHelper": {
+    "macOS": {
+      "trusted": true,
+      "autoPasteToFocusedInput": "通过",
+      "focusRestoreToOtherApp": "未测"
+    },
+    "windows": {
+      "helperCompiled": true,
+      "autoPasteOnWin10": "未测",
+      "focusRestoreToOtherApp": "未测"
+    },
+    "note": "macOS helper 使用 CGEvent 发送 Cmd+V；Windows helper 使用 SendInput；全局快捷键与焦点恢复仍需完整验证。"
+  }
 }

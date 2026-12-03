@@ -6,5 +6,9 @@ contextBridge.exposeInMainWorld("spike", {
   copyText: () => ipcRenderer.invoke("spike:copy-text"),
   copyValue: (text) => ipcRenderer.invoke("spike:copy-value", text),
   toggleTop: () => ipcRenderer.invoke("spike:toggle-top"),
+  helperTrusted: () => ipcRenderer.invoke("spike:helper-trusted"),
+  helperPaste: () => ipcRenderer.invoke("spike:helper-paste"),
+  helperInfo: () => ipcRenderer.invoke("spike:helper-info"),
+  onHelperStatus: (callback) => ipcRenderer.on("spike:helper-status", (_event, data) => callback(data)),
   drag: (fileName) => ipcRenderer.send("spike:drag", fileName),
 });
