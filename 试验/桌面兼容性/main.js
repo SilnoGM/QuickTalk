@@ -121,8 +121,9 @@ ipcMain.handle("spike:copy-value", async (_event, text) => {
 ipcMain.on("spike:drag", (event, fileName) => {
   const file = assetPath(fileName);
   if (!fs.existsSync(file)) return;
-  const item = { files: [file] };
-  // macOS 要求 icon 非空；Windows 下不传 icon，避免 ICO/路径差异干扰拖拽。
-  if (process.platform === "darwin") item.icon = assetPath("test-image.png");
-  event.sender.startDrag(item);
+  // Electron 45 在 Windows 和 macOS 上都要求 icon 非空；使用运行时临时目录中的真实文件。
+  event.sender.startDrag({
+    files: [file],
+    icon: assetPath("test-image.png"),
+  });
 });

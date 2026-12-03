@@ -131,7 +131,7 @@
           "复制兜底": "通过"
         }
       ],
-      "diagnosis": "首轮测试包素材在 app.asar 内，Windows startDrag 可能拿不到真实文件路径；已改为运行时复制到临时目录，并在 Windows 下不传 icon。待重新打包复测。"
+      "diagnosis": "首轮失败疑似 app.asar 路径；后续省略 icon 复测报 Error: 'icon' parameter is required。已确认 Electron 45 在 Windows 也要求 icon；现改为临时目录真实素材 + 始终传 icon，待重新打包复测。"
     },
     "pending": [
       "Windows 10 x64 修复后拖拽复测",
