@@ -20,7 +20,7 @@ npm run dev
 npm run build
 ```
 
-产物在 `admin/dist/`，`base` 为 `/admin/`。生产环境由 Caddy 在 `/admin/` 提供静态文件，并把 `/api` 反代到网关；当前尚未接入 Caddy 配置。
+产物在 `admin/dist/`，`base` 为 `/admin/`。生产环境由 `deploy/caddy` 镜像内置静态文件，在 `/admin/` 提供，并把 `/api` 反代到网关；本地部署验证见 `deploy/README.md`。
 
 ## 登录
 
@@ -41,4 +41,3 @@ npm run build
 
 - 系统状态暂不含 Caddy admin API/备份新鲜度告警。
 - 后台登录的独立 Web 会话模型（当前复用桌面设备会话）。
-- 后台静态资源接入 Caddy。

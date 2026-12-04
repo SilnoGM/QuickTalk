@@ -1,0 +1,10 @@
+.git
+.mimosa
+**/node_modules
+**/dist
+**/out
+gateway/data
+gateway/cache
+desktop/resources/helper
+*.log
+.DS_Store

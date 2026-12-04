@@ -1,0 +1,47 @@
+services:
+  gateway:
+    build:
+      context: ..
+      dockerfile: gateway/Dockerfile
+    image: quicktalk-gateway:0.1.0
+    container_name: quicktalk-gateway
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "8787"
+      DATABASE_PATH: /data/quicktalk.db
+      NAS_USERS_ROOT: /nas/users
+      CACHE_DIR: /cache
+      CADDY_CERT_PATH: /caddy-certs/fullchain.pem
+    volumes:
+      - ${QT_ROOT:-/vol1/1000/QuickTalk}/data:/data
+      - ${QT_ROOT:-/vol1/1000/QuickTalk}/cache:/cache
+      - ${QT_ROOT:-/vol1/1000/QuickTalk}/users:/nas/users
+      - ${QT_ROOT:-/vol1/1000/QuickTalk}/caddy/certs:/caddy-certs:ro
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8787/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  caddy:
+    build:
+      context: ..
+      dockerfile: deploy/caddy/Dockerfile
+    image: quicktalk-caddy:0.1.0
+    container_name: quicktalk-caddy
+    restart: unless-stopped
+    depends_on:
+      gateway:
+        condition: service_healthy
+    ports:
+      - "${NAS_IP}:8443:8443"
+    volumes:
+      - ${QT_ROOT:-/vol1/1000/QuickTalk}/caddy/certs:/certs:ro
