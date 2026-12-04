@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuickTalk-千树聊单助手 动效原型 v1.0</title>
+<link rel="stylesheet" href="./设计资产/tokens.css">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--qt-bg-page);
+    color: var(--qt-text-primary);
+    font-family: var(--qt-font-family);
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1240px; margin: 0 auto; padding: 32px 28px 64px; }
+  .tag {
+    display: inline-block; margin-bottom: 12px; padding: 3px 10px;
+    border-radius: var(--qt-radius-full);
+    background: var(--qt-primary-50); color: var(--qt-primary-800);
+    font-size: 11.5px; font-weight: 600;
+  }
+  h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -.01em; }
+  header p { margin: 0; max-width: 900px; color: var(--qt-text-secondary); font-size: 13px; line-height: 1.75; }
+  .layout { display: flex; gap: 24px; align-items: flex-start; margin-top: 24px; }
+
+  /* ---------- 舞台 ---------- */
+  .stage {
+    position: relative; flex: none; width: 760px; height: 760px;
+    border-radius: 24px; overflow: hidden;
+    background:
+      radial-gradient(120% 90% at 15% 0%, #FFFFFF 0%, rgba(255,255,255,0) 55%),
+      linear-gradient(135deg, #E7EDF4, #F8FAFC);
+    box-shadow: inset 0 0 0 1px rgba(15,23,42,.06), 0 24px 48px -24px rgba(15,23,42,.35);
+  }
+  .mock {
+    position: absolute; border-radius: 14px; overflow: hidden;
+    background: rgba(255,255,255,.72);
+    border: 1px solid rgba(255,255,255,.7);
+    box-shadow: 0 24px 48px -24px rgba(15,23,42,.35);
+  }
+  .mock .bar {
+    height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 12px;
+    background: rgba(255,255,255,.82); border-bottom: 1px solid rgba(15,23,42,.06);
+    font-size: 11px; color: var(--qt-text-tertiary);
+  }
+  .mock .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--qt-neutral-300); }
+  .mock .body { padding: 14px; display: flex; flex-direction: column; gap: 9px; }
+  .mock i { display: block; height: 9px; border-radius: 5px; background: rgba(100,116,139,.16); }
+  .mock i.short { width: 56%; }
+  .mock i.mid { width: 78%; }
+  .mock.a { left: 36px; top: 64px; width: 430px; height: 300px; }
+  .mock.b { left: 110px; top: 430px; width: 380px; height: 220px; }
+  .stagetip {
+    position: absolute; left: 24px; bottom: 22px; font-size: 11px; color: var(--qt-text-tertiary);
+    background: rgba(255,255,255,.7); border-radius: var(--qt-radius-full); padding: 5px 10px;
+  }
+
+  /* ---------- 悬浮球 ---------- */
+  .ball {
+    position: absolute; right: 32px; bottom: 16px;
+    width: var(--qt-ball-size); height: var(--qt-ball-size);
+    padding: 0; border: 0; border-radius: 50%; background: transparent;
+    cursor: pointer; z-index: 10;
+    box-shadow: var(--qt-shadow-ball);
+    transition: transform var(--qt-duration-hover) var(--qt-ease-overshoot),
+                box-shadow var(--qt-duration-hover) var(--qt-ease-standard);
+  }
+  .ball img { display: block; width: 100%; height: 100%; border-radius: 50%; }
+  .ball:hover { transform: scale(1.06); box-shadow: 0 12px 28px -8px rgba(37,99,235,.8); }
+  .ball::after {
+    content: ""; position: absolute; inset: -6px; border-radius: 50%;
+    border: 2px solid var(--qt-primary-500); opacity: 0; pointer-events: none;
+  }
+  .ball:hover::after { animation: qt-ring .65s ease-out; }
+  @keyframes qt-ring {
+    0% { opacity: .55; transform: scale(.85); }
+    100% { opacity: 0; transform: scale(1.35); }
+  }
+
+  /* ---------- 面板 ---------- */
+  .panel {
+    position: absolute; right: 24px; bottom: 96px;
+    width: var(--qt-panel-width); height: var(--qt-panel-height);
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--qt-bg-surface);
+    border-radius: var(--qt-radius-panel);
+    box-shadow: inset 0 0 0 1px rgba(15,23,42,.08), var(--qt-shadow-lg);
+    opacity: 0; transform: translateY(8px) scale(.98);
+    transform-origin: bottom right; pointer-events: none;
+    transition: opacity var(--qt-duration-close) var(--qt-ease-in),
+                transform var(--qt-duration-close) var(--qt-ease-in);
+  }
+  .panel.open {
+    opacity: 1; transform: none; pointer-events: auto;
+    transition: opacity var(--qt-duration-enter) var(--qt-ease-enter),
+                transform var(--qt-duration-enter) var(--qt-ease-enter);
+  }
+
+  .titlebar { height: var(--qt-titlebar-height); flex: none; display: flex; align-items: center; gap: 8px; padding: 0 16px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .brand img { width: 24px; height: 24px; border-radius: 8px; }
+  .net { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: var(--qt-radius-full); font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+  .net i { width: 6px; height: 6px; border-radius: 50%; display: inline-block; background: currentColor; }
+  .net.online { background: var(--qt-net-online-bg); color: var(--qt-net-online-fg); }
+  .net.online i { background: var(--qt-net-online-dot); }
+  .net.connecting { background: var(--qt-net-connecting-bg); color: var(--qt-net-connecting-fg); }
+  .net.connecting i { background: var(--qt-net-connecting-dot); }
+  .wspacer { flex: 1; }
+  .wbtn { width: 26px; height: 26px; border: 0; background: transparent; border-radius: 7px; display: grid; place-items: center; color: var(--qt-neutral-400); cursor: pointer; }
+  .wbtn svg { width: 15px; height: 15px; }
+
+  .tabs { margin: 0 16px 6px; height: var(--qt-tabs-height); padding: 3px; border-radius: 10px; background: var(--qt-neutral-100); display: flex; flex: none; }
+  .tab { flex: 1; height: var(--qt-tab-height); border: 0; background: transparent; border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: 500; color: var(--qt-neutral-500); cursor: pointer; transition: background-color var(--qt-duration-base) var(--qt-ease-standard), color var(--qt-duration-base) var(--qt-ease-standard); }
+  .tab.on { background: #fff; color: var(--qt-primary-800); font-weight: 600; box-shadow: var(--qt-shadow-xs); }
+
+  .searchrow { height: 36px; margin: 0 16px 8px; display: flex; align-items: center; gap: 8px; flex: none; }
+  .search { flex: 1; min-width: 0; height: 36px; border: 1px solid var(--qt-border-default); background: var(--qt-bg-page); border-radius: var(--qt-radius-control); display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--qt-text-tertiary); font-size: 12.5px; }
+  .search svg { width: 16px; height: 16px; color: var(--qt-neutral-400); flex: none; }
+  .tool { width: 34px; height: 34px; flex: none; border: 1px solid var(--qt-border-default); background: var(--qt-bg-surface); border-radius: 8px; display: grid; place-items: center; color: var(--qt-neutral-500); cursor: pointer; }
+  .tool svg { width: 16px; height: 16px; }
+
+  .crumb { height: 20px; flex: none; padding: 0 16px; display: flex; align-items: center; font-size: 11.5px; color: var(--qt-text-primary); font-weight: 500; }
+  .chips { height: 32px; flex: none; margin-bottom: 8px; padding: 0 16px; display: flex; align-items: center; gap: 8px; overflow: hidden; }
+  .chip { height: 28px; flex: none; padding: 0 12px; border: 0; border-radius: var(--qt-radius-full); background: var(--qt-neutral-100); color: var(--qt-text-secondary); font-family: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; transition: background-color var(--qt-duration-base) var(--qt-ease-standard), color var(--qt-duration-base) var(--qt-ease-standard); }
+  .chip.on { background: var(--qt-primary-100); color: var(--qt-primary-800); font-weight: 600; }
+  .chips .tool { width: 28px; height: 28px; margin-left: auto; border: 0; background: transparent; }
+
+  .content { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+  .grid { padding: 0 16px 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: start; }
+  .thumb { margin: 0; min-width: 0; }
+  .ph { height: 164px; border-radius: var(--qt-radius-thumb); position: relative; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(15,23,42,.06); }
+  .thumb.sel .ph { box-shadow: inset 0 0 0 2px var(--qt-primary-600); }
+  .check { position: absolute; top: 7px; right: 7px; width: 20px; height: 20px; border-radius: 50%; background: var(--qt-primary-600); color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+  .thumb figcaption { margin-top: 6px; height: 18px; line-height: 18px; font-size: 12px; color: var(--qt-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .g1 { background: radial-gradient(120% 90% at 20% 8%, #FDE68A 0%, transparent 55%), linear-gradient(135deg, #F59E0B, #EA580C); }
+  .g2 { background: radial-gradient(120% 90% at 80% 8%, #FBCFE8 0%, transparent 55%), linear-gradient(135deg, #F472B6, #DB2777); }
+  .g3 { background: radial-gradient(120% 100% at 18% 0%, #BAE6FD 0%, transparent 55%), linear-gradient(135deg, #38BDF8, #2563EB); }
+  .g4 { background: linear-gradient(135deg, #A7F3D0, #059669); }
+  .vbadge { position: absolute; left: 7px; bottom: 7px; height: 20px; padding: 0 7px 0 3px; border-radius: 6px; background: rgba(15,23,42,.62); color: #fff; font-size: 10.5px; display: flex; align-items: center; gap: 2px; }
+  .vbadge svg { width: 13px; height: 13px; fill: #fff; stroke: none; }
+
+  .actionbar { height: var(--qt-actionbar-height); flex: none; border-top: 1px solid var(--qt-border-default); background: #fff; padding: 0 16px; display: flex; align-items: center; gap: 8px; }
+  .bar-sel { display: flex; align-items: center; gap: 8px; width: 100%; }
+  .bar-loading { display: none; align-items: center; gap: 8px; width: 100%; }
+  .panel.loading .bar-sel { display: none; }
+  .panel.loading .bar-loading { display: flex; }
+  .btn { height: 34px; border-radius: 8px; border: 1px solid var(--qt-border-default); background: #fff; color: var(--qt-neutral-700); font-family: inherit; font-size: 13.5px; font-weight: 500; padding: 0 14px; cursor: pointer; }
+  .btn.pri { flex: 1; border-color: var(--qt-primary-600); background: var(--qt-primary-600); color: #fff; font-weight: 600; box-shadow: 0 4px 10px -6px rgba(37,99,235,.7); }
+  .ibtn { width: 34px; height: 34px; flex: none; border: 1px solid var(--qt-border-default); background: #fff; border-radius: 8px; display: grid; place-items: center; color: var(--qt-neutral-500); }
+  .ibtn svg { width: 16px; height: 16px; }
+  .ibtn[disabled] { background: var(--qt-neutral-50); border-color: var(--qt-neutral-100); color: var(--qt-neutral-300); }
+  .cnt { margin-left: auto; font-size: 11px; color: var(--qt-neutral-400); white-space: nowrap; }
+  .barhint { margin-right: auto; font-size: 11.5px; color: var(--qt-neutral-400); }
+
+  /* 拖拽覆盖层 */
+  .drop {
+    position: absolute; left: 16px; right: 16px; top: 0; bottom: 4px;
+    border: 2px dashed var(--qt-primary-600); border-radius: 12px;
+    background: rgba(219,234,254,.96);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    opacity: 0; pointer-events: none; z-index: 20;
+    transition: opacity var(--qt-duration-drag) var(--qt-ease-standard);
+  }
+  .drop.show { opacity: 1; }
+  .dzicon { width: 44px; height: 44px; border-radius: 12px; background: #fff; color: var(--qt-primary-600); display: grid; place-items: center; box-shadow: 0 8px 18px -10px rgba(37,99,235,.5); margin-bottom: 4px; }
+  .dzicon svg { width: 24px; height: 24px; }
+  .drop b { font-size: 15px; font-weight: 600; }
+  .drop span { font-size: 11.5px; color: var(--qt-text-secondary); }
+
+  /* 骨架屏 */
+  .skeleton { display: none; padding: 0 16px; }
+  .panel.loading .grid { display: none; }
+  .panel.loading .skeleton { display: block; }
+  .skgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .skthumb { height: 150px; border-radius: 10px; background: var(--qt-neutral-200); animation: qt-sk var(--qt-duration-skeleton) ease-in-out infinite; }
+  .skline { height: 9px; width: 58%; border-radius: 5px; background: var(--qt-neutral-200); margin-top: 8px; animation: qt-sk var(--qt-duration-skeleton) ease-in-out infinite; }
+  .skcell:nth-child(2n) .skline { width: 44%; }
+  .skhint { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; font-size: 11.5px; color: var(--qt-neutral-400); }
+  .spin { width: 12px; height: 12px; border: 2px solid var(--qt-neutral-300); border-top-color: var(--qt-neutral-500); border-radius: 50%; animation: qt-spin 1s linear infinite; }
+  @keyframes qt-sk { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+  @keyframes qt-spin { to { transform: rotate(360deg); } }
+
+  /* Toast */
+  .toast {
+    position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%) translateY(8px);
+    height: 32px; display: flex; align-items: center; gap: 6px;
+    background: #fff; border: 1px solid var(--qt-border-default); border-radius: var(--qt-radius-full);
+    padding: 0 12px 0 6px; font-size: 12px; color: var(--qt-neutral-700);
+    box-shadow: var(--qt-shadow-md); white-space: nowrap; z-index: 30;
+    opacity: 0; pointer-events: none;
+    transition: opacity var(--qt-duration-toast) var(--qt-ease-enter), transform var(--qt-duration-toast) var(--qt-ease-enter);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .tick { width: 20px; height: 20px; border-radius: 50%; background: var(--qt-success); display: grid; place-items: center; }
+  .tick svg { width: 12px; height: 12px; }
+  .tick path { stroke-dasharray: 20; stroke-dashoffset: 20; }
+  .toast.show .tick path { animation: qt-draw var(--qt-duration-emphasis) .12s ease forwards; }
+  @keyframes qt-draw { to { stroke-dashoffset: 0; } }
+
+  /* ---------- 控制区 ---------- */
+  .controls { flex: 1; min-width: 300px; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: #fff; border: 1px solid var(--qt-border-default); border-radius: 14px; padding: 16px; box-shadow: var(--qt-shadow-xs); }
+  .card h2 { margin: 0 0 12px; font-size: 14px; }
+  .card button { width: 100%; height: 34px; margin-bottom: 8px; border-radius: 8px; border: 1px solid var(--qt-border-default); background: #fff; color: var(--qt-neutral-700); font-family: inherit; font-size: 13px; cursor: pointer; }
+  .card button:hover { background: var(--qt-neutral-50); }
+  .card button.pri { background: var(--qt-primary-600); border-color: var(--qt-primary-600); color: #fff; font-weight: 600; }
+  .state { margin: 4px 0 0; font-size: 11.5px; color: var(--qt-text-tertiary); }
+  .reduce { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--qt-text-secondary); margin-top: 6px; }
+  .reduce input { accent-color: var(--qt-primary-600); }
+  .params { margin: 0; padding: 0; list-style: none; font-size: 11.5px; color: var(--qt-text-secondary); line-height: 1.9; }
+  .params code { font-family: var(--qt-font-mono); font-size: 10.5px; color: var(--qt-neutral-500); }
+  footer { margin-top: 28px; font-size: 11.5px; color: var(--qt-neutral-400); line-height: 1.8; }
+
+  html.reduce {
+    --qt-duration-fast: 1ms; --qt-duration-drag: 1ms; --qt-duration-close: 1ms;
+    --qt-duration-base: 1ms; --qt-duration-toast: 1ms; --qt-duration-enter: 1ms;
+    --qt-duration-hover: 1ms; --qt-duration-emphasis: 1ms; --qt-duration-skeleton: 1ms;
+  }
+  html.reduce .skthumb, html.reduce .skline, html.reduce .spin { animation: none; }
+  html.reduce .ball:hover::after { animation: none; }
+
+  @media (max-width: 1120px) { .layout { flex-direction: column; } .stage { max-width: 100%; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <span class="tag">动效原型 · v1.0 · 2026-12-04</span>
+    <h1>QuickTalk-千树聊单助手 动效原型</h1>
+    <p>参数取自《界面与视觉规范》§8 与 <code>design tokens</code>。可以直接操作：悬停悬浮球、点击开合面板、点「粘贴成功」「模拟拖入」「切换骨架屏」；所有时长由 <code>tokens.css</code> 控制。</p>
+  </header>
+
+  <div class="layout">
+    <div class="stage">
+      <div class="mock a">
+        <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:6px">聊天窗口</span></div>
+        <div class="body"><i class="short"></i><i class="mid"></i><i></i><i class="short"></i></div>
+      </div>
+      <div class="mock b">
+        <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:6px">浏览器</span></div>
+        <div class="body"><i class="mid"></i><i></i><i class="short"></i></div>
+      </div>
+      <span class="stagetip">点击悬浮球开合面板</span>
+
+      <section class="panel open" id="panel" aria-label="主面板">
+        <div class="titlebar">
+          <div class="brand"><img src="./设计资产/导出/标识-24.png" alt="">QuickTalk-千树聊单助手</div>
+          <span class="net online" id="net"><i></i>在线</span>
+          <span class="wspacer"></span>
+          <span class="wbtn"><svg><use href="#i-settings"/></svg></span>
+          <button class="wbtn" id="panelClose" aria-label="关闭面板"><svg><use href="#i-close"/></svg></button>
+        </div>
+        <div class="tabs"><button class="tab on">素材</button><button class="tab">快捷语</button></div>
+        <div class="searchrow">
+          <div class="search"><svg><use href="#i-search"/></svg><span>搜索素材、标签…</span></div>
+          <button class="tool"><svg><use href="#i-folder"/></svg></button>
+          <button class="tool"><svg><use href="#i-grid"/></svg></button>
+        </div>
+        <div class="crumb">全部</div>
+        <div class="chips">
+          <button class="chip on">全部</button><button class="chip">售前</button><button class="chip">价格</button><button class="chip">物流</button><button class="chip">售后</button>
+          <button class="tool"><svg><use href="#i-filter"/></svg></button>
+        </div>
+        <div class="content">
+          <div class="grid" id="grid">
+            <figure class="thumb sel"><div class="ph g1"><span class="check">✓</span></div><figcaption>价格表.jpg</figcaption></figure>
+            <figure class="thumb"><div class="ph g2"></div><figcaption>实拍-1.png</figcaption></figure>
+            <figure class="thumb"><div class="ph g3"><span class="vbadge"><svg><use href="#i-play"/></svg>00:12</span></div><figcaption>发货视频.mp4</figcaption></figure>
+            <figure class="thumb"><div class="ph g4"></div><figcaption>尺码对照.png</figcaption></figure>
+          </div>
+          <div class="drop" id="drop">
+            <span class="dzicon"><svg><use href="#i-upload"/></svg></span>
+            <b>松开即可上传</b>
+            <span>支持图片、视频与办公文档；不支持文件夹</span>
+          </div>
+          <div class="skeleton"><div class="skgrid">
+            <div class="skcell"><div class="skthumb"></div><div class="skline"></div></div>
+            <div class="skcell"><div class="skthumb"></div><div class="skline"></div></div>
+            <div class="skcell"><div class="skthumb"></div><div class="skline"></div></div>
+            <div class="skcell"><div class="skthumb"></div><div class="skline"></div></div>
+          </div><div class="skhint"><span class="spin"></span>正在连接 NAS…</div></div>
+        </div>
+        <div class="actionbar">
+          <div class="bar-sel">
+            <button class="btn pri">取用</button>
+            <button class="btn">仅复制</button>
+            <button class="ibtn"><svg><use href="#i-star"/></svg></button>
+            <span class="cnt">已选 1 项</span>
+          </div>
+          <div class="bar-loading">
+            <span class="barhint">正在连接，上传暂不可用</span>
+            <button class="ibtn" disabled><svg><use href="#i-upload"/></svg></button>
+            <button class="ibtn" disabled><svg><use href="#i-folder"/></svg></button>
+          </div>
+        </div>
+        <div class="toast" id="toast"><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>已粘贴到聊天窗口</div>
+      </section>
+
+      <button class="ball" id="ball" aria-label="打开或收起面板"><img src="./设计资产/导出/悬浮球-64.png" alt=""></button>
+    </div>
+
+    <aside class="controls">
+      <div class="card">
+        <h2>动效控制</h2>
+        <button class="pri" id="replay">重播打开动效</button>
+        <button id="closePanel">收起面板</button>
+        <button id="playToast">粘贴成功</button>
+        <button id="playDrag">模拟拖入</button>
+        <button id="toggleSkeleton">切换骨架屏</button>
+        <label class="reduce"><input type="checkbox" id="reduce"> 减少动效（模拟 prefers-reduced-motion）</label>
+        <p class="state" id="state">面板已打开</p>
+      </div>
+      <div class="card">
+        <h2>参数</h2>
+        <ul class="params">
+          <li>面板打开 <code>260ms / (.16,1,.3,1)</code></li>
+          <li>面板关闭 <code>160ms / ease-in</code></li>
+          <li>悬浮球悬停 <code>320ms / 回弹</code></li>
+          <li>Toast <code>200ms / 进入</code>，勾线 <code>400ms</code></li>
+          <li>拖拽覆盖层 <code>140ms</code></li>
+          <li>骨架屏 <code>1.2s</code> 透明度脉冲</li>
+          <li>Tab / 胶囊 <code>180ms</code></li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+  <footer>动效原型 v1.0 · 依据《界面与视觉规范》v2.0 §8 · 参数来自 <code>设计稿/设计资产/tokens.css</code>。本页为 HTML 原型，实际手感以 Electron 运行为准。</footer>
+</div>
+
+<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.7" cy="10.7" r="6.3"/><path d="M15.4 15.4 20 20"/></g></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3.8v4.6M9 14.8v5.4M15.4 3.8v2.4M15.4 12.4v7.8"/><circle cx="9" cy="11.6" r="2.3" fill="currentColor" stroke="none"/><circle cx="15.4" cy="9.4" r="2.3" fill="currentColor" stroke="none"/></g></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 6.6 17.4 17.4M17.4 6.6 6.6 17.4"/></g></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4A2.4 2.4 0 0 1 5.6 6h3.3l2.1 2.3h7.4a2.4 2.4 0 0 1 2.4 2.4v7.1a2.4 2.4 0 0 1-2.4 2.4H5.6a2.4 2.4 0 0 1-2.4-2.4z"/></g></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.6" y="3.6" width="7" height="7" rx="2"/><rect x="13.4" y="3.6" width="7" height="7" rx="2"/><rect x="3.6" y="13.4" width="7" height="7" rx="2"/><rect x="13.4" y="13.4" width="7" height="7" rx="2"/></g></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 5.2h16.8l-6.5 7.6v6l-3.8-2.2v-3.8z"/></g></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.8 2.5 5 5.5.8-4 3.9.95 5.5L12 16.4l-4.95 2.6.95-5.5-4-3.9 5.5-.8z"/></g></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.5v9l7.5-4.5z" fill="currentColor" stroke="none"/></g></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15.6V5.4"/><path d="M8.2 9.2 12 5.4l3.8 3.8"/><path d="M4.6 15.4v2.2a2.6 2.6 0 0 0 2.6 2.6h9.6a2.6 2.6 0 0 0 2.6-2.6v-2.2"/></g></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 6.8"/></g></symbol>
+</svg>
+
+<script>
+  const panel = document.getElementById('panel');
+  const ball = document.getElementById('ball');
+  const net = document.getElementById('net');
+  const state = document.getElementById('state');
+  const toast = document.getElementById('toast');
+  const drop = document.getElementById('drop');
+  let toastTimer, dropTimer;
+
+  function setState(text) { state.textContent = text; }
+
+  function openPanel() {
+    panel.classList.add('open');
+    setState('面板已打开');
+  }
+  function closePanel() {
+    panel.classList.remove('open');
+    setState('面板已收起');
+  }
+  ball.addEventListener('click', () => {
+    panel.classList.contains('open') ? closePanel() : openPanel();
+  });
+  document.getElementById('panelClose').addEventListener('click', closePanel);
+
+  document.getElementById('replay').addEventListener('click', () => {
+    panel.classList.remove('open');
+    void panel.offsetWidth;
+    panel.classList.add('open');
+    setState('重播打开动效：260ms 回弹');
+  });
+  document.getElementById('closePanel').addEventListener('click', closePanel);
+
+  document.getElementById('playToast').addEventListener('click', () => {
+    toast.classList.remove('show');
+    void toast.offsetWidth;
+    toast.classList.add('show');
+    setState('Toast：200ms 进入，勾线 400ms');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2400);
+  });
+
+  document.getElementById('playDrag').addEventListener('click', () => {
+    drop.classList.add('show');
+    setState('拖拽覆盖层：140ms 淡入');
+    clearTimeout(dropTimer);
+    dropTimer = setTimeout(() => {
+      drop.classList.remove('show');
+      setState('拖拽结束：覆盖层淡出');
+    }, 1600);
+  });
+
+  const skBtn = document.getElementById('toggleSkeleton');
+  skBtn.addEventListener('click', () => {
+    const loading = panel.classList.toggle('loading');
+    net.className = 'net ' + (loading ? 'connecting' : 'online');
+    net.innerHTML = loading ? '<i></i>连接中' : '<i></i>在线';
+    skBtn.textContent = loading ? '结束加载' : '切换骨架屏';
+    setState(loading ? '连接中：骨架屏 + 1.2s 脉冲' : '已恢复：在线');
+  });
+
+  document.getElementById('reduce').addEventListener('change', (e) => {
+    document.documentElement.classList.toggle('reduce', e.target.checked);
+    setState(e.target.checked ? '已减少动效：所有时长 1ms' : '常规动效');
+  });
+
+  document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
+    tab.classList.add('on');
+    setState('Tab 切换：180ms');
+  }));
+  document.querySelectorAll('.chip').forEach(chip => chip.addEventListener('click', () => {
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+    chip.classList.add('on');
+    setState('分类切换：180ms');
+  }));
+
+  // 深链状态：?demo=skeleton | drag | toast | closed
+  const demo = new URLSearchParams(location.search).get('demo');
+  if (demo === 'skeleton') document.getElementById('toggleSkeleton').click();
+  if (demo === 'drag') document.getElementById('playDrag').click();
+  if (demo === 'toast') document.getElementById('playToast').click();
+  if (demo === 'closed') closePanel();
+</script>
+</body>
+</html>
