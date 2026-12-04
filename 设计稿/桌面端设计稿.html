@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>QuickTalk 桌面端设计稿 v1.0</title>
+<title>QuickTalk-千树聊单助手 桌面端设计稿 v1.0</title>
 <style>
   :root{
     --ink:#0F172A; --sub:#64748B; --line:#E2E8F0;
@@ -62,7 +62,7 @@
 
   /* 标题栏 */
   .titlebar{height:48px;flex:none;display:flex;align-items:center;gap:8px;padding:0 16px}
-  .brand{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;letter-spacing:-.01em}
+  .brand{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
   .mark{width:24px;height:24px;border-radius:8px;background:linear-gradient(145deg,#3B82F6,#2563EB);display:grid;place-items:center;box-shadow:0 2px 6px -2px rgba(37,99,235,.6)}
   .wspacer{flex:1}
   .wbtn{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:#94A3B8}
@@ -275,7 +275,7 @@
 <div class="page">
 
   <header>
-    <h1>QuickTalk 桌面端设计稿</h1>
+    <h1>QuickTalk-千树聊单助手 桌面端设计稿</h1>
     <p>按《界面与视觉规范》v2.0 与《产品交互设计》v1.1 绘制。所有面板为 480×640 实际尺寸，可直接与开发实现对照；浮层与弹层为静态状态示意。</p>
     <div class="badges">
       <span class="badge"><i></i>主色 <b>#2563EB</b></span>
@@ -333,7 +333,7 @@
   </section>
 
   <footer>
-    QuickTalk 桌面端设计稿 v1.0 · 2026-12-04<br>
+    QuickTalk-千树聊单助手 桌面端设计稿 v1.0 · 2026-12-04<br>
     依据《界面与视觉规范》v2.0、《产品交互设计》v1.1；动效细节见规范第 8 节。管理后台设计稿下一批。
   </footer>
 </div>
@@ -441,7 +441,7 @@
     } = o;
     return `<div class="app">
       <div class="titlebar">
-        <div class="brand"><span class="mark"><svg class="bubble" viewBox="0 0 24 24" width="17" height="17"><use href="#markTiny"/></svg></span>QuickTalk</div>
+        <div class="brand"><span class="mark"><svg class="bubble" viewBox="0 0 24 24" width="17" height="17"><use href="#markTiny"/></svg></span>QuickTalk-千树聊单助手</div>
         <span class="wspacer"></span>
         <span class="wbtn"><svg><use href="#i-sliders"/></svg></span>
         <span class="wbtn"><svg><use href="#i-close"/></svg></span>
@@ -619,7 +619,7 @@
         ${settingRow('点击面板外部关闭', '', '<span class="switch"></span>')}
       </div></div>
       <div class="sgroup"><h5>关于</h5><div class="scard">
-        ${settingRow('版本 0.1.0', 'QuickTalk', '<button class="btn sm">检查更新</button>')}
+        ${settingRow('版本 0.1.0', 'QuickTalk-千树聊单助手', '<button class="btn sm">检查更新</button>')}
       </div></div>
     </div>
   </div>`;
