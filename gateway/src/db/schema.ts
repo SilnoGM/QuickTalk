@@ -28,7 +28,7 @@ export const devices = sqliteTable(
     userId: text('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    platform: text('platform', { enum: ['windows', 'macos'] }).notNull(),
+    platform: text('platform', { enum: ['windows', 'macos', 'web'] }).notNull(),
     deviceId: text('device_id').notNull(),
     name: text('name').notNull(),
     lastSeenAt: text('last_seen_at').notNull(),

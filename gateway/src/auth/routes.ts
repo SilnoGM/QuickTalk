@@ -21,7 +21,7 @@ const loginSchema = z.object({
   password: z.string().min(1).max(256),
   device_id: z.string().trim().min(8).max(128),
   device_name: z.string().trim().min(1).max(128).default('这台设备'),
-  platform: z.enum(['windows', 'macos'])
+  platform: z.enum(['windows', 'macos', 'web'])
 });
 
 const refreshSchema = z.object({
