@@ -123,4 +123,12 @@ export type QuickTalkApi = {
     ApiResult<{ copied: true; pasted: boolean; message?: string }>
   >;
   deleteFile: (fileId: string) => Promise<ApiResult<{ deleted: true }>>;
+  updateFile: (
+    fileId: string,
+    input: { name?: string; path?: string }
+  ) => Promise<ApiResult<FileEntry>>;
+  listFolders: (path: string) => Promise<ApiResult<{ path: string; folders: FolderEntry[] }>>;
+  createFolder: (path: string, name: string) => Promise<ApiResult<FolderEntry>>;
+  renameFolder: (path: string, name: string) => Promise<ApiResult<FolderEntry>>;
+  deleteFolder: (path: string) => Promise<ApiResult<{ deleted: true }>>;
 };

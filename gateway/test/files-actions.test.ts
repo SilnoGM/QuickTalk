@@ -194,6 +194,79 @@ describe('file index, thumbnail and actions', () => {
     expect(tooLarge.json()).toMatchObject({ code: 'QUOTA_EXCEEDED' });
   });
 
+  it('creates, renames and deletes empty folders', async () => {
+    const created = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/folders',
+      headers: authHeader(token),
+      payload: { name: '相册' }
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json()).toMatchObject({ name: '相册', path: '相册' });
+
+    const uploaded = await upload(ctx, token, uploadForm(png, 'in-folder.png'), '相册');
+    expect(uploaded.statusCode).toBe(201);
+
+    const renamed = await ctx.app.inject({
+      method: 'PATCH',
+      url: '/api/v1/folders',
+      headers: authHeader(token),
+      payload: { path: '相册', name: '图片' }
+    });
+    expect(renamed.statusCode).toBe(200);
+    expect(renamed.json()).toMatchObject({ name: '图片', path: '图片' });
+
+    const inRenamed = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/v1/files?path=${encodeURIComponent('图片')}`,
+      headers: authHeader(token)
+    });
+    expect((inRenamed.json() as { files: Array<{ name: string }> }).files.map((row) => row.name)).toContain(
+      'in-folder.png'
+    );
+
+    const nonEmpty = await ctx.app.inject({
+      method: 'DELETE',
+      url: `/api/v1/folders?path=${encodeURIComponent('图片')}`,
+      headers: authHeader(token)
+    });
+    expect(nonEmpty.statusCode).toBe(409);
+    expect(nonEmpty.json()).toMatchObject({ code: 'FOLDER_NOT_EMPTY' });
+
+    const empty = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/folders',
+      headers: authHeader(token),
+      payload: { name: '临时' }
+    });
+    expect(empty.statusCode).toBe(201);
+
+    const deleted = await ctx.app.inject({
+      method: 'DELETE',
+      url: `/api/v1/folders?path=${encodeURIComponent('临时')}`,
+      headers: authHeader(token)
+    });
+    expect(deleted.statusCode).toBe(204);
+
+    const list = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/files',
+      headers: authHeader(token)
+    });
+    expect((list.json() as { folders: Array<{ name: string }> }).folders.map((row) => row.name)).not.toContain(
+      '临时'
+    );
+
+    const invalid = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/folders',
+      headers: authHeader(token),
+      payload: { name: '../evil' }
+    });
+    expect(invalid.statusCode).toBe(400);
+    expect(invalid.json()).toMatchObject({ code: 'INVALID_FILENAME' });
+  });
+
   it('marks externally deleted files as gone', async () => {
     const filePath = path.join(ctx.usersRoot, 'alice', 'outside.txt');
     await fs.writeFile(filePath, 'hello', 'utf8');

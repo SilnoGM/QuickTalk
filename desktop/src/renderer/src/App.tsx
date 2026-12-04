@@ -261,16 +261,28 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
   const [data, setData] = useState<BrowseData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNoticeText] = useState('');
+  const [noticeTone, setNoticeTone] = useState<'ok' | 'error'>('error');
+  const setNotice = (text: string, tone: 'ok' | 'error' = 'error') => {
+    setNoticeTone(tone);
+    setNoticeText(text);
+  };
   const [uploading, setUploading] = useState(false);
   const [menu, setMenu] = useState<{ file: FileEntry; x: number; y: number } | null>(null);
   const [showPhrases, setShowPhrases] = useState(false);
   const [query, setQuery] = useState('');
+  const [folderMenu, setFolderMenu] = useState<{ folder: { name: string; path: string }; x: number; y: number } | null>(null);
   const [preview, setPreview] = useState<{
     file: FileEntry;
     src: string | null;
     loading: boolean;
     error: string;
+  } | null>(null);
+  const [move, setMove] = useState<{
+    file: FileEntry;
+    path: string;
+    folders: Array<{ name: string; path: string }>;
+    loading: boolean;
   } | null>(null);
   const [copying, setCopying] = useState(false);
   const [taking, setTaking] = useState(false);
@@ -360,6 +372,107 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
     );
   }
 
+  async function renameFile(file: FileEntry) {
+    setMenu(null);
+    const name = window.prompt('重命名文件', file.name);
+    if (!name?.trim() || name.trim() === file.name) return;
+    const result = await window.quicktalk.updateFile(file.id, { name: name.trim() });
+    if (!result.ok) {
+      setNotice(result.error.message);
+      return;
+    }
+    setNotice('文件已重命名', 'ok');
+    setReloadKey((value) => value + 1);
+  }
+
+  async function openMove(file: FileEntry) {
+    setMenu(null);
+    setNotice('');
+    setMove({ file, path: '', folders: [], loading: true });
+    const result = await window.quicktalk.listFolders('');
+    setMove((current) =>
+      current && current.file.id === file.id
+        ? {
+            ...current,
+            loading: false,
+            folders: result.ok ? result.data.folders : []
+          }
+        : current
+    );
+    if (!result.ok) setNotice(result.error.message);
+  }
+
+  async function navigateMove(path: string, file: FileEntry) {
+    setMove((current) => (current ? { ...current, path, loading: true } : current));
+    const result = await window.quicktalk.listFolders(path);
+    setMove((current) =>
+      current && current.file.id === file.id
+        ? {
+            ...current,
+            loading: false,
+            folders: result.ok ? result.data.folders : []
+          }
+        : current
+    );
+    if (!result.ok) setNotice(result.error.message);
+  }
+
+  async function moveToCurrent() {
+    if (!move) return;
+    const parent = move.file.path.includes('/')
+      ? move.file.path.slice(0, move.file.path.lastIndexOf('/'))
+      : '';
+    if (move.path === parent) {
+      setNotice('文件已经在这个文件夹');
+      return;
+    }
+    const result = await window.quicktalk.updateFile(move.file.id, { path: move.path });
+    if (!result.ok) {
+      setNotice(result.error.message);
+      return;
+    }
+    setMove(null);
+    setNotice('文件已移动', 'ok');
+    setReloadKey((value) => value + 1);
+  }
+
+  async function createFolder() {
+    const name = window.prompt('新建文件夹');
+    if (!name?.trim()) return;
+    const result = await window.quicktalk.createFolder(path, name.trim());
+    if (!result.ok) {
+      setNotice(result.error.message);
+      return;
+    }
+    setNotice('文件夹已创建', 'ok');
+    setReloadKey((value) => value + 1);
+  }
+
+  async function renameFolder(folder: { name: string; path: string }) {
+    setFolderMenu(null);
+    const name = window.prompt('重命名文件夹', folder.name);
+    if (!name?.trim() || name.trim() === folder.name) return;
+    const result = await window.quicktalk.renameFolder(folder.path, name.trim());
+    if (!result.ok) {
+      setNotice(result.error.message);
+      return;
+    }
+    setNotice('文件夹已重命名', 'ok');
+    setReloadKey((value) => value + 1);
+  }
+
+  async function deleteFolder(folder: { name: string; path: string }) {
+    setFolderMenu(null);
+    if (!window.confirm(`删除文件夹「${folder.name}」？仅支持删除空文件夹。`)) return;
+    const result = await window.quicktalk.deleteFolder(folder.path);
+    if (!result.ok) {
+      setNotice(result.error.message);
+      return;
+    }
+    setNotice('文件夹已删除', 'ok');
+    setReloadKey((value) => value + 1);
+  }
+
   async function deleteFile(file: FileEntry) {
     setMenu(null);
     if (!window.confirm(`删除「${file.name}」？文件会移入回收目录。`)) return;
@@ -373,10 +486,13 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
   }
 
   useEffect(() => {
-    if (!menu) return undefined;
-    const close = () => setMenu(null);
+    if (!menu && !folderMenu) return undefined;
+    const close = () => {
+      setMenu(null);
+      setFolderMenu(null);
+    };
     const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenu(null);
+      if (event.key === 'Escape') close();
     };
     window.addEventListener('click', close);
     window.addEventListener('keydown', escape);
@@ -384,7 +500,7 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
       window.removeEventListener('click', close);
       window.removeEventListener('keydown', escape);
     };
-  }, [menu]);
+  }, [menu, folderMenu]);
 
   useEffect(() => {
     if (!preview) return undefined;
@@ -428,7 +544,7 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
         </button>
         <span className="toolbtn">目录</span>
       </div>
-      {notice ? <div className="inlineerror">{notice}</div> : null}
+      {notice ? <div className={`inlineerror ${noticeTone === 'ok' ? 'ok' : ''}`}>{notice}</div> : null}
 
       <Breadcrumbs path={path} onNavigate={(next) => { setPath(next); setQuery(''); }} />
 
@@ -461,7 +577,19 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
                 <h2 className="sectionhead">文件夹</h2>
                 <div className="folderlist">
                   {data.folders.map((folder) => (
-                    <button className="folderrow" key={folder.path} onClick={() => { setPath(folder.path); setQuery(''); }}>
+                    <button
+                      className="folderrow"
+                      key={folder.path}
+                      onClick={() => { setPath(folder.path); setQuery(''); }}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        setFolderMenu({
+                          folder,
+                          x: Math.min(event.clientX, window.innerWidth - 132),
+                          y: Math.min(event.clientY, window.innerHeight - 100)
+                        });
+                      }}
+                    >
                       <span className="foldermini"><FolderIcon /></span>
                       <span className="foldername">{folder.name}</span>
                       <span className="chev">›</span>
@@ -484,7 +612,7 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
                         setMenu({
                           file,
                           x: Math.min(event.clientX, window.innerWidth - 132),
-                          y: Math.min(event.clientY, window.innerHeight - 90)
+                          y: Math.min(event.clientY, window.innerHeight - 140)
                         });
                       }}
                     >
@@ -502,13 +630,70 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
 
       <footer className="actionbar">
         <span>{query.trim() ? `搜索「${query.trim()}」` : '上传、预览、取用已接入 · 失败自动复制'}</span>
-        <span className="selected">已选 0 项</span>
+        <span className="actionright">
+          <button className="textbtn" onClick={createFolder}>+ 新建文件夹</button>
+          <span className="selected">已选 0 项</span>
+        </span>
       </footer>
 
       {menu ? (
         <div className="ctxoverlay" onClick={() => setMenu(null)} onContextMenu={(event) => event.preventDefault()}>
           <div className="ctxmenu" style={{ left: menu.x, top: menu.y }} onClick={(event) => event.stopPropagation()}>
+            <button className="neutral" onClick={() => renameFile(menu.file)}>重命名</button>
+            <button className="neutral" onClick={() => openMove(menu.file)}>移动到…</button>
+            <div className="ctxsep" />
             <button onClick={() => deleteFile(menu.file)}>删除</button>
+          </div>
+        </div>
+      ) : null}
+
+      {folderMenu ? (
+        <div className="ctxoverlay" onClick={() => setFolderMenu(null)} onContextMenu={(event) => event.preventDefault()}>
+          <div className="ctxmenu" style={{ left: folderMenu.x, top: folderMenu.y }} onClick={(event) => event.stopPropagation()}>
+            <button className="neutral" onClick={() => renameFolder(folderMenu.folder)}>重命名</button>
+            <div className="ctxsep" />
+            <button onClick={() => deleteFolder(folderMenu.folder)}>删除</button>
+          </div>
+        </div>
+      ) : null}
+
+      {move ? (
+        <div className="modaloverlay" onClick={() => setMove(null)}>
+          <div className="editcard movedialog" onClick={(event) => event.stopPropagation()}>
+            <div className="previewhead">
+              <b>移动「{move.file.name}」</b>
+              <button className="previewclose" onClick={() => setMove(null)} aria-label="关闭">×</button>
+            </div>
+            <div className="movecrumbs">
+              <button onClick={() => navigateMove('', move.file)}>全部</button>
+              {move.path.split('/').filter(Boolean).map((segment, index, list) => {
+                const path = list.slice(0, index + 1).join('/');
+                return (
+                  <span key={path}>
+                    <i>›</i>
+                    <button onClick={() => navigateMove(path, move.file)}>{segment}</button>
+                  </span>
+                );
+              })}
+            </div>
+            <div className="movebody">
+              {move.loading ? (
+                <p className="movehint">正在加载文件夹…</p>
+              ) : move.folders.length === 0 ? (
+                <p className="movehint">没有子文件夹，可直接移动到这里</p>
+              ) : (
+                move.folders.map((folder) => (
+                  <button className="moverow" key={folder.path} onClick={() => navigateMove(folder.path, move.file)}>
+                    <span>{folder.name}</span>
+                    <span className="chev">›</span>
+                  </button>
+                ))
+              )}
+            </div>
+            <div className="phraseactions">
+              <span className="movehint">目标：{move.path || '全部'}</span>
+              <button className="copybtn" onClick={moveToCurrent}>移动到这里</button>
+            </div>
           </div>
         </div>
       ) : null}

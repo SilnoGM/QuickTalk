@@ -22,7 +22,12 @@ const api: QuickTalkApi = {
   usePhrase: (id) => ipcRenderer.invoke('phrases:use', id),
   copyText: (text) => ipcRenderer.invoke('clipboard:copy-text', text),
   takeText: (text) => ipcRenderer.invoke('clipboard:take-text', text),
-  deleteFile: (fileId) => ipcRenderer.invoke('files:delete', fileId)
+  deleteFile: (fileId) => ipcRenderer.invoke('files:delete', fileId),
+  updateFile: (fileId, input) => ipcRenderer.invoke('files:update', fileId, input),
+  listFolders: (path) => ipcRenderer.invoke('files:folders', path),
+  createFolder: (path, name) => ipcRenderer.invoke('folders:create', path, name),
+  renameFolder: (path, name) => ipcRenderer.invoke('folders:rename', path, name),
+  deleteFolder: (path) => ipcRenderer.invoke('folders:delete', path)
 };
 
 contextBridge.exposeInMainWorld('quicktalk', api);

@@ -57,6 +57,9 @@ npm run seed
 - `GET /api/v1/devices`
 - `DELETE /api/v1/devices/:id`
 - `GET /api/v1/folders?path=`
+- `POST /api/v1/folders`
+- `PATCH /api/v1/folders`
+- `DELETE /api/v1/folders?path=`
 - `GET /api/v1/files?path=&q=`
 - `GET /api/v1/files/:id/thumb`
 - `GET /api/v1/files/:id/preview`
@@ -86,6 +89,7 @@ npm run seed
 - 预览重编码为最长边 1600 的 JPEG；`/content` 返回原尺寸 JPEG，供桌面端复制到剪贴板。
 - 上传单文件 multipart，扩展名白名单、文件名校验、大小上限与配额校验；先写临时文件，再原子落盘。
 - 删除为软删除，文件移入用户根目录下 `.quicktalk-trash`；移动/重命名保持文件 ID。
+- 文件夹支持创建/重命名/删除空文件夹；重命名同步更新子路径索引。
 
 ## 快捷语
 

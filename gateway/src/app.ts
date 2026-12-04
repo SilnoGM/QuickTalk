@@ -7,6 +7,7 @@ import { registerAuthRoutes } from './auth/routes.js';
 import { registerFileRoutes } from './files/routes.js';
 import { registerFileActionRoutes } from './files/actions.js';
 import { registerPhraseRoutes } from './phrases/routes.js';
+import { registerFolderActionRoutes } from './files/folder-actions.js';
 
 export type BuildAppOptions = {
   config: AppConfig;
@@ -38,6 +39,7 @@ export function buildApp({ config, db, logger = false }: BuildAppOptions) {
       registerAuthRoutes(instance, config, db);
       registerFileRoutes(instance, config, db);
       registerFileActionRoutes(instance, config, db);
+      registerFolderActionRoutes(instance, config, db);
       registerPhraseRoutes(instance, config, db);
     },
     { prefix: '/api/v1' }

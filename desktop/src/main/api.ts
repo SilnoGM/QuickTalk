@@ -635,6 +635,86 @@ export function registerIpcHandlers() {
     }
   });
 
+  ipcMain.handle(
+    'files:update',
+    async (_event, fileId: string, input: { name?: string; path?: string }) => {
+      try {
+        if (typeof fileId !== 'string' || !/^[0-9a-f-]{36}$/i.test(fileId)) {
+          throw new GatewayError('INVALID_FILE_ID', '文件标识不合法', 400);
+        }
+        const body: { name?: string; path?: string } = {};
+        if (typeof input?.name === 'string' && input.name.trim()) body.name = input.name.trim();
+        if (typeof input?.path === 'string') body.path = input.path;
+        if (body.name === undefined && body.path === undefined) {
+          throw new GatewayError('INVALID_INPUT', '没有需要修改的内容', 400);
+        }
+        return ok(
+          await authorized<FileEntry>(`/api/v1/files/${fileId}`, { method: 'PATCH', body })
+        );
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  );
+
+  ipcMain.handle('files:folders', async (_event, relativePath: string) => {
+    try {
+      const params = new URLSearchParams({ path: relativePath });
+      return ok(
+        await authorized<{ path: string; folders: BrowseData['folders'] }>(
+          `/api/v1/folders?${params.toString()}`
+        )
+      );
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('folders:create', async (_event, directory: string, name: string) => {
+    try {
+      if (typeof name !== 'string' || !name.trim()) {
+        throw new GatewayError('INVALID_NAME', '文件夹名称不合法', 400);
+      }
+      return ok(
+        await authorized<{ name: string; path: string }>('/api/v1/folders', {
+          method: 'POST',
+          body: { path: directory, name: name.trim() }
+        })
+      );
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('folders:rename', async (_event, directory: string, name: string) => {
+    try {
+      if (typeof directory !== 'string' || !directory || typeof name !== 'string' || !name.trim()) {
+        throw new GatewayError('INVALID_NAME', '文件夹名称不合法', 400);
+      }
+      return ok(
+        await authorized<{ name: string; path: string }>('/api/v1/folders', {
+          method: 'PATCH',
+          body: { path: directory, name: name.trim() }
+        })
+      );
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('folders:delete', async (_event, directory: string) => {
+    try {
+      if (typeof directory !== 'string' || !directory) {
+        throw new GatewayError('INVALID_PATH', '文件夹路径不合法', 400);
+      }
+      const params = new URLSearchParams({ path: directory });
+      await authorized<null>(`/api/v1/folders?${params.toString()}`, { method: 'DELETE' });
+      return ok({ deleted: true as const });
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
   ipcMain.handle('files:upload', async (_event, directory: string) => {
     try {
       if (typeof directory !== 'string' || directory.length > 1024) {

@@ -18,6 +18,7 @@ import { parentPathOf, removeQuietly, resolveDirectory, resolveFile, userRootRea
 import { assertInsideRoot, parseRelativePath } from './paths.js';
 import { fileDto } from './dto.js';
 import { thumbnailPath } from './thumbnails.js';
+import { safeEntryName } from './naming.js';
 
 const uploadQuerySchema = z.object({
   path: z.string().optional()
@@ -31,20 +32,6 @@ const moveSchema = z
   .refine((value) => value.name !== undefined || value.path !== undefined, {
     message: 'name 或 path 至少提供一个'
   });
-
-function safeFileName(input: string): string {
-  if (
-    !input ||
-    input.length > 180 ||
-    input.startsWith('.') ||
-    input.includes('\\') ||
-    input !== path.basename(input) ||
-    /[\u0000-\u001f\u007f]/.test(input)
-  ) {
-    throw new AppError(400, 'INVALID_FILENAME', '文件名不合法');
-  }
-  return input;
-}
 
 function currentUsage(db: AppDb, userId: string): number {
   const row = db
@@ -81,7 +68,7 @@ export function registerFileActionRoutes(app: FastifyInstance, config: AppConfig
       throw new AppError(400, 'NO_FILE', '没有收到文件');
     }
 
-    const name = safeFileName(part.filename);
+    const name = safeEntryName(part.filename);
     const ext = extensionOf(name);
     if (!isSupportedUpload(ext)) {
       throw new AppError(415, 'UNSUPPORTED_TYPE', '不支持的文件类型');
@@ -258,7 +245,7 @@ export function registerFileActionRoutes(app: FastifyInstance, config: AppConfig
     }
 
     const targetDirInput = input.path === undefined ? row.parentPath : parseRelativePath(input.path);
-    const name = input.name === undefined ? row.name : safeFileName(input.name);
+    const name = input.name === undefined ? row.name : safeEntryName(input.name);
     const ext = extensionOf(name);
     if (!isSupportedUpload(ext)) {
       throw new AppError(415, 'UNSUPPORTED_TYPE', '不支持的文件类型');

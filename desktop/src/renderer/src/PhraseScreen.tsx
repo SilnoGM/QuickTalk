@@ -41,7 +41,12 @@ export default function PhraseScreen({
   const [query, setQuery] = useState('');
   const [folderId, setFolderId] = useState('');
   const [loading, setLoading] = useState(true);
-  const [notice, setNotice] = useState('');
+  const [notice, setNoticeText] = useState('');
+  const [noticeTone, setNoticeTone] = useState<'ok' | 'error'>('error');
+  const setNotice = (text: string, tone: 'ok' | 'error' = 'error') => {
+    setNoticeTone(tone);
+    setNoticeText(text);
+  };
   const [selected, setSelected] = useState<Phrase | null>(null);
   const [cardMessage, setCardMessage] = useState('');
   const [editor, setEditor] = useState<EditorState | null>(null);
@@ -166,7 +171,7 @@ export default function PhraseScreen({
       return;
     }
     setEditor(null);
-    setNotice(editor.id ? '话术已更新' : '话术已创建');
+    setNotice(editor.id ? '话术已更新' : '话术已创建', 'ok');
     setReloadKey((value) => value + 1);
   }
 
@@ -178,7 +183,7 @@ export default function PhraseScreen({
       return;
     }
     setSelected(null);
-    setNotice('话术已删除');
+    setNotice('话术已删除', 'ok');
     setReloadKey((value) => value + 1);
   }
 
@@ -225,7 +230,7 @@ export default function PhraseScreen({
         <button className="chipadd" onClick={addFolder}>+ 文件夹</button>
       </div>
 
-      {notice ? <div className="inlineerror">{notice}</div> : null}
+      {notice ? <div className={`inlineerror ${noticeTone === 'ok' ? 'ok' : ''}`}>{notice}</div> : null}
 
       <main className="content phrasecontent">
         {loading ? (
