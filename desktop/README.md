@@ -1,6 +1,6 @@
 # QuickTalk 桌面端（最小切片）
 
-Electron 45 + React + TypeScript。当前实现登录、首次登录强制改密、目录/文件浏览、图片缩略图与预览、上传、右键删除、图片复制、取用/自动粘贴与会话恢复，用于验证与网关的纵向链路；不是最终 UI。
+Electron 45 + React + TypeScript。当前实现托盘、全局快捷键、登录、首次登录强制改密、目录/文件浏览、图片缩略图与预览、上传、右键删除、图片复制、取用/自动粘贴与会话恢复，用于验证与网关的纵向链路；不是最终 UI。
 
 ## 运行
 
@@ -30,7 +30,7 @@ QT_GATEWAY_URL=http://127.0.0.1:8787 npm run dev
 - 设备 ID 持久化在用户数据目录，用于 2 台设备上限。
 - 拒绝新窗口与顶层导航；CSP 禁止远程脚本。
 - 自动粘贴只针对面板失焦时记录的前台应用，不读取聊天内容；无目标时回退为仅复制。
-- macOS helper 位于 `resources/helper/macos/`；打包时需复制到 `Contents/Resources/helper/macos`。
+- macOS helper 位于 `resources/helper/macos/`；托盘图标位于 `resources/tray/`。打包时需通过 `extraResources` 复制到 `Contents/Resources`。
 
 ## 已实现
 
@@ -40,9 +40,10 @@ QT_GATEWAY_URL=http://127.0.0.1:8787 npm run dev
 - 删除：文件卡右键菜单，确认后软删除并刷新。
 - 预览：点击图片卡打开预览层；「取用」恢复上次聊天窗口并自动粘贴，失败时只复制；「仅复制」只写剪贴板。
 - 目标窗口：面板失焦时记录前台应用（忽略自身）；macOS 需要辅助功能权限，Windows 用 Koffi 原生恢复焦点。
+- 入口：托盘菜单与 `Alt+Space`；快捷键唤起时先记录前台应用，再显示面板。关闭窗口只隐藏，退出走托盘菜单。
 - 重启后使用 refresh token 恢复会话；退出登录清除本地 token。
 - 设备信息自动注册（macOS/Windows）。
 
 ## 尚未实现
 
-移动/重命名 UI、视频与文件预览、搜索、快捷语、设置页、托盘与悬浮球。自动粘贴在 macOS 已真实验证，Windows 待实机验证。
+移动/重命名 UI、视频与文件预览、搜索、快捷语、设置页、悬浮球。自动粘贴在 macOS 已真实验证，Windows 与托盘/快捷键待实机验证。
