@@ -1,0 +1,12 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import type { QuickTalkApi } from '../shared/types.js';
+
+const api: QuickTalkApi = {
+  getSession: () => ipcRenderer.invoke('session:get'),
+  login: (input) => ipcRenderer.invoke('auth:login', input),
+  changePassword: (input) => ipcRenderer.invoke('auth:change-password', input),
+  logout: () => ipcRenderer.invoke('auth:logout'),
+  listFiles: (path) => ipcRenderer.invoke('files:list', path)
+};
+
+contextBridge.exposeInMainWorld('quicktalk', api);

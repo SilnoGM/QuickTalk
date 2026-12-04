@@ -1,0 +1,323 @@
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { app, ipcMain, safeStorage } from 'electron';
+import type {
+  ApiError,
+  ApiResult,
+  BrowseData,
+  SessionView,
+  User,
+  UserRoot
+} from '../shared/types.js';
+
+const productionGateway = 'https://quicktalk.qianshu.ltd:8443';
+const loopbackHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+function resolveGatewayUrl(): string {
+  const configured = process.env.QT_GATEWAY_URL?.trim();
+  if (!configured) return productionGateway;
+
+  let url: URL;
+  try {
+    url = new URL(configured);
+  } catch {
+    throw new Error('QT_GATEWAY_URL 不是合法 URL');
+  }
+  if (url.username || url.password || url.search || url.hash) {
+    throw new Error('QT_GATEWAY_URL 不能包含凭据、查询参数或锚点');
+  }
+  if (url.origin === productionGateway) return productionGateway;
+  if (!app.isPackaged && url.protocol === 'http:' && loopbackHosts.has(url.hostname)) {
+    return url.origin;
+  }
+  throw new Error('QT_GATEWAY_URL 只允许生产地址或开发机回环地址');
+}
+
+const gatewayUrl = resolveGatewayUrl();
+
+type Session = {
+  accessToken: string;
+  refreshToken: string;
+  user: User;
+  root: UserRoot | null;
+};
+
+type LoginResponse = {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  must_change_password: boolean;
+  user: User;
+};
+
+type RefreshResponse = {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  must_change_password: boolean;
+};
+
+type MeResponse = {
+  user: User;
+  root: UserRoot | null;
+};
+
+class GatewayError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+  }
+}
+
+let session: Session | null = null;
+let deviceId = '';
+
+function userDataPath(file: string) {
+  return path.join(app.getPath('userData'), file);
+}
+
+async function loadDeviceId() {
+  const file = userDataPath('device-id');
+  try {
+    const value = (await fs.readFile(file, 'utf8')).trim();
+    if (value.length >= 8) return value;
+  } catch {
+    // 首次启动时生成
+  }
+  const value = randomUUID();
+  await fs.writeFile(file, value, { encoding: 'utf8', mode: 0o600 });
+  return value;
+}
+
+async function saveRefreshToken(token: string) {
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) return;
+  const encrypted = (await safeStorage.encryptStringAsync(token)).toString('base64');
+  await fs.writeFile(userDataPath('refresh-token.bin'), encrypted, { encoding: 'utf8', mode: 0o600 });
+}
+
+async function readRefreshToken(): Promise<string | null> {
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) return null;
+  try {
+    const encrypted = Buffer.from(await fs.readFile(userDataPath('refresh-token.bin'), 'utf8'), 'base64');
+    const decrypted = await safeStorage.decryptStringAsync(encrypted);
+    if (decrypted.shouldReEncrypt) await saveRefreshToken(decrypted.result);
+    return decrypted.result;
+  } catch {
+    return null;
+  }
+}
+
+async function clearRefreshToken() {
+  await fs.rm(userDataPath('refresh-token.bin'), { force: true });
+}
+
+async function request<T>(
+  route: string,
+  options: { method?: string; body?: unknown; token?: string } = {}
+): Promise<T> {
+  const url = new URL(route, gatewayUrl);
+  if (url.origin !== gatewayUrl) {
+    throw new GatewayError('BAD_GATEWAY_URL', '网关地址不匹配', 0);
+  }
+
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (options.token) headers.authorization = `Bearer ${options.token}`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: options.method ?? 'GET',
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      redirect: 'error',
+      credentials: 'omit',
+      signal: AbortSignal.timeout(10_000)
+    });
+  } catch {
+    throw new GatewayError('NETWORK_ERROR', '无法连接网关，请检查局域网或联系管理员', 0);
+  }
+
+  const text = await response.text();
+  let body: unknown = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = null;
+  }
+
+  if (!response.ok) {
+    const error = body as Partial<ApiError> | null;
+    throw new GatewayError(
+      error?.code ?? `HTTP_${response.status}`,
+      error?.message ?? '请求失败',
+      response.status
+    );
+  }
+  return body as T;
+}
+
+async function loadMe() {
+  if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
+  const me = await request<MeResponse>('/api/v1/auth/me', { token: session.accessToken });
+  session.user = me.user;
+  session.root = me.root;
+}
+
+async function refreshSession(): Promise<boolean> {
+  if (!session) return false;
+  try {
+    const refreshed = await request<RefreshResponse>('/api/v1/auth/refresh', {
+      method: 'POST',
+      body: { refresh_token: session.refreshToken }
+    });
+    session.accessToken = refreshed.access_token;
+    session.refreshToken = refreshed.refresh_token;
+    await saveRefreshToken(session.refreshToken);
+    await loadMe();
+    return true;
+  } catch {
+    session = null;
+    await clearRefreshToken();
+    return false;
+  }
+}
+
+async function authorized<T>(
+  route: string,
+  options: { method?: string; body?: unknown } = {}
+): Promise<T> {
+  if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
+  try {
+    return await request<T>(route, { ...options, token: session.accessToken });
+  } catch (error) {
+    if (error instanceof GatewayError && error.status === 401 && (await refreshSession())) {
+      return request<T>(route, { ...options, token: session.accessToken });
+    }
+    throw error;
+  }
+}
+
+function view(): SessionView {
+  return {
+    authenticated: Boolean(session),
+    user: session?.user ?? null,
+    root: session?.root ?? null,
+    mustChangePassword: session?.user.must_change_password ?? false,
+    gatewayUrl
+  };
+}
+
+function ok<T>(data: T): ApiResult<T> {
+  return { ok: true, data };
+}
+
+function fail(error: unknown): ApiResult<never> {
+  if (error instanceof GatewayError) {
+    return { ok: false, error: { code: error.code, message: error.message } };
+  }
+  return { ok: false, error: { code: 'INTERNAL', message: '客户端内部错误' } };
+}
+
+export async function restoreSession() {
+  deviceId = await loadDeviceId();
+  const refreshToken = await readRefreshToken();
+  if (!refreshToken) return;
+
+  const placeholderUser: User = {
+    id: '',
+    username: '',
+    display_name: '',
+    role: 'user',
+    must_change_password: false
+  };
+  session = { accessToken: '', refreshToken, user: placeholderUser, root: null };
+  if (!(await refreshSession())) {
+    session = null;
+  }
+}
+
+export function registerIpcHandlers() {
+  ipcMain.handle('session:get', async () => ok(view()));
+
+  ipcMain.handle('auth:login', async (_event, input: { username: string; password: string }) => {
+    try {
+      const result = await request<LoginResponse>('/api/v1/auth/login', {
+        method: 'POST',
+        body: {
+          username: input.username.trim(),
+          password: input.password,
+          device_id: deviceId,
+          device_name: os.hostname() || 'QuickTalk 设备',
+          platform: process.platform === 'darwin' ? 'macos' : 'windows'
+        }
+      });
+      session = {
+        accessToken: result.access_token,
+        refreshToken: result.refresh_token,
+        user: result.user,
+        root: null
+      };
+      await saveRefreshToken(result.refresh_token);
+      await loadMe();
+      return ok(view());
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle(
+    'auth:change-password',
+    async (_event, input: { currentPassword: string; newPassword: string }) => {
+      try {
+        await authorized<null>('/api/v1/auth/change-password', {
+          method: 'POST',
+          body: {
+            current_password: input.currentPassword,
+            new_password: input.newPassword
+          }
+        });
+        // 改密会提升 tokenVersion，旧 access token 立即失效；用当前设备的
+        // refresh token 换一对新令牌，保持本机登录。
+        if (!(await refreshSession())) {
+          throw new GatewayError('AUTH_REQUIRED', '密码已修改，请使用新密码重新登录', 401);
+        }
+        return ok(view());
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  );
+
+  ipcMain.handle('auth:logout', async () => {
+    const refreshToken = session?.refreshToken;
+    try {
+      if (refreshToken) {
+        await request<null>('/api/v1/auth/logout', {
+          method: 'POST',
+          body: { refresh_token: refreshToken }
+        });
+      }
+    } catch {
+      // 本地退出优先，不因网关不可达阻塞
+    }
+    session = null;
+    await clearRefreshToken();
+    return ok(view());
+  });
+
+  ipcMain.handle('files:list', async (_event, relativePath: string) => {
+    try {
+      const data = await authorized<BrowseData>(
+        `/api/v1/files?path=${encodeURIComponent(relativePath)}`
+      );
+      return ok(data);
+    } catch (error) {
+      return fail(error);
+    }
+  });
+}
