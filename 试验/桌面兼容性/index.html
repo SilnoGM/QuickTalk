@@ -150,6 +150,19 @@
       </section>
 
       <section class="card" style="margin-top: 16px;">
+        <h2>非激活面板测试</h2>
+        <div class="row">
+          <button id="panel-nonactivating">开启非激活面板</button>
+          <button id="panel-focusable">恢复可交互面板</button>
+          <button id="paste-current">粘贴到当前前台</button>
+        </div>
+        <div class="muted small" style="margin-top: 8px;">
+          步骤：点“开启非激活面板” → 切到记事本/浏览器并点击输入框 → 回到面板点“复制测试文本” → 点“粘贴到当前前台”。如果面板不抢焦点，记事本/浏览器应保持光标闪烁并收到粘贴。
+        </div>
+        <div id="nonactivating-status" class="status muted"></div>
+      </section>
+
+      <section class="card" style="margin-top: 16px;">
         <h2>焦点恢复</h2>
         <div class="row">
           <button id="capture-target">3 秒后记录前台窗口</button>
@@ -297,6 +310,30 @@
           helperStatus.textContent = result.ok
             ? `helper 已发送粘贴：${result.stdout || "ok"}`
             : `helper 粘贴失败：${result.error || result.stderr || result.code}`;
+        });
+
+        const nonactivatingStatus = document.getElementById("nonactivating-status");
+
+        document.getElementById("panel-nonactivating").addEventListener("click", async () => {
+          const result = await window.spike.setFocusable(false);
+          nonactivatingStatus.className = result.ok ? "status ok" : "status fail";
+          nonactivatingStatus.textContent = result.ok
+            ? "已切换为非激活面板：现在切到记事本/浏览器点击输入框，再回来点“复制测试文本”和“粘贴到当前前台”。"
+            : "切换失败";
+        });
+
+        document.getElementById("panel-focusable").addEventListener("click", async () => {
+          const result = await window.spike.setFocusable(true);
+          nonactivatingStatus.className = result.ok ? "status ok" : "status fail";
+          nonactivatingStatus.textContent = result.ok ? "已恢复可交互面板。" : "切换失败";
+        });
+
+        document.getElementById("paste-current").addEventListener("click", async () => {
+          const result = await window.spike.pasteCurrent();
+          nonactivatingStatus.className = result.ok ? "status ok" : "status fail";
+          nonactivatingStatus.textContent = result.ok
+            ? `已向当前前台发送粘贴：${result.stdout || "ok"}`
+            : `粘贴失败：${result.error || result.stderr || result.code}`;
         });
 
         const restoreStatus = document.getElementById("restore-status");

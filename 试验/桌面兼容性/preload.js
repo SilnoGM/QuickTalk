@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld("spike", {
   copyValue: (text) => ipcRenderer.invoke("spike:copy-value", text),
   toggleTop: () => ipcRenderer.invoke("spike:toggle-top"),
   helperTrusted: () => ipcRenderer.invoke("spike:helper-trusted"),
+  setFocusable: (focusable) => ipcRenderer.invoke("spike:set-focusable", focusable),
+  pasteCurrent: () => ipcRenderer.invoke("spike:paste-current"),
   helperPaste: () => ipcRenderer.invoke("spike:helper-paste"),
   helperInfo: () => ipcRenderer.invoke("spike:helper-info"),
   captureForeground: () => ipcRenderer.invoke("spike:capture-foreground"),

@@ -226,6 +226,12 @@ ipcMain.handle("spike:copy-value", async (_event, text) => {
 });
 
 ipcMain.handle("spike:helper-trusted", () => runHelper("trusted"));
+ipcMain.handle("spike:set-focusable", (_event, focusable) => {
+  if (!mainWindow) return { ok: false };
+  mainWindow.setFocusable(Boolean(focusable));
+  return { ok: true, focusable: mainWindow.isFocusable() };
+});
+ipcMain.handle("spike:paste-current", () => runHelper("paste"));
 ipcMain.handle("spike:helper-paste", async () => {
   if (mainWindow) {
     mainWindow.show();
@@ -261,10 +267,8 @@ ipcMain.handle("spike:restore-paste", async () => {
     }
   }
 
-  if (mainWindow) {
-    mainWindow.hide();
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
+  // 保留面板可见，便于观察 helper 状态；不再自动隐藏。
+
   const result = process.platform === "darwin"
     ? await runHelper("activate-paste", [String(lastTarget.pid)])
     : await runHelper("activate", [
