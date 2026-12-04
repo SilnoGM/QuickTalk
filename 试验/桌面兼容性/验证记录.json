@@ -139,9 +139,8 @@
       "retest": "修复 icon 参数后复测：全部成功"
     },
     "pending": [
-      "HEVC 单独结果",
-      "Windows 图片自动粘贴抽测",
-      "真实 Mac 的自动焦点恢复矩阵"
+      "真实 Mac 的自动焦点恢复矩阵",
+      "管理员权限目标（UIPI）"
     ],
     "windows11Arm64DragToDesktop": {
       "testedAt": "2026-12-03",
@@ -160,7 +159,7 @@
     "Windows 11 ARM64 仅作预验证；目标应用矩阵已在真实 Win10 x64 复测通过。",
     "macOS/Win10 的焦点/粘贴稳定性仍为手动 Cmd+V；自动焦点恢复尚未实现。",
     "Windows helper 启动/退出会改变前台窗口；C# SendInput 返回 ERROR_INVALID_PARAMETER(87)。Windows 自动粘贴已改走 Electron 主进程 Koffi 原生路径，避免 helper 子进程。",
-    "Windows 原生焦点恢复已在 Win11 ARM64 VM 记事本和 Windows 10 x64 五个目标应用上通过；图片自动粘贴抽测和真实 Mac 矩阵仍待补。"
+    "Windows 原生焦点恢复已在 Win11 ARM64 VM 记事本和 Windows 10 x64 五个目标应用上通过；图片自动粘贴抽测通过；HEVC/MOV 预览与拖拽通过；真实 Mac 矩阵仍待补。"
   ],
   "nativeHelper": {
     "macOS": {
@@ -177,8 +176,9 @@
         "testedOn": "Windows 10 x64（用户实测）",
         "result": "五个目标应用文本自动焦点恢复全部通过",
         "detail": "Facebook 网页、Meta Business Suite 网页、LINE 桌面、微信桌面、企业微信桌面；未逐应用保存状态行",
-        "remaining": "图片自动粘贴抽测、真实 Mac 矩阵"
-      }
+        "remaining": "真实 Mac 矩阵"
+      },
+      "imageAutoPaste": "通过（用户实测，聊天输入框出现图片，未发送）"
     },
     "note": "Windows helper 存在启动/退出抢焦点和 SendInput 结构错误（87）；Windows 自动粘贴已改走 Electron 主进程原生路径，macOS 继续使用 Swift helper。",
     "nativeFocusRestore": {
@@ -195,7 +195,15 @@
       "testedAt": "2026-12-04",
       "detail": "Facebook 网页、Meta Business Suite 网页、LINE、微信、企业微信自动恢复前台并粘贴文本；未逐应用保存状态行",
       "previousResult": "2026-12-03 真实聊天窗口焦点切回但未粘贴",
-      "note": "图片自动粘贴抽测、真实 Mac 矩阵仍待补。"
+      "note": "图片自动粘贴抽测已通过；真实 Mac 矩阵仍待补。"
+    },
+    "videoPreview": {
+      "testedAt": "2026-12-04",
+      "testedOn": "Windows 10 x64（用户实测）",
+      "mp4Preview": "通过",
+      "hevcMovPreview": "通过",
+      "hevcDrag": "通过",
+      "note": "用户报告三项均成功；未记录具体状态行/错误码。"
     }
   }
 }

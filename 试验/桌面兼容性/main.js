@@ -2,6 +2,7 @@ const { app, BrowserWindow, ClipboardItem, clipboard, globalShortcut, ipcMain } 
 const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
+const { pathToFileURL } = require("node:url");
 const { spawn } = require("node:child_process");
 
 let mainWindow;
@@ -267,6 +268,13 @@ ipcMain.handle("spike:toggle-top", () => {
 ipcMain.handle("spike:copy-value", async (_event, text) => {
   await clipboard.writeText(String(text));
   return { ok: true, length: String(text).length };
+});
+
+const PREVIEW_FILES = new Set(["test-video.mp4", "test-hevc.mov"]);
+ipcMain.handle("spike:asset-url", (_event, name) => {
+  if (!PREVIEW_FILES.has(name)) return null;
+  const file = assetPath(name);
+  return fs.existsSync(file) ? pathToFileURL(file).href : null;
 });
 
 ipcMain.handle("spike:helper-trusted", () => runHelper("trusted"));

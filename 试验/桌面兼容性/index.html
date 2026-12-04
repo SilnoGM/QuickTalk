@@ -136,6 +136,16 @@
       </div>
 
       <section class="card" style="margin-top: 16px;">
+        <h2>视频预览</h2>
+        <div class="row">
+          <button id="preview-mp4">加载 MP4 预览</button>
+          <button id="preview-hevc">加载 HEVC/MOV 预览</button>
+        </div>
+        <video id="preview-video" controls playsinline style="width: 100%; max-height: 320px; margin-top: 10px; background: #000;"></video>
+        <div id="preview-status" class="status muted"></div>
+      </section>
+
+      <section class="card" style="margin-top: 16px;">
         <h2>自动粘贴 helper</h2>
         <div class="row">
           <button id="helper-trusted">检查 helper 权限</button>
@@ -392,6 +402,43 @@
           restoreStatus.textContent = result.ok
             ? `已恢复并发送粘贴：${result.stdout || "ok"}`
             : `恢复/粘贴失败：${result.error || result.stderr || result.code}`;
+        });
+
+        const previewVideo = document.getElementById("preview-video");
+        const previewStatus = document.getElementById("preview-status");
+        let previewLabel = "";
+        previewVideo.addEventListener("loadedmetadata", () => {
+          previewStatus.className = "status ok";
+          previewStatus.textContent =
+            `${previewLabel} 已加载：${previewVideo.videoWidth}x${previewVideo.videoHeight}，` +
+            `${Number(previewVideo.duration).toFixed(1)} 秒`;
+        });
+        previewVideo.addEventListener("error", () => {
+          previewStatus.className = "status fail";
+          previewStatus.textContent =
+            `${previewLabel} 预览失败：code=${previewVideo.error ? previewVideo.error.code : "unknown"}`;
+        });
+        async function loadPreview(name, label) {
+          previewLabel = label;
+          previewStatus.className = "status muted";
+          previewStatus.textContent = `正在加载 ${label}…`;
+          const url = await window.spike.assetUrl(name);
+          if (!url) {
+            previewStatus.className = "status fail";
+            previewStatus.textContent = `${label} 文件不存在`;
+            return;
+          }
+          previewVideo.pause();
+          previewVideo.removeAttribute("src");
+          previewVideo.load();
+          previewVideo.src = url;
+          previewVideo.load();
+        }
+        document.getElementById("preview-mp4").addEventListener("click", () => {
+          loadPreview("test-video.mp4", "MP4");
+        });
+        document.getElementById("preview-hevc").addEventListener("click", () => {
+          loadPreview("test-hevc.mov", "HEVC/MOV");
         });
 
         for (const [id, file] of [

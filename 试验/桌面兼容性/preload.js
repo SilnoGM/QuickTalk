@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld("spike", {
   copyImage: () => ipcRenderer.invoke("spike:copy-image"),
   copyText: () => ipcRenderer.invoke("spike:copy-text"),
   copyValue: (text) => ipcRenderer.invoke("spike:copy-value", text),
+  assetUrl: (name) => ipcRenderer.invoke("spike:asset-url", name),
   toggleTop: () => ipcRenderer.invoke("spike:toggle-top"),
   helperTrusted: () => ipcRenderer.invoke("spike:helper-trusted"),
   setFocusable: (focusable) => ipcRenderer.invoke("spike:set-focusable", focusable),
