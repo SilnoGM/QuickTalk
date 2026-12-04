@@ -215,6 +215,12 @@ export const phraseTagLinks = sqliteTable(
   (table) => [uniqueIndex('phrase_tag_links_unq').on(table.phraseId, table.tagId)]
 );
 
+export const appSettings = sqliteTable('app_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: text('updated_at').notNull().$defaultFn(now)
+});
+
 export type PhraseRow = typeof phrases.$inferSelect;
 export type PhraseFolderRow = typeof phraseFolders.$inferSelect;
 export type PhraseTagRow = typeof phraseTags.$inferSelect;

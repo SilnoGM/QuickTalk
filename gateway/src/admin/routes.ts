@@ -1,0 +1,568 @@
+import { randomUUID } from 'node:crypto';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { and, count, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { AppConfig } from '../config.js';
+import { writeAudit } from '../audit.js';
+import { appSettings, auditLogs, devices, files, phraseTagLinks, phraseTags, phrases, refreshTokens, userRoots, users } from '../db/schema.js';
+import type { AppDb } from '../db/types.js';
+import { AppError } from '../errors.js';
+import { createAdminGuard } from './guard.js';
+import { hashPassword } from '../auth/password.js';
+import { assertInsideRoot, parseRelativePath } from '../files/paths.js';
+
+const listUsersSchema = z.object({
+  q: z.string().max(100).optional(),
+  status: z.enum(['active', 'disabled']).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0)
+});
+
+const createUserSchema = z.object({
+  username: z.string().trim().min(3).max(32).regex(/^[a-zA-Z0-9_]+$/, '用户名只允许英文、数字、下划线'),
+  display_name: z.string().trim().min(1).max(40),
+  root_path: z.string().trim().min(1).max(256),
+  quota_gb: z.coerce.number().int().min(1).max(1024).default(10),
+  status: z.enum(['active', 'disabled']).default('active')
+});
+
+const updateUserSchema = z.object({
+  display_name: z.string().trim().min(1).max(40).optional(),
+  status: z.enum(['active', 'disabled']).optional()
+});
+
+const quotaSchema = z.object({ quota_gb: z.coerce.number().int().min(1).max(1024) });
+const rootSchema = z.object({ path: z.string().trim().min(1).max(256) });
+
+const auditSchema = z.object({
+  action: z.string().max(64).optional(),
+  actor_id: z.string().max(64).optional(),
+  from: z.string().optional(),
+  to: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0)
+});
+
+const treeSchema = z.object({ path: z.string().max(256).optional() });
+
+const settingsSchema = z.object({
+  audit_retention_days: z.union([z.literal(90), z.literal(180), z.literal(365), z.literal(0)]).optional(),
+  update_channel: z.enum(['stable', 'beta']).optional()
+});
+
+async function normalizeRootPath(config: AppConfig, input: string) {
+  const raw = input.trim().replace(/^users\/?/, '');
+  const relative = parseRelativePath(raw);
+  if (!relative) throw new AppError(400, 'PATH_INVALID', '根目录不能是 users 根');
+  const usersRoot = await fs.realpath(path.resolve(config.nasUsersRoot)).catch(() => {
+    throw new AppError(500, 'NAS_UNAVAILABLE', '素材目录不可用');
+  });
+  const target = path.resolve(usersRoot, relative);
+  assertInsideRoot(usersRoot, target);
+  const real = await fs.realpath(target).catch(() => {
+    throw new AppError(400, 'ROOT_NOT_FOUND', 'NAS 目录不存在');
+  });
+  assertInsideRoot(usersRoot, real);
+  const stat = await fs.stat(real).catch(() => null);
+  if (!stat?.isDirectory()) {
+    throw new AppError(400, 'PATH_INVALID', '根目录必须是文件夹');
+  }
+  return relative;
+}
+
+function countValue(row: { value: number } | undefined) {
+  return Number(row?.value ?? 0);
+}
+
+function userMetrics(db: AppDb, userId: string) {
+  const root = db.select().from(userRoots).where(eq(userRoots.userId, userId)).get();
+  const activeDevices = countValue(
+    db
+      .select({ value: count() })
+      .from(devices)
+      .where(and(eq(devices.userId, userId), isNull(devices.revokedAt)))
+      .get()
+  );
+  const usage = countValue(
+    db
+      .select({ value: sql<number>`coalesce(sum(${files.sizeBytes}), 0)` })
+      .from(files)
+      .where(and(eq(files.userId, userId), isNull(files.deletedAt)))
+      .get()
+  );
+  const lastSeen = db
+    .select({ value: sql<string | null>`max(${devices.lastSeenAt})` })
+    .from(devices)
+    .where(and(eq(devices.userId, userId), isNull(devices.revokedAt)))
+    .get()?.value;
+  return {
+    root,
+    activeDevices,
+    usage,
+    lastSeen: lastSeen ?? null
+  };
+}
+
+function userDto(row: typeof users.$inferSelect, metrics: ReturnType<typeof userMetrics>) {
+  return {
+    id: row.id,
+    username: row.username,
+    display_name: row.displayName,
+    status: row.status,
+    must_change_password: row.mustChangePassword,
+    created_at: row.createdAt,
+    root_path: metrics.root ? `users/${metrics.root.relativePath}` : null,
+    relative_path: metrics.root?.relativePath ?? null,
+    quota_bytes: metrics.root?.quotaBytes ?? null,
+    used_bytes: metrics.usage,
+    device_count: metrics.activeDevices,
+    last_seen_at: metrics.lastSeen
+  };
+}
+
+async function loadUser(db: AppDb, id: string) {
+  const row = db
+    .select()
+    .from(users)
+    .where(and(eq(users.id, id), eq(users.role, 'user')))
+    .get();
+  if (!row) throw new AppError(404, 'NOT_FOUND', '用户不存在');
+  return row;
+}
+
+function revokeAllSessions(db: AppDb, userId: string) {
+  const now = new Date().toISOString();
+  db.update(users)
+    .set({ tokenVersion: sql`${users.tokenVersion} + 1`, updatedAt: now })
+    .where(eq(users.id, userId))
+    .run();
+  db.update(refreshTokens)
+    .set({ revokedAt: now, revokeReason: 'password_changed' })
+    .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)))
+    .run();
+}
+
+export function registerAdminRoutes(app: FastifyInstance, config: AppConfig, db: AppDb) {
+  const adminGuard = createAdminGuard(config, db);
+
+  app.get('/admin/users', { preHandler: adminGuard() }, async (request) => {
+    const input = listUsersSchema.parse(request.query);
+    let rows = db.select().from(users).where(eq(users.role, 'user')).orderBy(users.createdAt).all();
+    if (input.status) rows = rows.filter((row) => row.status === input.status);
+    const withMetrics = rows.map((row) => ({ row, metrics: userMetrics(db, row.id) }));
+    const query = input.q?.trim().toLowerCase();
+    const filtered = query
+      ? withMetrics.filter(({ row, metrics }) => {
+          const haystack = [row.username, row.displayName, metrics.root?.relativePath ?? ''].join(' ').toLowerCase();
+          return haystack.includes(query);
+        })
+      : withMetrics;
+    const total = filtered.length;
+    return {
+      total,
+      users: filtered
+        .slice(input.offset, input.offset + input.limit)
+        .map(({ row, metrics }) => userDto(row, metrics))
+    };
+  });
+
+  app.post('/admin/users', { preHandler: adminGuard() }, async (request, reply) => {
+    const input = createUserSchema.parse(request.body);
+    if (!config.initialPassword) {
+      throw new AppError(500, 'INITIAL_PASSWORD_NOT_CONFIGURED', '网关未配置初始密码');
+    }
+    const username = input.username.trim();
+    const exists = db.select({ id: users.id }).from(users).where(eq(users.username, username)).get();
+    if (exists) throw new AppError(409, 'CONFLICT', '用户名已存在');
+    const relative = await normalizeRootPath(config, input.root_path);
+    const rootExists = db.select({ id: userRoots.id }).from(userRoots).where(eq(userRoots.relativePath, relative)).get();
+    if (rootExists) throw new AppError(409, 'PATH_IN_USE', '目录已被其他用户映射');
+
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    const passwordHash = await hashPassword(config.initialPassword);
+    db.transaction((tx) => {
+      tx.insert(users)
+        .values({
+          id,
+          username,
+          displayName: input.display_name.trim(),
+          passwordHash,
+          role: 'user',
+          status: input.status,
+          mustChangePassword: true,
+          tokenVersion: 0,
+          createdAt: now,
+          updatedAt: now
+        })
+        .run();
+      tx.insert(userRoots)
+        .values({
+          id: randomUUID(),
+          userId: id,
+          relativePath: relative,
+          quotaBytes: input.quota_gb * 1024 * 1024 * 1024,
+          createdAt: now,
+          updatedAt: now
+        })
+        .run();
+    });
+
+    writeAudit(db, request, {
+      actorId: request.auth!.user.id,
+      action: 'admin_user_create',
+      targetType: 'user',
+      targetId: id,
+      metadata: { username, root: relative, quota_gb: input.quota_gb }
+    });
+    const row = db.select().from(users).where(eq(users.id, id)).get()!;
+    return reply.status(201).send(userDto(row, userMetrics(db, id)));
+  });
+
+  app.patch('/admin/users/:id', { preHandler: adminGuard() }, async (request) => {
+    const params = z.object({ id: z.string().min(1).max(64) }).parse(request.params);
+    const input = updateUserSchema.parse(request.body);
+    const row = await loadUser(db, params.id);
+    const now = new Date().toISOString();
+    db.update(users)
+      .set({
+        displayName: input.display_name?.trim() ?? row.displayName,
+        status: input.status ?? row.status,
+        updatedAt: now
+      })
+      .where(eq(users.id, row.id))
+      .run();
+    if (input.status === 'disabled' && row.status !== 'disabled') {
+      revokeAllSessions(db, row.id);
+    }
+    writeAudit(db, request, {
+      actorId: request.auth!.user.id,
+      action: 'admin_user_update',
+      targetType: 'user',
+      targetId: row.id,
+      metadata: { display_name: input.display_name, status: input.status }
+    });
+    const updated = db.select().from(users).where(eq(users.id, row.id)).get()!;
+    return userDto(updated, userMetrics(db, row.id));
+  });
+
+  app.post('/admin/users/:id/password-reset', { preHandler: adminGuard() }, async (request, reply) => {
+    const params = z.object({ id: z.string().min(1).max(64) }).parse(request.params);
+    if (!config.initialPassword) {
+      throw new AppError(500, 'INITIAL_PASSWORD_NOT_CONFIGURED', '网关未配置初始密码');
+    }
+    const row = await loadUser(db, params.id);
+    const passwordHash = await hashPassword(config.initialPassword);
+    db.update(users)
+      .set({ passwordHash, mustChangePassword: true, updatedAt: new Date().toISOString() })
+      .where(eq(users.id, row.id))
+      .run();
+    revokeAllSessions(db, row.id);
+    writeAudit(db, request, {
+      actorId: request.auth!.user.id,
+      action: 'admin_password_reset',
+      targetType: 'user',
+      targetId: row.id,
+      metadata: { username: row.username }
+    });
+    return reply.status(204).send();
+  });
+
+  app.patch('/admin/users/:id/quota', { preHandler: adminGuard() }, async (request) => {
+    const params = z.object({ id: z.string().min(1).max(64) }).parse(request.params);
+    const input = quotaSchema.parse(request.body);
+    const row = await loadUser(db, params.id);
+    const root = db.select().from(userRoots).where(eq(userRoots.userId, row.id)).get();
+    if (!root) throw new AppError(404, 'ROOT_NOT_FOUND', '用户尚未配置根目录');
+    db.update(userRoots)
+      .set({ quotaBytes: input.quota_gb * 1024 * 1024 * 1024, updatedAt: new Date().toISOString() })
+      .where(eq(userRoots.id, root.id))
+      .run();
+    writeAudit(db, request, {
+      actorId: request.auth!.user.id,
+      action: 'admin_quota_update',
+      targetType: 'user',
+      targetId: row.id,
+      metadata: { quota_gb: input.quota_gb }
+    });
+    return userDto(row, userMetrics(db, row.id));
+  });
+
+  app.get('/admin/users/:id/root', { preHandler: adminGuard() }, async (request) => {
+    const params = z.object({ id: z.string().min(1).max(64) }).parse(request.params);
+    const row = await loadUser(db, params.id);
+    const root = db.select().from(userRoots).where(eq(userRoots.userId, row.id)).get();
+    return root
+      ? { path: `users/${root.relativePath}`, relative_path: root.relativePath, quota_bytes: root.quotaBytes }
+      : null;
+  });
+
+  app.patch('/admin/users/:id/root', { preHandler: adminGuard() }, async (request) => {
+    const params = z.object({ id: z.string().min(1).max(64) }).parse(request.params);
+    const input = rootSchema.parse(request.body);
+    const row = await loadUser(db, params.id);
+    const relative = await normalizeRootPath(config, input.path);
+    const conflict = db.select().from(userRoots).where(eq(userRoots.relativePath, relative)).get();
+    if (conflict && conflict.userId !== row.id) {
+      throw new AppError(409, 'PATH_IN_USE', '目录已被其他用户映射');
+    }
+    const root = db.select().from(userRoots).where(eq(userRoots.userId, row.id)).get();
+    if (root) {
+      db.update(userRoots)
+        .set({ relativePath: relative, updatedAt: new Date().toISOString() })
+        .where(eq(userRoots.id, root.id))
+        .run();
+    } else {
+      const now = new Date().toISOString();
+      db.insert(userRoots)
+        .values({
+          id: randomUUID(),
+          userId: row.id,
+          relativePath: relative,
+          quotaBytes: 10 * 1024 * 1024 * 1024,
+          createdAt: now,
+          updatedAt: now
+        })
+        .run();
+    }
+    writeAudit(db, request, {
+      actorId: request.auth!.user.id,
+      action: 'admin_root_update',
+      targetType: 'user',
+      targetId: row.id,
+      metadata: { from: root?.relativePath, to: relative }
+    });
+    return { path: `users/${relative}`, relative_path: relative };
+  });
+
+  app.get('/admin/users/:id/devices', { preHandler: adminGuard() }, async (request) => {
+    const params = z.object({ id: z.string().min(1).max(64) }).parse(request.params);
+    const row = await loadUser(db, params.id);
+    const rows = db.select().from(devices).where(eq(devices.userId, row.id)).orderBy(desc(devices.lastSeenAt)).all();
+    return {
+      devices: rows.map((device) => ({
+        id: device.id,
+        name: device.name,
+        platform: device.platform,
+        last_seen_at: device.lastSeenAt,
+        created_at: device.createdAt,
+        revoked_at: device.revokedAt
+      }))
+    };
+  });
+
+  app.delete('/admin/users/:id/devices/:deviceId', { preHandler: adminGuard() }, async (request, reply) => {
+    const params = z.object({ id: z.string().min(1).max(64), deviceId: z.string().min(1).max(64) }).parse(request.params);
+    const row = await loadUser(db, params.id);
+    const device = db
+      .select()
+      .from(devices)
+      .where(and(eq(devices.id, params.deviceId), eq(devices.userId, row.id)))
+      .get();
+    if (!device) throw new AppError(404, 'NOT_FOUND', '设备不存在');
+    const now = new Date().toISOString();
+    db.transaction((tx) => {
+      tx.update(devices).set({ revokedAt: now }).where(eq(devices.id, device.id)).run();
+      tx.update(refreshTokens)
+        .set({ revokedAt: now, revokeReason: 'device_revoked' })
+        .where(and(eq(refreshTokens.deviceId, device.id), isNull(refreshTokens.revokedAt)))
+        .run();
+    });
+    writeAudit(db, request, {
+      actorId: request.auth!.user.id,
+      action: 'admin_device_revoke',
+      targetType: 'device',
+      targetId: device.id,
+      metadata: { user_id: row.id }
+    });
+    return reply.status(204).send();
+  });
+
+  app.get('/admin/users/:id/phrases', { preHandler: adminGuard() }, async (request) => {
+    const params = z.object({ id: z.string().min(1).max(64) }).parse(request.params);
+    const row = await loadUser(db, params.id);
+    const rows = db
+      .select()
+      .from(phrases)
+      .where(and(eq(phrases.ownerId, row.id), isNull(phrases.deletedAt)))
+      .orderBy(desc(phrases.updatedAt))
+      .all();
+    const ids = rows.map((item) => item.id);
+    const tags = ids.length
+      ? db
+          .select({ phraseId: phraseTagLinks.phraseId, name: phraseTags.name })
+          .from(phraseTagLinks)
+          .innerJoin(phraseTags, eq(phraseTagLinks.tagId, phraseTags.id))
+          .where(and(eq(phraseTags.ownerId, row.id), inArray(phraseTagLinks.phraseId, ids)))
+          .all()
+      : [];
+    const tagMap = new Map<string, string[]>();
+    for (const tag of tags) {
+      const list = tagMap.get(tag.phraseId) ?? [];
+      list.push(tag.name);
+      tagMap.set(tag.phraseId, list);
+    }
+    writeAudit(db, request, {
+      actorId: request.auth!.user.id,
+      action: 'admin_view_phrases',
+      targetType: 'user',
+      targetId: row.id
+    });
+    return {
+      phrases: rows.map((item) => ({
+        id: item.id,
+        title: item.title,
+        content: item.content,
+        tags: tagMap.get(item.id) ?? [],
+        use_count: item.useCount,
+        updated_at: item.updatedAt
+      }))
+    };
+  });
+
+  app.get('/admin/dashboard', { preHandler: adminGuard() }, async () => {
+    const userRows = db.select().from(users).where(eq(users.role, 'user')).all();
+    const metrics = userRows.map((row) => ({ row, value: userMetrics(db, row.id) }));
+    const activeUsers = userRows.filter((row) => row.status === 'active').length;
+    const activeDevices = metrics.reduce((sum, item) => sum + item.value.activeDevices, 0);
+    const used = metrics.reduce((sum, item) => sum + item.value.usage, 0);
+    const quota = metrics.reduce((sum, item) => sum + (item.value.root?.quotaBytes ?? 0), 0);
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const alerts = metrics
+      .map(({ row, value }) => {
+        if (value.root && value.usage > value.root.quotaBytes) return { type: 'quota', user: row.displayName };
+        if (value.activeDevices >= 2) return { type: 'device', user: row.displayName };
+        if (!value.lastSeen || value.lastSeen < sevenDaysAgo) return { type: 'inactive', user: row.displayName };
+        return null;
+      })
+      .filter((item): item is { type: string; user: string } => Boolean(item));
+    const recent = db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(4).all();
+    return {
+      users: { total: userRows.length, active: activeUsers },
+      devices: { active: activeDevices },
+      capacity: { used, quota },
+      alerts: alerts.length,
+      alert_items: alerts.slice(0, 4),
+      recent_audit: recent.map((item) => ({
+        id: item.id,
+        actor_id: item.actorId,
+        action: item.action,
+        target_type: item.targetType,
+        target_id: item.targetId,
+        created_at: item.createdAt
+      }))
+    };
+  });
+
+  app.get('/admin/audit', { preHandler: adminGuard() }, async (request) => {
+    const input = auditSchema.parse(request.query);
+    const conditions: Array<ReturnType<typeof eq> | ReturnType<typeof gte> | ReturnType<typeof lte>> = [];
+    if (input.action) conditions.push(eq(auditLogs.action, input.action));
+    if (input.actor_id) conditions.push(eq(auditLogs.actorId, input.actor_id));
+    if (input.from) conditions.push(gte(auditLogs.createdAt, input.from));
+    if (input.to) conditions.push(lte(auditLogs.createdAt, input.to));
+    const where = conditions.length ? and(...conditions) : undefined;
+    const rows = db
+      .select()
+      .from(auditLogs)
+      .where(where)
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(input.limit)
+      .offset(input.offset)
+      .all();
+    const total = countValue(db.select({ value: count() }).from(auditLogs).where(where).get());
+    return {
+      total,
+      logs: rows.map((row) => ({
+        id: row.id,
+        actor_id: row.actorId,
+        action: row.action,
+        target_type: row.targetType,
+        target_id: row.targetId,
+        metadata: JSON.parse(row.metadataJson),
+        created_at: row.createdAt
+      }))
+    };
+  });
+
+  app.get('/admin/admins', { preHandler: adminGuard() }, async () => {
+    return {
+      admins: db
+        .select({
+          id: users.id,
+          username: users.username,
+          display_name: users.displayName,
+          status: users.status,
+          last_login_at: users.updatedAt
+        })
+        .from(users)
+        .where(eq(users.role, 'admin'))
+        .all()
+    };
+  });
+
+  app.get('/admin/nas/tree', { preHandler: adminGuard() }, async (request) => {
+    const input = treeSchema.parse(request.query);
+    const usersRoot = await fs.realpath(path.resolve(config.nasUsersRoot)).catch(() => {
+      throw new AppError(500, 'NAS_UNAVAILABLE', '素材目录不可用');
+    });
+    const raw = (input.path ?? 'users').replace(/^users\/?/, '');
+    const relative = parseRelativePath(raw);
+    const target = path.resolve(usersRoot, relative);
+    assertInsideRoot(usersRoot, target);
+    const real = await fs.realpath(target).catch(() => {
+      throw new AppError(404, 'NOT_FOUND', '目录不存在');
+    });
+    assertInsideRoot(usersRoot, real);
+    const entries = await fs.readdir(real, { withFileTypes: true }).catch(() => []);
+    const mapped = new Map(
+      db.select().from(userRoots).all().map((root) => [root.relativePath, root.userId])
+    );
+    const folders = [];
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+      const entryRelative = path.posix.join(relative, entry.name);
+      const mappedUserId = mapped.get(entryRelative);
+      const owner = mappedUserId
+        ? db.select({ username: users.username }).from(users).where(eq(users.id, mappedUserId)).get()
+        : null;
+      folders.push({
+        name: entry.name,
+        path: `users/${entryRelative}`,
+        mapped_user: owner?.username ?? null
+      });
+    }
+    return { path: relative ? `users/${relative}` : 'users', folders };
+  });
+
+  app.get('/admin/settings', { preHandler: adminGuard() }, async () => {
+    const rows = db.select().from(appSettings).all();
+    const map = new Map(rows.map((row) => [row.key, row.value]));
+    return {
+      audit_retention_days: Number(map.get('audit_retention_days') ?? 180),
+      update_channel: map.get('update_channel') ?? 'stable'
+    };
+  });
+
+  app.patch('/admin/settings', { preHandler: adminGuard() }, async (request) => {
+    const input = settingsSchema.parse(request.body);
+    const now = new Date().toISOString();
+    const write = (key: string, value: string) => {
+      db.insert(appSettings)
+        .values({ key, value, updatedAt: now })
+        .onConflictDoUpdate({ target: appSettings.key, set: { value, updatedAt: now } })
+        .run();
+    };
+    if (input.audit_retention_days !== undefined) write('audit_retention_days', String(input.audit_retention_days));
+    if (input.update_channel) write('update_channel', input.update_channel);
+    writeAudit(db, request, {
+      actorId: request.auth!.user.id,
+      action: 'admin_settings_update',
+      targetType: 'settings',
+      metadata: input
+    });
+    return { ok: true };
+  });
+}

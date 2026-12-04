@@ -77,6 +77,20 @@ npm run seed
 - `PATCH /api/v1/phrase-folders/:id`
 - `DELETE /api/v1/phrase-folders/:id`
 - `GET /api/v1/phrase-tags`
+- `GET /api/v1/admin/users`
+- `POST /api/v1/admin/users`
+- `PATCH /api/v1/admin/users/:id`
+- `POST /api/v1/admin/users/:id/password-reset`
+- `PATCH /api/v1/admin/users/:id/quota`
+- `GET/PATCH /api/v1/admin/users/:id/root`
+- `GET /api/v1/admin/users/:id/devices`
+- `DELETE /api/v1/admin/users/:id/devices/:deviceId`
+- `GET /api/v1/admin/users/:id/phrases`
+- `GET /api/v1/admin/dashboard`
+- `GET /api/v1/admin/audit`
+- `GET /api/v1/admin/admins`
+- `GET /api/v1/admin/nas/tree`
+- `GET/PATCH /api/v1/admin/settings`
 - `GET /health`
 
 路径规则：数据库 `user_roots.relative_path` 相对 `NAS_USERS_ROOT`（例如 `zhangsan`），API 展示为 `users/zhangsan`；文件接口的 `path` 相对用户根目录。拒绝 `..`、绝对路径、反斜杠和 symlink 逃逸。
@@ -96,6 +110,14 @@ npm run seed
 - 标题、正文、标签、文件夹名保存前执行 `s2twp`；已是繁体跳过，搜索词同样转换。
 - 话术按 `owner_id` 隔离；删除为软删除；标签自动创建/复用。
 - 列表支持 `q`/`folder_id`/`favorite` 与分页；`use` 原子增加使用次数。
+
+## 管理后台
+
+- 所有 `/admin/*` 接口要求 `role=admin`；普通用户返回 403。
+- 创建用户使用 `INITIAL_PASSWORD`，强制首次改密；重置密码提升 `token_version` 并撤销会话。
+- 目录映射只能指向 `NAS_USERS_ROOT` 内已存在目录；`relative_path` 唯一，冲突返回 `PATH_IN_USE`。
+- 话术只读；查看写 `admin_view_phrases` 审计。
+- 后台 Web UI、批量、导出、系统状态待实现。
 
 ## 认证模型
 

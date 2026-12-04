@@ -25,6 +25,7 @@ export type AppConfig = {
   jwtSecret: string;
   accessTokenTtlSeconds: number;
   refreshTokenTtlDays: number;
+  initialPassword?: string;
 };
 
 export function parseConfig(env: NodeJS.ProcessEnv): AppConfig {
@@ -44,6 +45,7 @@ export function parseConfig(env: NodeJS.ProcessEnv): AppConfig {
     maxUploadBytes: value.MAX_UPLOAD_BYTES,
     jwtSecret: value.JWT_SECRET,
     accessTokenTtlSeconds: value.ACCESS_TOKEN_TTL_SECONDS,
-    refreshTokenTtlDays: value.REFRESH_TOKEN_TTL_DAYS
+    refreshTokenTtlDays: value.REFRESH_TOKEN_TTL_DAYS,
+    ...(value.INITIAL_PASSWORD ? { initialPassword: value.INITIAL_PASSWORD } : {})
   };
 }

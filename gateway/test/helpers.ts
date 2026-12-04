@@ -17,6 +17,7 @@ export type TestContext = {
   config: AppConfig;
   dir: string;
   usersRoot: string;
+  initialPassword: string;
   close: () => Promise<void>;
   addUser: (input: {
     username: string;
@@ -41,6 +42,7 @@ export async function createTestContext(): Promise<TestContext> {
   const client = createDb(':memory:');
   runMigrations(client, path.resolve('drizzle'));
 
+  const initialPassword = randomBytes(9).toString('base64url');
   const config: AppConfig = {
     nodeEnv: 'test',
     host: '127.0.0.1',
@@ -49,6 +51,7 @@ export async function createTestContext(): Promise<TestContext> {
     nasUsersRoot: usersRoot,
     cacheDir: path.join(dir, 'cache'),
     maxUploadBytes: 5 * 1024 * 1024,
+    initialPassword,
     jwtSecret: randomBytes(48).toString('base64url'),
     accessTokenTtlSeconds: 900,
     refreshTokenTtlDays: 7
@@ -123,6 +126,7 @@ export async function createTestContext(): Promise<TestContext> {
     config,
     dir,
     usersRoot,
+    initialPassword,
     addUser,
     login,
     async close() {
