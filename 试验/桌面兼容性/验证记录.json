@@ -140,8 +140,8 @@
     },
     "pending": [
       "HEVC 单独结果",
-      "Windows 五个目标应用的自动焦点恢复复测",
-      "真实 Win10 x64 与真实 Mac 的最终矩阵"
+      "Windows 图片自动粘贴抽测",
+      "真实 Mac 的自动焦点恢复矩阵"
     ],
     "windows11Arm64DragToDesktop": {
       "testedAt": "2026-12-03",
@@ -160,7 +160,7 @@
     "Windows 11 ARM64 仅作预验证；目标应用矩阵已在真实 Win10 x64 复测通过。",
     "macOS/Win10 的焦点/粘贴稳定性仍为手动 Cmd+V；自动焦点恢复尚未实现。",
     "Windows helper 启动/退出会改变前台窗口；C# SendInput 返回 ERROR_INVALID_PARAMETER(87)。Windows 自动粘贴已改走 Electron 主进程 Koffi 原生路径，避免 helper 子进程。",
-    "Windows 原生焦点恢复已在 Win11 ARM64 VM 的 x64 模拟环境、记事本目标上通过；五个聊天目标和真实 Win10 x64 仍待复测。"
+    "Windows 原生焦点恢复已在 Win11 ARM64 VM 记事本和 Windows 10 x64 五个目标应用上通过；图片自动粘贴抽测和真实 Mac 矩阵仍待补。"
   ],
   "nativeHelper": {
     "macOS": {
@@ -171,7 +171,14 @@
     "windows": {
       "helperCompiled": true,
       "autoPasteOnWin10": "通过",
-      "focusRestoreToOtherApp": "通过（Win11 ARM64 VM 的 x64 模拟环境，记事本；Electron 主进程 Koffi 原生路径）"
+      "focusRestoreToOtherApp": "通过（Windows 10 x64 五个目标应用文本粘贴；VM 记事本）",
+      "fiveTargetAutomaticFocusRestore": {
+        "testedAt": "2026-12-04",
+        "testedOn": "Windows 10 x64（用户实测）",
+        "result": "五个目标应用文本自动焦点恢复全部通过",
+        "detail": "Facebook 网页、Meta Business Suite 网页、LINE 桌面、微信桌面、企业微信桌面；未逐应用保存状态行",
+        "remaining": "图片自动粘贴抽测、真实 Mac 矩阵"
+      }
     },
     "note": "Windows helper 存在启动/退出抢焦点和 SendInput 结构错误（87）；Windows 自动粘贴已改走 Electron 主进程原生路径，macOS 继续使用 Swift helper。",
     "nativeFocusRestore": {
@@ -184,11 +191,11 @@
       "note": "该路径不启动 helper 子进程；五个聊天目标、真实 Win10 x64 仍需复测。"
     },
     "realChatWindowFocusRestore": {
-      "result": "Windows 记事本通过；真实聊天窗口待测",
+      "result": "通过（五个目标应用文本）",
       "testedAt": "2026-12-04",
-      "detail": "native isForeground=true focusRestored=true，记事本成功恢复前台并粘贴",
+      "detail": "Facebook 网页、Meta Business Suite 网页、LINE、微信、企业微信自动恢复前台并粘贴文本；未逐应用保存状态行",
       "previousResult": "2026-12-03 真实聊天窗口焦点切回但未粘贴",
-      "note": "下一步在 Facebook 网页、Meta Business Suite 网页、LINE、微信、企业微信逐个验证。"
+      "note": "图片自动粘贴抽测、真实 Mac 矩阵仍待补。"
     }
   }
 }
