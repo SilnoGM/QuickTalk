@@ -288,6 +288,10 @@ internal static class Program
                 Console.WriteLine("ok");
                 return 0;
 
+            case "trusted":
+                Console.WriteLine("true");
+                return 0;
+
             case "foreground":
                 Console.WriteLine(Foreground());
                 return 0;
