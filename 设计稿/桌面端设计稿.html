@@ -159,7 +159,7 @@
   .psum{margin-top:2px;font-size:12px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ptags{margin-top:4px;display:flex;gap:4px;align-items:center}
   .ptag{font-size:10.5px;color:var(--p8);background:var(--p1);border-radius:4px;padding:1px 6px}
-  .prow .btn.ghost.sm{height:26px;font-size:12px;padding:0 7px}
+  .take{height:28px;flex:none;padding:0 12px;border:0;border-radius:8px;background:var(--p);color:#fff;font-family:inherit;font-size:12px;font-weight:600;box-shadow:0 3px 8px -5px rgba(37,99,235,.8)}
   .prow .dots{width:14px;color:#CBD5E1;text-align:center;flex:none}
 
   /* 弹层 */
@@ -411,7 +411,7 @@
       <span class="cnt">已选 ${count} 项</span>
     </div>`;
     if (kind === 'phrase') return `<div class="actionbar">
-      <button class="btn pri auto">新建话术</button>
+      <button class="btn"><svg class="ico"><use href="#i-plus"/></svg>新建话术</button>
       <span class="cnt">共 24 条</span>
     </div>`;
     if (kind === 'offline') return `<div class="actionbar">
@@ -476,7 +476,7 @@
       <div class="psum">${sum}</div>
       <div class="ptags">${tags.map(t => `<span class="ptag">${t}</span>`).join('')}</div>
     </div>
-    <button class="btn ghost sm">取用</button>
+    <button class="take">取用</button>
     <span class="dots">⋯</span>
   </div>`;
 
@@ -684,7 +684,7 @@
     ['05', '大图预览', '遮罩 + 居中卡片；顶部关闭、右下缩放，底部取用与收藏。', gridScreen({
       overlay: previewOverlay
     })],
-    ['06', '快捷语 · 列表', '标题 + 单行摘要 + 标签；行尾常驻「取用」，点击行打开话术卡。', panel({
+    ['06', '快捷语 · 列表', '标题 + 单行摘要 + 标签；行尾常驻「取用」主按钮，点击行打开话术卡。', panel({
       tab: '快捷语',
       searchPh: '搜索话术…',
       showView: false,
