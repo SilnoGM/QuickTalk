@@ -160,7 +160,14 @@
   .ptags{margin-top:4px;display:flex;gap:4px;align-items:center}
   .ptag{font-size:10.5px;color:var(--p8);background:var(--p1);border-radius:4px;padding:1px 6px}
   .take{height:28px;flex:none;padding:0 12px;border:0;border-radius:8px;background:var(--p);color:#fff;font-family:inherit;font-size:12px;font-weight:600;box-shadow:0 3px 8px -5px rgba(37,99,235,.8)}
-  .prow .dots{width:14px;color:#CBD5E1;text-align:center;flex:none}
+  .prow .dots{width:20px;height:20px;display:grid;place-items:center;border-radius:6px;color:#CBD5E1;text-align:center;flex:none;font-size:14px}
+  .prow .dots.on{background:#F1F5F9;color:#475569}
+  .menu{position:absolute;right:16px;top:264px;width:168px;background:#fff;border-radius:10px;z-index:50;padding:6px;box-shadow:0 12px 24px -16px rgba(15,23,42,.4),0 0 0 1px rgba(15,23,42,.06)}
+  .mitem{width:100%;height:32px;border:0;background:transparent;border-radius:6px;display:flex;align-items:center;gap:8px;padding:0 8px;font-family:inherit;font-size:12.5px;color:#334155;text-align:left}
+  .mitem svg{width:15px;height:15px;color:#64748B}
+  .mitem.danger{color:#DC2626}
+  .mitem.danger svg{color:#DC2626}
+  .msep{height:1px;background:#F1F5F9;margin:4px 2px}
 
   /* 弹层 */
   .scrim{position:absolute;inset:0;background:rgba(15,23,42,.66);display:grid;place-items:center;z-index:40}
@@ -320,7 +327,7 @@
   </section>
 
   <section id="screens">
-    <div class="sechead"><h2>主面板与状态</h2><span>10 个核心画面</span></div>
+    <div class="sechead"><h2>主面板与状态</h2><span>11 个核心画面</span></div>
     <p class="seclead">重点看三处：顶部「面包屑 + 横排分类 + 目录/视图/筛选」是否清楚；4:3 缩略图在 480px 下的信息量；双气泡与主色底块图标的品牌感是否克制。</p>
     <div class="frames" id="frames"></div>
   </section>
@@ -372,6 +379,7 @@
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.2" y="4.4" width="17.6" height="15.2" rx="3.2"/><circle cx="8.7" cy="9.7" r="1.5"/><path d="M4.6 17.4l4.2-4.2 2.6 2.6 3.5-3.5 4.7 4.7"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M6.2 3.6h7.4l4.4 4.4v12.4H6.2z"/><path d="M13.4 3.8V8h4.2"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 11v5.4"/><circle cx="12" cy="7.7" r="1.05" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.4" y="8.4" width="11.2" height="11.2" rx="2.6"/><path d="M15.6 8.4V6.4A2.4 2.4 0 0013.2 4H6.4A2.4 2.4 0 004 6.4v6.8a2.4 2.4 0 002.4 2.4h2"/></symbol>
   </defs>
 </svg>
 
@@ -470,14 +478,14 @@
 
   const list = (rows) => `<div class="list">${rows.map(listRow).join('')}</div>`;
 
-  const pRow = ({ title, sum, tags, use }) => `<div class="prow">
+  const pRow = ({ title, sum, tags, use, menuOpen }) => `<div class="prow">
     <div class="pmain">
       <div class="ptop"><span class="ptitle">${title}</span><span class="puse">使用 ${use} 次</span></div>
       <div class="psum">${sum}</div>
       <div class="ptags">${tags.map(t => `<span class="ptag">${t}</span>`).join('')}</div>
     </div>
     <button class="take">取用</button>
-    <span class="dots">⋯</span>
+    <span class="dots ${menuOpen ? 'on' : ''}" title="更多">⋯</span>
   </div>`;
 
   const phraseList = (rows) => `<div class="plist">${rows.map(pRow).join('')}</div>`;
@@ -642,6 +650,16 @@
     { title: '優惠提醒', sum: '目前滿 1500 免運，加入會員再折 100…', tags: ['#活動'], use: 3 }
   ];
 
+  const rowsWithMenu = phraseRows.map((r, i) => i === 0 ? { ...r, menuOpen: true } : r);
+
+  const moreMenu = `<div class="menu">
+    <button class="mitem"><svg><use href="#i-copy"/></svg>仅复制</button>
+    <button class="mitem"><svg><use href="#i-edit"/></svg>编辑</button>
+    <button class="mitem"><svg><use href="#i-star"/></svg>收藏</button>
+    <div class="msep"></div>
+    <button class="mitem danger"><svg><use href="#i-trash"/></svg>删除</button>
+  </div>`;
+
   const screens = [
     ['01', '素材 · 网格', '选中态 + 粘贴成功 Toast；底栏显示「取用 / 仅复制 / 收藏 / 更多」。', gridScreen({
       toast: `<div class="toast"><span class="tick"><svg><use href="#i-check"/></svg></span>已粘贴到聊天窗口</div>`,
@@ -695,7 +713,19 @@
       content: phraseList(phraseRows),
       action: actionBar('phrase')
     })],
-    ['07', '话术卡', '完整正文、文件夹与标签；支持取用、复制、编辑、收藏。', panel({
+    ['07', '更多菜单', '行尾「⋯」打开；快捷语含仅复制、编辑、收藏、删除，删除红色并分隔。', panel({
+      tab: '快捷语',
+      searchPh: '搜索话术…',
+      showView: false,
+      crumbs: ['全部', '售前'],
+      chips: ['全部', '問候', '價格', '物流', '售後'],
+      chipActive: '全部',
+      extraChips: `<button class="chip" style="display:inline-flex;align-items:center;gap:4px"><svg class="ico" style="width:12px;height:12px"><use href="#i-star"/></svg>只看收藏</button>`,
+      content: phraseList(rowsWithMenu),
+      action: actionBar('phrase'),
+      overlay: moreMenu
+    })],
+    ['08', '话术卡', '完整正文、文件夹与标签；支持取用、复制、编辑、收藏。', panel({
       tab: '快捷语',
       searchPh: '搜索话术…',
       showView: false,
@@ -706,9 +736,9 @@
       action: actionBar('phrase'),
       overlay: phraseCardOverlay
     })],
-    ['08', '新建话术', '面板内二级页；输入简体，保存后转繁，标题栏右侧保存。', editorPage()],
-    ['09', '设置', '二级页 + 分组卡片；开关与快捷键行高 48，修改即时生效。', settingsPage()],
-    ['10', '空状态 + 离线', '离线横幅在标题栏下方；空状态与禁用的上传/编辑同时呈现。', emptyOffline()]
+    ['09', '新建话术', '面板内二级页；输入简体，保存后转繁，标题栏右侧保存。', editorPage()],
+    ['10', '设置', '二级页 + 分组卡片；开关与快捷键行高 48，修改即时生效。', settingsPage()],
+    ['11', '空状态 + 离线', '离线横幅在标题栏下方；空状态与禁用的上传/编辑同时呈现。', emptyOffline()]
   ];
 
   document.getElementById('frames').innerHTML = screens.map(([n, title, note, html]) => `<div class="frame">
