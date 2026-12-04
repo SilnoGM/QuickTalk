@@ -91,6 +91,7 @@ npm run seed
 - `GET /api/v1/admin/admins`
 - `GET /api/v1/admin/nas/tree`
 - `GET/PATCH /api/v1/admin/settings`
+- `GET /api/v1/admin/system/status`
 - `GET /health`
 
 路径规则：数据库 `user_roots.relative_path` 相对 `NAS_USERS_ROOT`（例如 `zhangsan`），API 展示为 `users/zhangsan`；文件接口的 `path` 相对用户根目录。拒绝 `..`、绝对路径、反斜杠和 symlink 逃逸。
@@ -117,7 +118,7 @@ npm run seed
 - 创建用户使用 `INITIAL_PASSWORD`，强制首次改密；重置密码提升 `token_version` 并撤销会话。
 - 目录映射只能指向 `NAS_USERS_ROOT` 内已存在目录；`relative_path` 唯一，冲突返回 `PATH_IN_USE`。
 - 话术只读；查看写 `admin_view_phrases` 审计。
-- 后台 Web UI、批量、导出、系统状态待实现。
+- 后台 Web UI、只读系统状态已接入；批量、导出待实现。
 
 ## 认证模型
 

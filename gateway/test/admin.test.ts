@@ -187,6 +187,14 @@ describe('admin users, audit and settings', () => {
       ])
     );
 
+    const status = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/system/status',
+      headers: authHeader(adminToken)
+    });
+    expect(status.statusCode).toBe(200);
+    expect((status.json() as { disk: { total_bytes: number } | null }).disk?.total_bytes).toBeGreaterThan(0);
+
     const settings = await ctx.app.inject({
       method: 'GET',
       url: '/api/v1/admin/settings',

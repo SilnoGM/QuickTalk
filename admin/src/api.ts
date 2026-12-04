@@ -75,6 +75,15 @@ export type AdminPhrase = {
   updated_at: string;
 };
 
+export type SystemStatus = {
+  version: string;
+  node: string;
+  uptime_seconds: number;
+  disk: { total_bytes: number; free_bytes: number; used_bytes: number } | null;
+  certificate: { valid_to: string } | { error: string } | null;
+  backup: { time?: string; size?: number; result?: string } | null;
+};
+
 export type NasFolder = {
   name: string;
   path: string;
@@ -279,6 +288,7 @@ export const api = {
     request<{ path: string; folders: NasFolder[] }>(
       `/admin/nas/tree?path=${encodeURIComponent(pathValue)}`
     ),
+  systemStatus: () => request<SystemStatus>('/admin/system/status'),
   settings: () =>
     request<{ audit_retention_days: number; update_channel: string }>('/admin/settings'),
   updateSettings: (input: { audit_retention_days?: number; update_channel?: string }) =>

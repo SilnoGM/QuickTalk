@@ -9,7 +9,8 @@ import {
   type Dashboard,
   type Device,
   type NasFolder,
-  type SessionUser
+  type SessionUser,
+  type SystemStatus
 } from './api';
 
 type Nav = 'dashboard' | 'users' | 'directories' | 'audit' | 'settings';
@@ -482,14 +483,16 @@ function AuditPage() {
 
 function SettingsPage() {
   const [retention, setRetention] = useState(180);
+  const [status, setStatus] = useState<SystemStatus | null>(null);
   const [channel, setChannel] = useState('stable');
   const [admins, setAdmins] = useState<Array<{ id: string; username: string; display_name: string; status: string }>>([]);
   const [notice, setNotice] = useState('');
   useEffect(() => {
-    void Promise.all([api.settings(), api.admins()]).then(([settings, adminResult]) => {
+    void Promise.all([api.settings(), api.admins(), api.systemStatus()]).then(([settings, adminResult, systemStatus]) => {
       setRetention(settings.audit_retention_days);
       setChannel(settings.update_channel);
       setAdmins(adminResult.admins);
+      setStatus(systemStatus);
     }).catch((caught) => setNotice(caught.message));
   }, []);
   async function save() {
@@ -509,6 +512,14 @@ function SettingsPage() {
           <div className="adm-setting-row"><span>审计保留</span><select value={retention} onChange={(event) => setRetention(Number(event.target.value))}><option value={90}>90 天</option><option value={180}>180 天</option><option value={365}>365 天</option><option value={0}>永久</option></select></div>
           <div className="adm-setting-row"><span>客户端更新通道</span><select value={channel} onChange={(event) => setChannel(event.target.value)}><option value="stable">稳定版</option><option value="beta">内测版</option></select></div>
           <button className="adm-primary" onClick={save}>保存设置</button>
+        </section>
+        <section className="adm-panel">
+          <h3>系统状态（只读）</h3>
+          <div className="adm-audit-row"><span>NAS 连接</span><b>{status?.disk ? '正常' : '不可用'}</b></div>
+          <div className="adm-audit-row"><span>磁盘占用</span><b>{status?.disk ? `${formatBytes(status.disk.used_bytes)} / ${formatBytes(status.disk.total_bytes)}` : '—'}</b></div>
+          <div className="adm-audit-row"><span>Caddy 证书</span><b>{status?.certificate ? ('valid_to' in status.certificate ? `到期 ${formatTime(status.certificate.valid_to)}` : status.certificate.error) : '未配置'}</b></div>
+          <div className="adm-audit-row"><span>最近备份</span><b>{status?.backup?.time ? formatTime(status.backup.time) : '暂无记录'}</b></div>
+          <div className="adm-audit-row"><span>网关版本</span><b>{status ? `v${status.version} · Node ${status.node}` : '—'}</b></div>
         </section>
         <section className="adm-panel">
           <h3>管理员账号</h3>

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomUUID, X509Certificate } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { and, count, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
@@ -535,6 +535,46 @@ export function registerAdminRoutes(app: FastifyInstance, config: AppConfig, db:
       });
     }
     return { path: relative ? `users/${relative}` : 'users', folders };
+  });
+
+  app.get('/admin/system/status', { preHandler: adminGuard() }, async () => {
+    const disk = await fs
+      .statfs(path.resolve(config.nasUsersRoot))
+      .then((stats) => {
+        const total = Number(stats.bsize) * Number(stats.blocks);
+        const free = Number(stats.bsize) * Number(stats.bavail);
+        return { total_bytes: total, free_bytes: free, used_bytes: total - free };
+      })
+      .catch(() => null);
+
+    let certificate: { valid_to: string } | { error: string } | null = null;
+    if (config.caddyCertPath) {
+      try {
+        const pem = await fs.readFile(config.caddyCertPath, 'utf8');
+        certificate = { valid_to: new Date(new X509Certificate(pem).validTo).toISOString() };
+      } catch {
+        certificate = { error: 'Caddy 证书不可读' };
+      }
+    }
+
+    const backupRow = db.select().from(appSettings).where(eq(appSettings.key, 'backup.last_run')).get();
+    let backup: unknown = null;
+    if (backupRow?.value) {
+      try {
+        backup = JSON.parse(backupRow.value);
+      } catch {
+        backup = { raw: backupRow.value };
+      }
+    }
+
+    return {
+      version: '0.1.0',
+      node: process.version,
+      uptime_seconds: Math.round(process.uptime()),
+      disk,
+      certificate,
+      backup
+    };
   });
 
   app.get('/admin/settings', { preHandler: adminGuard() }, async () => {
