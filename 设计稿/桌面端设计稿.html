@@ -146,7 +146,6 @@
   .lname{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .lmeta{font-size:11px;color:#94A3B8;margin-top:1px}
   .lcheck{width:16px;height:16px;border-radius:50%;background:var(--p);color:#fff;display:grid;place-items:center;font-size:9px;font-weight:700;flex:none}
-  .ldots{width:18px;flex:none;text-align:center;color:#CBD5E1}
 
   /* 快捷语列表 */
   .plist{padding:2px 16px 0}
@@ -160,11 +159,10 @@
   .ptags{margin-top:4px;display:flex;gap:4px;align-items:center}
   .ptag{font-size:10.5px;color:var(--p8);background:var(--p1);border-radius:4px;padding:1px 6px}
   .take{height:28px;flex:none;padding:0 12px;border:0;border-radius:8px;background:var(--p);color:#fff;font-family:inherit;font-size:12px;font-weight:600;box-shadow:0 3px 8px -5px rgba(37,99,235,.8)}
-  .prow .dots{width:20px;height:20px;display:grid;place-items:center;border-radius:6px;color:#CBD5E1;text-align:center;flex:none;font-size:14px}
-  .prow .dots.on{background:#F1F5F9;color:#475569}
+  .prow:hover{background:#F8FAFC}
   .prow.ctx{background:#F8FAFC}
-  .menu{position:absolute;right:16px;top:264px;width:168px;background:#fff;border-radius:10px;z-index:50;padding:6px;box-shadow:0 12px 24px -16px rgba(15,23,42,.4),0 0 0 1px rgba(15,23,42,.06)}
-  .menu.ctx{left:264px;top:306px;right:auto}
+  .menu{position:absolute;width:168px;background:#fff;border-radius:10px;z-index:50;padding:6px;box-shadow:0 12px 24px -16px rgba(15,23,42,.4),0 0 0 1px rgba(15,23,42,.06)}
+  .menu.ctx{left:264px;top:306px}
   .cursor{position:absolute;left:248px;top:292px;width:18px;height:18px;z-index:60;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
   .mitem{width:100%;height:32px;border:0;background:transparent;border-radius:6px;display:flex;align-items:center;gap:8px;padding:0 8px;font-family:inherit;font-size:12.5px;color:#334155;text-align:left}
   .mitem svg{width:15px;height:15px;color:#64748B}
@@ -367,7 +365,6 @@
     <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></symbol>
     <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3.6 5.2h16.8l-6.5 7.6v6l-3.8-2.2v-3.8z"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.8l2.5 5 5.5.8-4 3.9.95 5.5L12 16.4l-4.95 2.6.95-5.5-4-3.9 5.5-.8z"/></symbol>
-    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.6" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="18.4" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M9 7.5v9l7.5-4.5z" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="M6.5 9.2l5.5 5.5 5.5-5.5"/></symbol>
     <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="M9.2 6.5l5.5 5.5-5.5 5.5"/></symbol>
@@ -412,7 +409,6 @@
       <button class="btn pri">取用</button>
       <button class="btn">仅复制</button>
       <button class="ibtn"><svg class="ico"><use href="#i-star"/></svg></button>
-      <button class="ibtn"><svg class="ico"><use href="#i-more"/></svg></button>
       <span class="cnt">已选 ${count} 项</span>
     </div>`;
     if (kind === 'multi') return `<div class="actionbar">
@@ -476,19 +472,17 @@
     <span class="lthumb ${doc ? 'doc' : g}">${video ? '<span class="lplay"><svg><use href="#i-play"/></svg></span>' : ''}${doc ? 'PDF' : ''}</span>
     <div class="lmain"><div class="lname">${name}</div><div class="lmeta">${meta}</div></div>
     ${sel ? '<span class="lcheck">✓</span>' : ''}
-    <span class="ldots">⋯</span>
   </div>`;
 
   const list = (rows) => `<div class="list">${rows.map(listRow).join('')}</div>`;
 
-  const pRow = ({ title, sum, tags, use, menuOpen, ctx }) => `<div class="prow ${ctx ? 'ctx' : ''}">
+  const pRow = ({ title, sum, tags, use, ctx }) => `<div class="prow ${ctx ? 'ctx' : ''}">
     <div class="pmain">
       <div class="ptop"><span class="ptitle">${title}</span><span class="puse">使用 ${use} 次</span></div>
       <div class="psum">${sum}</div>
       <div class="ptags">${tags.map(t => `<span class="ptag">${t}</span>`).join('')}</div>
     </div>
     <button class="take">取用</button>
-    <span class="dots ${menuOpen ? 'on' : ''}" title="更多">⋯</span>
   </div>`;
 
   const phraseList = (rows) => `<div class="plist">${rows.map(pRow).join('')}</div>`;
@@ -552,7 +546,6 @@
         <button class="btn pri">取用</button>
         <button class="btn">仅复制</button>
         <button class="ibtn"><svg class="ico"><use href="#i-star"/></svg></button>
-        <button class="ibtn"><svg class="ico"><use href="#i-more"/></svg></button>
       </div>
     </div>
   </div>`;
@@ -717,7 +710,7 @@
       content: phraseList(phraseRows),
       action: actionBar('phrase')
     })],
-    ['07', '右键菜单', '在行任意位置右键打开；行尾「⋯」是同菜单的可见入口。点击行仍打开话术卡。', panel({
+    ['07', '右键菜单', '在行任意位置右键打开；点击行仍打开话术卡。菜单承载编辑、收藏与删除。', panel({
       tab: '快捷语',
       searchPh: '搜索话术…',
       showView: false,
