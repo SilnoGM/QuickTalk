@@ -46,6 +46,10 @@
   .bubble{stroke:none!important}
   .bstage.edge::after{content:"";position:absolute;right:0;top:0;bottom:0;width:10px;background:rgba(15,23,42,.08)}
   .bcaption{margin:9px 2px 0;font-size:11.5px;color:var(--sub);line-height:1.6}
+  .nets{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .netcard{background:#fff;border:1px solid rgba(15,23,42,.06);border-radius:14px;padding:18px 16px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  .netcard b{font-size:13px}
+  .netcard p{margin:0;font-size:11.5px;color:var(--sub);line-height:1.6}
 
   /* ---------- 画板 ---------- */
   .frames{display:flex;flex-wrap:wrap;gap:28px 28px;justify-content:center}
@@ -65,6 +69,14 @@
   /* 标题栏 */
   .titlebar{height:48px;flex:none;display:flex;align-items:center;gap:8px;padding:0 16px}
   .brand{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+  .net{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;font-size:10.5px;font-weight:600;white-space:nowrap;flex:none}
+  .net i{width:6px;height:6px;border-radius:50%;display:inline-block;background:currentColor}
+  .net.online{background:#DCFCE7;color:#15803D}
+  .net.online i{background:#16A34A}
+  .net.connecting{background:#F1F5F9;color:#64748B}
+  .net.connecting i{background:#94A3B8}
+  .net.offline{background:#FEF3C7;color:#B45309}
+  .net.offline i{background:#D97706}
   .mark{width:24px;height:24px;border-radius:8px;background:linear-gradient(145deg,#3B82F6,#2563EB);display:grid;place-items:center;box-shadow:0 2px 6px -2px rgba(37,99,235,.6)}
   .wspacer{flex:1}
   .wbtn{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:#94A3B8}
@@ -329,6 +341,16 @@
     </div>
   </section>
 
+  <section id="net">
+    <div class="sechead"><h2>连接状态标签</h2><span>标题栏组件</span></div>
+    <p class="seclead">品牌名右侧常驻，只表达连接状态，不承载操作。离线时同时保留顶部横幅：标签说明状态，横幅说明影响并提供重试。</p>
+    <div class="nets">
+      <div class="netcard"><span class="net online"><i></i>在线</span><b>正常</b><p>已连接网关，素材与话术可用。</p></div>
+      <div class="netcard"><span class="net connecting"><i></i>连接中</span><b>连接中</b><p>启动或重连时短暂显示；超过 3 秒提示“正在连接 NAS…”。</p></div>
+      <div class="netcard"><span class="net offline"><i></i>离线</span><b>离线</b><p>仅显示缓存；上传与编辑禁用，横幅提供重试。</p></div>
+    </div>
+  </section>
+
   <section id="screens">
     <div class="sechead"><h2>主面板与状态</h2><span>11 个核心画面</span></div>
     <p class="seclead">重点看三处：顶部「面包屑 + 横排分类 + 目录/视图/筛选」是否清楚；4:3 缩略图在 480px 下的信息量；双气泡与主色底块图标的品牌感是否克制。</p>
@@ -440,11 +462,13 @@
       tab = '素材', crumbs = ['全部'], chips = ['全部', '售前', '价格', '物流', '售后'],
       chipActive = '全部', searchPh = '搜索素材、标签…', view = 'grid', showView = true,
       folderOn = false, filterOn = false, extraChips = '', content = '', action = actionBar('default'),
-      overlay = '', toast = '', banner = ''
+      overlay = '', toast = '', banner = '', net = 'online'
     } = o;
+    const netLabel = { online: '在线', connecting: '连接中', offline: '离线' }[net];
     return `<div class="app">
       <div class="titlebar">
         <div class="brand"><span class="mark"><svg class="bubble" viewBox="0 0 24 24" width="17" height="17"><use href="#markTiny"/></svg></span>QuickTalk-千树聊单助手</div>
+        <span class="net ${net}"><i></i>${netLabel}</span>
         <span class="wspacer"></span>
         <span class="wbtn"><svg><use href="#i-sliders"/></svg></span>
         <span class="wbtn"><svg><use href="#i-close"/></svg></span>
@@ -628,6 +652,7 @@
   </div>`;
 
   const emptyOffline = () => panel({
+    net: 'offline',
     banner: `<div class="banner"><svg><use href="#i-cloud-off"/></svg>网关离线，仅显示缓存内容<span class="retry">重试</span></div>`,
     content: `<div class="empty">
       <span class="em"><svg><use href="#markLine"/></svg></span>
