@@ -154,7 +154,6 @@
   .pmain{flex:1;min-width:0}
   .ptop{display:flex;align-items:baseline;gap:8px}
   .ptitle{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .puse{margin-left:8px;font-size:10.5px;color:#94A3B8;flex:none;align-self:center}
   .psum{margin-top:2px;font-size:12px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ptags{margin-top:4px;display:flex;gap:4px;align-items:center}
   .ptag{font-size:10.5px;color:var(--p8);background:var(--p1);border-radius:4px;padding:1px 6px}
@@ -476,11 +475,11 @@
 
   const list = (rows) => `<div class="list">${rows.map(listRow).join('')}</div>`;
 
-  const pRow = ({ title, sum, tags, use, ctx }) => `<div class="prow ${ctx ? 'ctx' : ''}">
+  const pRow = ({ title, sum, tags, ctx }) => `<div class="prow ${ctx ? 'ctx' : ''}">
     <div class="pmain">
       <div class="ptop"><span class="ptitle">${title}</span></div>
       <div class="psum">${sum}</div>
-      <div class="ptags">${tags.map(t => `<span class="ptag">${t}</span>`).join('')}<span class="puse">使用 ${use} 次</span></div>
+      <div class="ptags">${tags.map(t => `<span class="ptag">${t}</span>`).join('')}</div>
     </div>
     <button class="take">取用</button>
   </div>`;
@@ -639,11 +638,11 @@
   });
 
   const phraseRows = [
-    { title: '首次問候', sum: '您好，很高興為您服務～想了解哪一款商品呢？', tags: ['#售前', '#問候'], use: 12 },
-    { title: '價格與付款', sum: '我們的價格已含運費，支援超商取貨付款…', tags: ['#價格', '#付款'], use: 8 },
-    { title: '物流時效', sum: '一般下單後 2–3 個工作天出貨，離島約 4–5 天…', tags: ['#物流'], use: 15 },
-    { title: '退換貨說明', sum: '收到商品 7 天內可申請退換貨，請保持包裝完整…', tags: ['#售後'], use: 6 },
-    { title: '優惠提醒', sum: '目前滿 1500 免運，加入會員再折 100…', tags: ['#活動'], use: 3 }
+    { title: '首次問候', sum: '您好，很高興為您服務～想了解哪一款商品呢？', tags: ['#售前', '#問候'] },
+    { title: '價格與付款', sum: '我們的價格已含運費，支援超商取貨付款…', tags: ['#價格', '#付款'] },
+    { title: '物流時效', sum: '一般下單後 2–3 個工作天出貨，離島約 4–5 天…', tags: ['#物流'] },
+    { title: '退換貨說明', sum: '收到商品 7 天內可申請退換貨，請保持包裝完整…', tags: ['#售後'] },
+    { title: '優惠提醒', sum: '目前滿 1500 免運，加入會員再折 100…', tags: ['#活動'] }
   ];
 
   const rowsWithMenu = phraseRows.map((r, i) => i === 1 ? { ...r, ctx: true } : r);
