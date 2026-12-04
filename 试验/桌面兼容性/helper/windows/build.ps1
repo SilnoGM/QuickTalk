@@ -7,6 +7,7 @@ if (-not (Test-Path $csc)) {
 if (-not (Test-Path $csc)) {
   throw "csc.exe not found"
 }
-& $csc /nologo /target:exe /out:"$scriptDir\QuickTalkPasteHelper.exe" "$scriptDir\QuickTalkPasteHelper.cs"
+# winexe：不创建控制台窗口，避免启动 helper 时抢走目标窗口焦点。
+& $csc /nologo /target:winexe /out:"$scriptDir\QuickTalkPasteHelper.exe" "$scriptDir\QuickTalkPasteHelper.cs"
 if ($LASTEXITCODE -ne 0) { throw "csc failed with $LASTEXITCODE" }
 Write-Output "built $scriptDir\QuickTalkPasteHelper.exe"

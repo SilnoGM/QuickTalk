@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ClipboardItem, clipboard, globalShortcut, ipcMain } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
+const os = require("node:os");
 const { spawn } = require("node:child_process");
 
 let mainWindow;
@@ -12,10 +13,32 @@ if (process.platform === "win32") {
   try {
     const koffi = require("koffi");
     const user32 = koffi.load("user32.dll");
+    const kernel32 = koffi.load("kernel32.dll");
     win32 = {
       allowForeground: user32.func("bool __stdcall AllowSetForegroundWindow(uint32_t)"),
       setForeground: user32.func("bool __stdcall SetForegroundWindow(intptr_t)"),
+      getForeground: user32.func("intptr_t __stdcall GetForegroundWindow()"),
+      getWindowThreadProcessId: user32.func(
+        "uint32_t __stdcall GetWindowThreadProcessId(intptr_t, void *)"
+      ),
+      getWindowTextW: user32.func("int __stdcall GetWindowTextW(intptr_t, void *, int)"),
+      getCursorPos: user32.func("bool __stdcall GetCursorPos(void *)"),
+      isIconic: user32.func("bool __stdcall IsIconic(intptr_t)"),
+      showWindow: user32.func("bool __stdcall ShowWindow(intptr_t, int)"),
+      switchToThisWindow: user32.func("void __stdcall SwitchToThisWindow(intptr_t, bool)"),
+      getGUIThreadInfo: user32.func("bool __stdcall GetGUIThreadInfo(uint32_t, void *)"),
+      setFocus: user32.func("intptr_t __stdcall SetFocus(intptr_t)"),
+      attachThreadInput: user32.func(
+        "bool __stdcall AttachThreadInput(uint32_t, uint32_t, bool)"
+      ),
+      getCurrentThreadId: kernel32.func("uint32_t __stdcall GetCurrentThreadId()"),
     };
+    try {
+      // 直接在 Electron 主进程注入 Ctrl+V，避免启动子进程时创建/激活控制台窗口。
+      win32.keybdEvent = user32.func("void __stdcall keybd_event(uint8_t, uint8_t, uint32_t, uintptr_t)");
+    } catch (error) {
+      console.error("koffi keybd_event unavailable", error);
+    }
   } catch (error) {
     console.error("koffi windows api unavailable", error);
   }
@@ -50,7 +73,16 @@ function runHelper(command, args = []) {
       resolve({ ok: false, error: "helper not found", path: helper, command });
       return;
     }
-    const child = spawn(helper, [command, ...args], { windowsHide: true });
+    // Windows helper 以 winexe 编译，没有控制台；通过临时文件取回输出。
+    // 同时保留 stdout/stderr，兼容 macOS helper。
+    const outputPath = path.join(
+      os.tmpdir(),
+      `quicktalk-helper-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.txt`
+    );
+    const child = spawn(helper, [command, ...args], {
+      windowsHide: true,
+      env: { ...process.env, QUICKTALK_HELPER_OUT: outputPath },
+    });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (data) => {
@@ -63,10 +95,22 @@ function runHelper(command, args = []) {
       resolve({ ok: false, error: String(error), path: helper, command });
     });
     child.on("close", (code) => {
+      let fileOutput = "";
+      try {
+        fileOutput = fs.readFileSync(outputPath, "utf8");
+      } catch {
+        // 文件不存在时继续使用管道输出
+      }
+      try {
+        fs.unlinkSync(outputPath);
+      } catch {
+        // 临时文件清理失败不影响结果
+      }
+      const combined = (fileOutput.replace(/^\uFEFF/, "") || stdout).trim();
       resolve({
         ok: code === 0,
         code,
-        stdout: stdout.trim(),
+        stdout: combined,
         stderr: stderr.trim(),
         path: helper,
         command,
@@ -231,7 +275,185 @@ ipcMain.handle("spike:set-focusable", (_event, focusable) => {
   mainWindow.setFocusable(Boolean(focusable));
   return { ok: true, focusable: mainWindow.isFocusable() };
 });
-ipcMain.handle("spike:paste-current", () => runHelper("paste"));
+async function directPaste() {
+  if (process.platform !== "win32" || !win32 || !win32.keybdEvent) {
+    return { ok: false, error: "keybd_event unavailable" };
+  }
+  const VK_CONTROL = 0x11;
+  const VK_V = 0x56;
+  const KEYUP = 0x0002;
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  let controlDown = false;
+  try {
+    win32.keybdEvent(VK_CONTROL, 0, 0, 0);
+    controlDown = true;
+    await wait(30);
+    win32.keybdEvent(VK_V, 0, 0, 0);
+    await wait(30);
+    win32.keybdEvent(VK_V, 0, KEYUP, 0);
+    await wait(30);
+    win32.keybdEvent(VK_CONTROL, 0, KEYUP, 0);
+    controlDown = false;
+    return { ok: true, method: "keybd_event", stdout: "direct" };
+  } catch (error) {
+    return { ok: false, error: String(error) };
+  } finally {
+    // 任何一步失败都确保不留下按下的 Ctrl 键。
+    if (controlDown) {
+      try {
+        win32.keybdEvent(VK_CONTROL, 0, KEYUP, 0);
+      } catch {
+        // 释放失败时保留原始错误
+      }
+    }
+  }
+}
+
+function toBigInt(value) {
+  try {
+    return BigInt(value);
+  } catch {
+    return 0n;
+  }
+}
+
+function captureForegroundNative() {
+  if (!win32 || !win32.getForeground) return null;
+  const hwnd = toBigInt(win32.getForeground());
+  if (hwnd === 0n) return null;
+
+  const pidBuffer = Buffer.alloc(4);
+  const threadId = Number(win32.getWindowThreadProcessId(hwnd, pidBuffer)) >>> 0;
+  const pid = pidBuffer.readUInt32LE(0);
+
+  const titleBuffer = Buffer.alloc(2048);
+  win32.getWindowTextW(hwnd, titleBuffer, 1024);
+  const title = titleBuffer.toString("utf16le").replace(/\0.*$/s, "");
+
+  const cursorBuffer = Buffer.alloc(8);
+  win32.getCursorPos(cursorBuffer);
+  const cursorX = cursorBuffer.readInt32LE(0);
+  const cursorY = cursorBuffer.readInt32LE(4);
+
+  let focusHwnd = 0n;
+  if (threadId) {
+    // 64 位 GUITHREADINFO：cbSize 在 0，hwndFocus 在偏移 16。
+    const info = Buffer.alloc(72);
+    info.writeUInt32LE(72, 0);
+    if (win32.getGUIThreadInfo(threadId, info)) {
+      focusHwnd = info.readBigUInt64LE(16);
+    }
+  }
+
+  return {
+    hwnd: hwnd.toString(),
+    pid,
+    threadId,
+    focusHwnd: focusHwnd.toString(),
+    cursorX,
+    cursorY,
+    title,
+  };
+}
+
+async function restorePasteNative(target) {
+  if (!win32 || !win32.getForeground) {
+    return { ok: false, error: "native win32 unavailable" };
+  }
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const hwnd = toBigInt(target.hwnd);
+  const targetThread = Number(target.threadId) >>> 0;
+  const focusHwnd = toBigInt(target.focusHwnd || 0);
+  const currentThread = Number(win32.getCurrentThreadId()) >>> 0;
+
+  const previousHwnd = toBigInt(win32.getForeground());
+  const previousPidBuffer = Buffer.alloc(4);
+  const previousThread =
+    Number(win32.getWindowThreadProcessId(previousHwnd, previousPidBuffer)) >>> 0;
+
+  const attached = [];
+  const attach = (threadId) => {
+    if (!threadId || threadId === currentThread || attached.includes(threadId)) return;
+    if (win32.attachThreadInput(currentThread, threadId, true)) {
+      attached.push(threadId);
+    }
+  };
+
+  try {
+    win32.allowForeground(0xffffffff);
+    attach(previousThread);
+    attach(targetThread);
+
+    if (win32.isIconic(hwnd)) {
+      win32.showWindow(hwnd, 9);
+    }
+    win32.setForeground(hwnd);
+    await wait(300);
+
+    let foreground = toBigInt(win32.getForeground());
+    if (foreground !== hwnd) {
+      win32.switchToThisWindow(hwnd, true);
+      await wait(500);
+      foreground = toBigInt(win32.getForeground());
+    }
+    if (foreground !== hwnd) {
+      return {
+        ok: false,
+        error: `target not foreground: ${foreground}`,
+        stdout: `target=${hwnd} foreground=${foreground}`,
+      };
+    }
+
+    await wait(300);
+    let focusRestored = false;
+    if (focusHwnd !== 0n && targetThread) {
+      win32.setFocus(focusHwnd);
+      await wait(200);
+      const info = Buffer.alloc(72);
+      info.writeUInt32LE(72, 0);
+      if (win32.getGUIThreadInfo(targetThread, info)) {
+        focusRestored = info.readBigUInt64LE(16) === focusHwnd;
+      }
+    }
+
+    const paste = await directPaste();
+    await wait(300);
+    return {
+      ...paste,
+      stdout:
+        `native isForeground=true focusRestored=${focusRestored} foreground=${foreground} ` +
+        `target=${hwnd} focus=${focusHwnd} ${paste.stdout || ""}`.trim(),
+    };
+  } catch (error) {
+    return { ok: false, error: String(error) };
+  } finally {
+    for (const threadId of attached) {
+      try {
+        win32.attachThreadInput(currentThread, threadId, false);
+      } catch {
+        // detach 失败不影响已经完成的粘贴
+      }
+    }
+  }
+}
+
+ipcMain.handle("spike:paste-direct", async (_event, delayMs) => {
+  const wait = Number(delayMs);
+  if (Number.isFinite(wait) && wait > 0) {
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+  return directPaste();
+});
+
+ipcMain.handle("spike:paste-current", async (_event, delayMs) => {
+  // 延迟期间不操作窗口，让用户先切回目标应用；用于隔离“helper 注入”
+  // 与“面板/快捷键抢焦点”两类问题。
+  const wait = Number(delayMs);
+  if (Number.isFinite(wait) && wait > 0) {
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+  return runHelper("paste");
+});
 ipcMain.handle("spike:helper-paste", async () => {
   if (mainWindow) {
     mainWindow.show();
@@ -247,6 +469,15 @@ ipcMain.handle("spike:helper-info", () => ({
   platform: process.platform,
 }));
 ipcMain.handle("spike:capture-foreground", async () => {
+  if (process.platform === "win32" && win32 && win32.getForeground) {
+    try {
+      const target = captureForegroundNative();
+      if (target) lastTarget = target;
+      return { ok: Boolean(target), target, helper: { stdout: "native" } };
+    } catch (error) {
+      return { ok: false, error: String(error) };
+    }
+  }
   const result = await runHelper("foreground");
   const target = parseForeground(result);
   if (target) lastTarget = target;
@@ -255,30 +486,16 @@ ipcMain.handle("spike:capture-foreground", async () => {
 ipcMain.handle("spike:restore-paste", async () => {
   if (!lastTarget) return { ok: false, error: "尚未记录目标窗口" };
 
-  // Electron 当前是前台进程，先授予前台权限并直接激活目标窗口；
-  // 这一步必须在隐藏面板之前执行，否则 Electron 已失去前台权限。
-  if (process.platform === "win32" && win32) {
-    try {
-      win32.allowForeground(0xffffffff);
-      const activated = win32.setForeground(BigInt(lastTarget.hwnd));
-      console.log("win32 setForeground", activated, lastTarget.hwnd);
-    } catch (error) {
-      console.error("win32 foreground failed", error);
+  // Windows：全部在 Electron 主进程内完成，避免 helper 进程启动/退出抢焦点。
+  if (process.platform === "win32") {
+    if (!win32 || !win32.getForeground) {
+      return { ok: false, error: "native win32 api unavailable" };
     }
+    return restorePasteNative(lastTarget);
   }
 
-  // 保留面板可见，便于观察 helper 状态；不再自动隐藏。
-
-  const result = process.platform === "darwin"
-    ? await runHelper("activate-paste", [String(lastTarget.pid)])
-    : await runHelper("activate", [
-        String(lastTarget.hwnd),
-        String(lastTarget.focusHwnd || 0),
-        String(lastTarget.threadId || 0),
-        String(lastTarget.cursorX ?? -1),
-        String(lastTarget.cursorY ?? -1),
-      ]);
-  return result;
+  // macOS 仍走原生 helper。
+  return runHelper("activate-paste", [String(lastTarget.pid)]);
 });
 ipcMain.handle("spike:target-info", () => lastTarget);
 

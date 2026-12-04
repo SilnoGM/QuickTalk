@@ -140,7 +140,8 @@
     },
     "pending": [
       "HEVC 单独结果",
-      "自动焦点恢复与模拟 Ctrl/Cmd+V"
+      "Windows 五个目标应用的自动焦点恢复复测",
+      "真实 Win10 x64 与真实 Mac 的最终矩阵"
     ],
     "windows11Arm64DragToDesktop": {
       "testedAt": "2026-12-03",
@@ -157,7 +158,9 @@
     "Electron 45 移除了 clipboard.writeImage，改用 ClipboardItem + clipboard.write。",
     "Electron 45 的 startDrag 在 Windows/macOS 都要求 icon 非空；icon 与待拖文件都应使用真实路径。",
     "Windows 11 ARM64 仅作预验证；目标应用矩阵已在真实 Win10 x64 复测通过。",
-    "macOS/Win10 的焦点/粘贴稳定性仍为手动 Cmd+V；自动焦点恢复尚未实现。"
+    "macOS/Win10 的焦点/粘贴稳定性仍为手动 Cmd+V；自动焦点恢复尚未实现。",
+    "Windows helper 启动/退出会改变前台窗口；C# SendInput 返回 ERROR_INVALID_PARAMETER(87)。Windows 自动粘贴已改走 Electron 主进程 Koffi 原生路径，避免 helper 子进程。",
+    "Windows 原生焦点恢复已在 Win11 ARM64 VM 的 x64 模拟环境、记事本目标上通过；五个聊天目标和真实 Win10 x64 仍待复测。"
   ],
   "nativeHelper": {
     "macOS": {
@@ -168,14 +171,24 @@
     "windows": {
       "helperCompiled": true,
       "autoPasteOnWin10": "通过",
-      "focusRestoreToOtherApp": "未通过（待复测）"
+      "focusRestoreToOtherApp": "通过（Win11 ARM64 VM 的 x64 模拟环境，记事本；Electron 主进程 Koffi 原生路径）"
     },
-    "note": "macOS/Win10 当前前台输入框自动粘贴通过；焦点恢复链路仍未通过；已转向非激活面板 + 当前前台粘贴验证。",
+    "note": "Windows helper 存在启动/退出抢焦点和 SendInput 结构错误（87）；Windows 自动粘贴已改走 Electron 主进程原生路径，macOS 继续使用 Swift helper。",
+    "nativeFocusRestore": {
+      "testedAt": "2026-12-04",
+      "environment": "Windows 11 ARM64 VM（Parallels），x64 包在模拟下运行",
+      "target": "记事本",
+      "result": "通过",
+      "statusLine": "native isForeground=true focusRestored=true foreground=1770940 target=1770940 focus=657202 direct",
+      "implementation": "Electron 主进程 Koffi 调用 GetForegroundWindow/GetGUIThreadInfo/AttachThreadInput/SetFocus/SetForegroundWindow，再用 keybd_event 发送 Ctrl+V",
+      "note": "该路径不启动 helper 子进程；五个聊天目标、真实 Win10 x64 仍需复测。"
+    },
     "realChatWindowFocusRestore": {
-      "result": "未通过",
-      "testedAt": "2026-12-03",
-      "detail": "焦点切回目标窗口，但未成功粘贴",
-      "note": "记事本复测：前台恢复但光标不闪烁；面板被隐藏导致无法看到状态。已改为保留面板可见，并新增“非激活面板”测试：点击面板不抢焦点，直接对当前前台发送 Ctrl+V。"
+      "result": "Windows 记事本通过；真实聊天窗口待测",
+      "testedAt": "2026-12-04",
+      "detail": "native isForeground=true focusRestored=true，记事本成功恢复前台并粘贴",
+      "previousResult": "2026-12-03 真实聊天窗口焦点切回但未粘贴",
+      "note": "下一步在 Facebook 网页、Meta Business Suite 网页、LINE、微信、企业微信逐个验证。"
     }
   }
 }

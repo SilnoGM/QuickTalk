@@ -155,9 +155,11 @@
           <button id="panel-nonactivating">开启非激活面板</button>
           <button id="panel-focusable">恢复可交互面板</button>
           <button id="paste-current">粘贴到当前前台</button>
+          <button id="paste-current-delayed">5 秒后 helper 粘贴</button>
+          <button id="paste-direct-delayed">5 秒后 Electron 直接粘贴</button>
         </div>
         <div class="muted small" style="margin-top: 8px;">
-          步骤：点“开启非激活面板” → 切到记事本/浏览器并点击输入框 → 回到面板点“复制测试文本” → 点“粘贴到当前前台”。如果面板不抢焦点，记事本/浏览器应保持光标闪烁并收到粘贴。
+          步骤：复制测试文本 → 点“5 秒后 Electron 直接粘贴” → 立刻切到记事本/浏览器并点击输入框 → 等待自动粘贴。直接粘贴不启动 helper 子进程，用于判断是否 helper 启动抢焦点。
         </div>
         <div id="nonactivating-status" class="status muted"></div>
       </section>
@@ -170,7 +172,7 @@
           <span id="target-info" class="muted small">尚未记录目标窗口</span>
         </div>
         <div class="muted small" style="margin-top: 8px;">
-          目标应用测试：复制测试文本 → 点“3 秒后记录前台窗口” → 立刻切到记事本/浏览器/聊天窗口并点击输入框 → 回到本窗口 → 点“恢复并粘贴”。恢复时面板会隐藏；完成后按 Alt+Shift+S 重新打开面板。
+          目标应用测试：复制测试文本 → 点“3 秒后记录前台窗口” → 立刻切到记事本/浏览器/聊天窗口并点击输入框 → 回到本窗口 → 点“恢复并粘贴”。恢复和粘贴都在 Electron 主进程内完成，不再启动 helper 子进程。
         </div>
         <div id="restore-status" class="status muted"></div>
       </section>
@@ -334,6 +336,26 @@
           nonactivatingStatus.textContent = result.ok
             ? `已向当前前台发送粘贴：${result.stdout || "ok"}`
             : `粘贴失败：${result.error || result.stderr || result.code}`;
+        });
+
+        document.getElementById("paste-current-delayed").addEventListener("click", async () => {
+          nonactivatingStatus.className = "status muted";
+          nonactivatingStatus.textContent = "5 秒后由 helper 发送粘贴，请立刻切到目标应用并点击输入框…";
+          const result = await window.spike.pasteCurrent(5000);
+          nonactivatingStatus.className = result.ok ? "status ok" : "status fail";
+          nonactivatingStatus.textContent = result.ok
+            ? `helper 已发送粘贴：${result.stdout || "ok"}`
+            : `helper 粘贴失败：${result.error || result.stderr || result.code}`;
+        });
+
+        document.getElementById("paste-direct-delayed").addEventListener("click", async () => {
+          nonactivatingStatus.className = "status muted";
+          nonactivatingStatus.textContent = "5 秒后由 Electron 直接发送粘贴，请立刻切到目标应用并点击输入框…";
+          const result = await window.spike.pasteDirect(5000);
+          nonactivatingStatus.className = result.ok ? "status ok" : "status fail";
+          nonactivatingStatus.textContent = result.ok
+            ? `Electron 直接粘贴已发送：${result.stdout || "ok"}`
+            : `直接粘贴失败：${result.error || result.stderr || result.code}`;
         });
 
         const restoreStatus = document.getElementById("restore-status");

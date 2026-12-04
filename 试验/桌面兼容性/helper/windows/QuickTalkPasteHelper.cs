@@ -1,10 +1,29 @@
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
 internal static class Program
 {
+    private static TextWriter _stdout = Console.Out;
+    private static TextWriter _stderr = Console.Error;
+
+    private static void WriteOut(string value)
+    {
+        _stdout.WriteLine(value);
+    }
+
+    private static void WriteOut(string format, params object[] args)
+    {
+        _stdout.WriteLine(format, args);
+    }
+
+    private static void WriteErr(string value)
+    {
+        _stderr.WriteLine(value);
+    }
+
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
@@ -136,7 +155,7 @@ internal static class Program
         uint sent = SendInput(1, new[] { input }, Marshal.SizeOf(typeof(INPUT)));
         if (sent == 0)
         {
-            Console.Error.WriteLine("SendInput failed: " + Marshal.GetLastWin32Error());
+            WriteErr("SendInput failed: " + Marshal.GetLastWin32Error());
         }
     }
 
@@ -254,7 +273,7 @@ internal static class Program
             }
         }
 
-        Console.WriteLine(
+        WriteOut(
             "isForeground={0} focusRestored={1} foreground={2} target={3} iconic={4} zoomed={5}",
             isForeground,
             focusRestored,
@@ -266,7 +285,7 @@ internal static class Program
 
         if (!isForeground)
         {
-            Console.Error.WriteLine("target did not become foreground");
+            WriteErr("target did not become foreground");
             return false;
         }
 
@@ -279,27 +298,50 @@ internal static class Program
 
     public static int Main(string[] args)
     {
+        // GUI 子系统 helper 没有控制台；由调用方指定输出文件，避免创建/激活控制台窗口。
+        string outputPath = Environment.GetEnvironmentVariable("QUICKTALK_HELPER_OUT");
+        StreamWriter writer = null;
+        if (!string.IsNullOrEmpty(outputPath))
+        {
+            writer = new StreamWriter(outputPath, false, Encoding.UTF8);
+            writer.AutoFlush = true;
+            _stdout = writer;
+            _stderr = writer;
+        }
+
+        try
+        {
+            return Run(args);
+        }
+        finally
+        {
+            if (writer != null) writer.Dispose();
+        }
+    }
+
+    private static int Run(string[] args)
+    {
         string command = args.Length > 0 ? args[0] : "";
 
         switch (command)
         {
             case "paste":
                 Paste();
-                Console.WriteLine("ok");
+                WriteOut("ok");
                 return 0;
 
             case "trusted":
-                Console.WriteLine("true");
+                WriteOut("true");
                 return 0;
 
             case "foreground":
-                Console.WriteLine(Foreground());
+                WriteOut(Foreground());
                 return 0;
 
             case "activate":
                 if (args.Length < 2)
                 {
-                    Console.Error.WriteLine("usage: QuickTalkPasteHelper activate <hwnd> [focusHwnd] [threadId] [cursorX] [cursorY]");
+                    WriteErr("usage: QuickTalkPasteHelper activate <hwnd> [focusHwnd] [threadId] [cursorX] [cursorY]");
                     return 2;
                 }
                 IntPtr hwnd = new IntPtr(long.Parse(args[1]));
@@ -308,11 +350,11 @@ internal static class Program
                 int cursorX = args.Length > 4 ? int.Parse(args[4]) : -1;
                 int cursorY = args.Length > 5 ? int.Parse(args[5]) : -1;
                 if (!ActivateAndPaste(hwnd, focus, thread, cursorX, cursorY)) return 3;
-                Console.WriteLine("ok hwnd={0} focus={1} cursor={2},{3}", hwnd, focus, cursorX, cursorY);
+                WriteOut("ok hwnd={0} focus={1} cursor={2},{3}", hwnd, focus, cursorX, cursorY);
                 return 0;
 
             default:
-                Console.WriteLine("usage: QuickTalkPasteHelper paste|foreground|activate <hwnd> [focusHwnd] [threadId] [cursorX] [cursorY]");
+                WriteOut("usage: QuickTalkPasteHelper paste|foreground|activate <hwnd> [focusHwnd] [threadId] [cursorX] [cursorY]");
                 return 0;
         }
     }
