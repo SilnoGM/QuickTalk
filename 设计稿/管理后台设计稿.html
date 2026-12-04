@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>QuickTalk-千树聊单助手 管理后台设计稿 v1.0</title>
+<title>QuickTalk-千树聊单助手 管理后台设计稿 v1.1</title>
 <link rel="stylesheet" href="./设计资产/tokens.css">
 <style>
   * { box-sizing: border-box; }
@@ -358,7 +358,7 @@
 </head>
 <body>
 <div class="page">
-  <div class="tagline">管理后台设计稿 · v1.0 · 定稿 · 2026-12-04</div>
+  <div class="tagline">管理后台设计稿 · v1.1 · 定稿 · 2026-12-04</div>
   <h1>QuickTalk-千树聊单助手 管理后台</h1>
   <p class="sub">1280×800，按 85% 展示；<b>点击左侧切换 13 屏</b>。沿用桌面端 token 与品牌，只把密度收紧：侧栏 220、表格行 44、内容内边距 24。所有抽屉/弹层为独立帧。</p>
 
@@ -370,7 +370,7 @@
       <p class="viewer-note" id="vNote"></p>
     </section>
   </div>
-  <footer>QuickTalk-千树聊单助手 管理后台设计稿 v1.0 · 定稿 · 依据《界面与视觉规范》v2.1 与《产品交互设计》v1.1<br>新增接口（目录树、审计导出、设置、系统状态、批量操作）在《管理后台设计》§7 标注。</footer>
+  <footer>QuickTalk-千树聊单助手 管理后台设计稿 v1.1 · 定稿 · 依据《界面与视觉规范》v2.2 与《产品交互设计》v1.2<br>初始密码 123456 + 首次登录强制修改；管理员账号部署种子；目录唯一映射；审计记录 IP/UA。</footer>
 </div>
 
 <svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
@@ -533,7 +533,7 @@
       <div class="login-right">
         <div class="login-card">
           <h2>管理员登录</h2>
-          <p class="sub2">使用应用账号登录；连续 5 次失败将锁定 15 分钟。</p>
+          <p class="sub2">首次登录使用初始密码 123456，登录后需修改；连续 5 次失败锁定 15 分钟。</p>
           <div class="field"><label>用户名</label><div class="control">SilnoGM</div></div>
           <div class="field"><label>密码</label><div class="control" style="color:var(--qt-neutral-400);letter-spacing:2px">••••••••••</div></div>
           <button class="login-btn">登录</button>
@@ -729,8 +729,8 @@
             <div class="tnode" style="margin-left:28px"><svg class="chev"><use href="#i-chev-down"/></svg><svg class="fold"><use href="#i-folder"/></svg>2026</div>
             <div class="tnode" style="margin-left:42px"><svg class="chev"><use href="#i-chev-down"/></svg><svg class="fold"><use href="#i-folder"/></svg>11月</div>
             <div class="tnode" style="margin-left:56px"><span class="chev"></span><svg class="fold"><use href="#i-folder"/></svg>双十一</div>
-            <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>lisi</div>
-            <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>wangwu</div>
+            <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>lisi<span class="curtag" style="background:var(--qt-neutral-100);color:var(--qt-neutral-500)">已映射</span></div>
+            <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>wangwu<span class="curtag" style="background:var(--qt-neutral-100);color:var(--qt-neutral-500)">已映射</span></div>
             <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>zhaoliu</div>
             <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>chenqi</div>
             <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>zhouba</div>
@@ -740,7 +740,7 @@
             <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>liusan</div>
             <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>hesi</div>
           </div>
-          <div class="dirfoot"><span>已选：<b class="mono" style="color:var(--qt-text-primary)">users/zhangsan</b> · 仅改变映射，不移动文件</span><span class="acts"><button class="btn sm">取消</button><button class="btn pri sm">映射到此目录</button></span></div>
+          <div class="dirfoot"><span>已选：<b class="mono" style="color:var(--qt-text-primary)">users/zhangsan</b> · 仅改变映射，不移动文件；已被其他用户映射的目录不可选</span><span class="acts"><button class="btn sm">取消</button><button class="btn pri sm">映射到此目录</button></span></div>
         </div>
       </div>`;
     return admin({ active: '目录映射', crumb: '目录映射', content });
@@ -807,7 +807,7 @@
         <div class="field"><label>根目录</label><div class="row"><div class="control mono" style="flex:1">users/zhangsan</div><button class="btn"><svg><use href="#i-folder"/></svg>选择目录</button></div><div class="hint">从 NAS 的 users/ 下选择；只能映射到该父目录内。</div></div>
         <div class="field"><label>配额</label><div class="row"><div class="control" style="max-width:120px">10</div><span style="font-size:11.5px;color:var(--qt-neutral-500);align-self:center">GB</span></div><div class="hint">默认 10 GB；可在用户详情中调整。</div></div>
         <div class="field"><label>初始状态</label><div style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--qt-neutral-600)"><span class="switch"></span>启用，允许登录</div></div>
-        <div class="card" style="background:var(--qt-primary-50);box-shadow:none;border-color:#BFDBFE"><div class="cardbody" style="font-size:10.5px;line-height:1.7;color:var(--qt-primary-800)"><svg style="width:12px;height:12px;vertical-align:-2px"><use href="#i-key"/></svg> 创建后会生成一次性初始密码，仅显示一次，请当场转交用户。</div></div>
+        <div class="card" style="background:var(--qt-primary-50);box-shadow:none;border-color:#BFDBFE"><div class="cardbody" style="font-size:10.5px;line-height:1.7;color:var(--qt-primary-800)"><svg style="width:12px;height:12px;vertical-align:-2px"><use href="#i-key"/></svg> 初始密码统一为 <b>123456</b>；用户首次登录必须修改，修改前不能使用主面板。</div></div>
       </div>
       <div class="drawerfoot"><button class="btn">取消</button><span class="right"><button class="btn pri">创建用户</button></span></div>
     </div>`;
@@ -816,17 +816,18 @@
 
   // ---------- 11 批量重置密码结果 ----------
   function resetResultScreen() {
-    const rows = [['张三','zhangsan','Qt7m-K3pz'],['李四','lisi','Nv4r-X8tc'],['王五','wangwu','Hs9q-P2mw']];
     const overlay = `<div class="overlay"></div><div class="modal">
-      <div class="modalhead"><h3>已重置 3 个用户的密码</h3><p>以下初始密码仅显示一次；关闭后需重新生成。</p></div>
+      <div class="modalhead"><h3>已重置 3 个用户的密码</h3><p>统一重置为初始密码 123456；首次登录强制修改。</p></div>
       <div class="modalbody">
         <div class="pwt">
-          <div class="r h"><span>用户</span><span>用户名</span><span>初始密码</span></div>
-          ${rows.map(([n,u,p]) => `<div class="r"><span>${n}</span><span class="mono">${u}</span><code>${p}</code></div>`).join('')}
+          <div class="r h"><span>用户</span><span>用户名</span><span>状态</span></div>
+          <div class="r"><span>张三</span><span class="mono">zhangsan</span><span>待首次登录</span></div>
+          <div class="r"><span>李四</span><span class="mono">lisi</span><span>待首次登录</span></div>
+          <div class="r"><span>王五</span><span class="mono">wangwu</span><span>待首次登录</span></div>
         </div>
-        <p style="font-size:10.5px;color:var(--qt-neutral-400);line-height:1.6;margin:10px 0 0">用户下次登录需使用该密码；建议同时通知用户尽快修改。</p>
+        <p style="font-size:10.5px;color:var(--qt-neutral-400);line-height:1.6;margin:10px 0 0">请通知用户使用 123456 登录，并在首次登录时修改；旧会话已全部撤销。</p>
       </div>
-      <div class="modalfoot"><button class="btn"><svg><use href="#i-copy"/></svg>复制全部</button><button class="btn"><svg><use href="#i-download"/></svg>下载 CSV</button><span class="right"><button class="btn pri">完成</button></span></div>
+      <div class="modalfoot"><span style="font-size:10.5px;color:var(--qt-neutral-400)">重置操作已写入审计</span><span class="right"><button class="btn pri">完成</button></span></div>
     </div>`;
     return admin({ active: '用户', crumb: '用户', content: usersContent(), overlay });
   }
@@ -836,16 +837,16 @@
     const content = `
       ${head('系统设置', '应用设置与只读运维状态；证书、备份、磁盘状态不在此直接操作', '<button class="btn"><svg><use href="#i-refresh"/></svg>刷新状态</button>')}
       <div class="setgrid">
-        <div class="card"><div class="cardhead"><h3>管理员账号</h3><span class="more">新增管理员</span></div><div class="cardbody">
-          <div class="minir">${avatar('S','av4')}<div class="grow"><b style="font-size:11.5px">SilnoGM <span class="tag info" style="margin-left:4px"><i></i>当前</span></b><div class="sub2">管理员 · 最近登录 10:02</div></div><span class="link">修改密码</span></div>
-          <div class="minir">${avatar('A','av2')}<div class="grow"><b style="font-size:11.5px">admin2</b><div class="sub2">备用管理员 · 最近登录 3 天前</div></div><span class="link">重置密码</span><span class="link" style="color:var(--qt-danger-text)">禁用</span></div>
-          <div class="minir" style="border-bottom:0;color:var(--qt-neutral-400);font-size:10.5px">至少保留 1 个可用管理员；不能禁用当前账号。</div>
+        <div class="card"><div class="cardhead"><h3>管理员账号</h3><span class="more">部署种子</span></div><div class="cardbody">
+          <div class="minir">${avatar('S','av4')}<div class="grow"><b style="font-size:11.5px">SilnoGM <span class="tag info" style="margin-left:4px"><i></i>当前</span></b><div class="sub2">管理员 · 最近登录 10:02</div></div><span class="link">修改我的密码</span></div>
+          <div class="minir">${avatar('A','av2')}<div class="grow"><b style="font-size:11.5px">admin2</b><div class="sub2">备用管理员 · 部署时创建</div></div><span class="tag off"><i></i>种子账号</span></div>
+          <div class="minir" style="border-bottom:0;color:var(--qt-neutral-400);font-size:10.5px">管理员账号由部署脚本种子创建；如需新增/禁用，走部署流程。</div>
         </div></div>
         <div class="card"><div class="cardhead"><h3>登录与安全</h3><span class="more">保存</span></div><div class="cardbody">
           <div class="setrow"><div class="grow">连续失败锁定<div class="sub2">达到次数后锁定账号</div></div><div class="control" style="width:70px">5 次</div><div class="control" style="width:86px">15 分钟</div></div>
           <div class="setrow"><div class="grow">会话有效期<div class="sub2">管理员登录会话</div></div><div class="control" style="width:96px">7 天</div></div>
           <div class="setrow"><div class="grow">强制 HTTPS<div class="sub2">仅允许证书有效时登录</div></div><span class="switch"></span></div>
-          <div style="margin-top:10px;font-size:10.5px;color:var(--qt-neutral-400);line-height:1.6">修改安全设置会写入审计。</div>
+          <div style="margin-top:10px;font-size:10.5px;color:var(--qt-neutral-400);line-height:1.6">初始密码 123456；首次登录强制修改，新密码至少 8 位。修改安全设置会写入审计。</div>
         </div></div>
         <div class="card"><div class="cardhead"><h3>审计与更新</h3><span class="more">保存</span></div><div class="cardbody">
           <div class="setrow"><div class="grow">审计保留<div class="sub2">到期自动清理；导出仍按当前筛选</div></div><div class="control sel" style="width:100px">180 天<svg><use href="#i-chev-down"/></svg></div></div>
@@ -877,8 +878,8 @@
     { t:'目录映射', n:'左用户 + 右 NAS 目录树；点选映射，仅改映射不移动文件。', html: directoryScreen() },
     { t:'审计日志', n:'180 天；全部/登录失败/权限拒绝/设备变更/话术查看；筛选 + 导出 CSV。', html: auditScreen() },
     { t:'审计详情', n:'右侧抽屉：字段 + metadata（IP/UA/原因）；只读。', html: auditDrawerScreen() },
-    { t:'新建用户', n:'右侧抽屉：用户名、显示名、根目录、配额、状态；初始密码仅显示一次。', html: createUserScreen() },
-    { t:'批量重置密码', n:'结果弹窗：3 个一次性密码；复制全部/下载 CSV。', html: resetResultScreen() },
+    { t:'新建用户', n:'右侧抽屉：用户名、显示名、根目录、配额、状态；初始密码统一 123456，首次登录强制修改。', html: createUserScreen() },
+    { t:'批量重置密码', n:'统一重置为初始密码 123456；首次登录强制修改；旧会话全部撤销。', html: resetResultScreen() },
     { t:'系统设置', n:'管理员账号、登录安全、审计/更新、只读系统状态；证书/备份不在后台操作。', html: settingsScreen() }
   ];
 

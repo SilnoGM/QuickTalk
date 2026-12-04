@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>QuickTalk-千树聊单助手 桌面端设计稿 v1.1</title>
+<title>QuickTalk-千树聊单助手 桌面端设计稿 v1.2</title>
 <style>
   :root{
     --ink:#0F172A; --sub:#64748B; --line:#E2E8F0;
@@ -267,6 +267,20 @@
   .tagrow .ptag{font-size:11px;padding:3px 8px}
   .tagadd{font-size:11.5px;color:var(--p8);padding:3px 8px;border:1px dashed #BFDBFE;border-radius:4px;background:var(--p50)}
 
+  /* 登录 / 修改密码 */
+  .auth{height:100%;display:flex;flex-direction:column;padding:22px 24px}
+  .authbrand{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;flex:none}
+  .authbody{width:100%;max-width:360px;margin:auto auto;padding:6px 0 10px}
+  .auth h2{font-size:20px;margin:0 0 6px;letter-spacing:-.01em}
+  .auth .authsub{margin:0 0 18px;font-size:11.5px;line-height:1.6;color:#64748B}
+  .auth .field{margin-bottom:12px}
+  .auth .input{height:36px}
+  .authbtn{width:100%;height:40px;border:0;border-radius:8px;background:var(--p);color:#fff;font-family:inherit;font-size:14px;font-weight:600;margin-top:4px;box-shadow:0 6px 14px -8px rgba(37,99,235,.8)}
+  .authhint{margin:12px 0 0;font-size:11px;color:#64748B;line-height:1.65}
+  .authfoot{margin:18px 0 0;text-align:center;font-size:10.5px;color:#94A3B8}
+  .authbanner{margin:0 0 2px;padding:10px 12px;border-radius:8px;background:#FEF3C7;color:#B45309;font-size:11.5px;line-height:1.5}
+  .authnote{margin-top:2px;padding:10px 12px;border-radius:8px;background:var(--p50);color:#1E40AF;font-size:11px;line-height:1.6;display:flex;gap:6px;align-items:flex-start}
+
   /* 横幅 / 空状态 */
   .banner{height:32px;flex:none;display:flex;align-items:center;gap:6px;padding:0 16px;background:#FEF3C7;color:#B45309;font-size:11.5px}
   .banner svg{width:14px;height:14px}
@@ -339,9 +353,9 @@
 <div class="page">
 
   <header>
-    <div class="status"><i></i>设计定稿 · v1.1 · 2026-12-04</div>
+    <div class="status"><i></i>设计定稿 · v1.2 · 2026-12-04</div>
     <h1>QuickTalk-千树聊单助手 桌面端设计稿</h1>
-    <p>按《界面与视觉规范》v2.1 与《产品交互设计》v1.1 绘制。所有面板为 480×640 实际尺寸，可直接与开发实现对照；浮层与弹层为静态状态示意。</p>
+    <p>按《界面与视觉规范》v2.2 与《产品交互设计》v1.2 绘制。所有面板为 480×640 实际尺寸，可直接与开发实现对照；浮层与弹层为静态状态示意。</p>
     <div class="badges">
       <span class="badge"><i></i>主色 <b>#2563EB</b></span>
       <span class="badge">字体 <b>系统字体</b></span>
@@ -402,14 +416,14 @@
   </section>
 
   <section id="screens">
-    <div class="sechead"><h2>主面板与状态</h2><span>15 个核心画面</span></div>
-    <p class="seclead">重点看三处：顶部「面包屑 + 横排分类 + 目录/视图/筛选」是否清楚；4:3 缩略图在 480px 下的信息量；双气泡与主色底块图标的品牌感是否克制。</p>
+    <div class="sechead"><h2>登录与主面板</h2><span>17 个核心画面</span></div>
+    <p class="seclead">重点看三处：顶部「面包屑 + 横排分类 + 目录/视图/筛选」是否清楚；4:3 缩略图在 480px 下的信息量；双气泡与主色底块图标的品牌感是否克制。第 16–17 屏为登录与首次登录强制改密。</p>
     <div class="frames" id="frames"></div>
   </section>
 
   <footer>
-    QuickTalk-千树聊单助手 桌面端设计稿 v1.1 · 定稿 2026-12-04<br>
-    依据《界面与视觉规范》v2.1、《产品交互设计》v1.1；动效细节见规范第 8 节，可交互演示见 <a href="./动效原型.html" style="color:#1E40AF;text-decoration:none">动效原型</a>。管理后台设计稿下一批。
+    QuickTalk-千树聊单助手 桌面端设计稿 v1.2 · 定稿 2026-12-04<br>
+    依据《界面与视觉规范》v2.2、《产品交互设计》v1.2；动效细节见规范第 8 节，可交互演示见 <a href="./动效原型.html" style="color:#1E40AF;text-decoration:none">动效原型</a>。管理后台设计见 <a href="./管理后台设计稿.html" style="color:#1E40AF;text-decoration:none">管理后台设计稿</a>。
   </footer>
 </div>
 
@@ -702,7 +716,7 @@
         ${settingRow('点击面板外部关闭', '', '<span class="switch"></span>')}
       </div></div>
       <div class="sgroup"><h5>关于</h5><div class="scard">
-        ${settingRow('版本 0.1.0', 'QuickTalk-千树聊单助手', '<button class="btn sm">检查更新</button>')}
+        ${settingRow('版本 0.1.0', 'QuickTalk-千树聊单助手', '<button class="btn sm">修改密码</button><button class="btn sm">检查更新</button>')}
       </div></div>
     </div>
   </div>`;
@@ -720,6 +734,38 @@
     chips: ['全部', '售前', '价格', '物流', '售后'],
     chipActive: '全部'
   });
+
+  const loginPage = () => `<div class="app">
+    <div class="auth">
+      <div class="authbrand"><span class="mark"><svg class="bubble" viewBox="0 0 24 24" width="17" height="17"><use href="#markTiny"/></svg></span>QuickTalk-千树聊单助手</div>
+      <div class="authbody">
+        <h2>登录</h2>
+        <p class="authsub">使用管理员分配的账号登录。首次登录密码为 123456。</p>
+        <div class="field"><label>用户名</label><div class="input">zhangsan</div></div>
+        <div class="field"><label>密码</label><div class="input" style="color:#334155;letter-spacing:2px">••••••</div></div>
+        <button class="authbtn">登录</button>
+        <p class="authhint">登录后会绑定本机；每个账号最多 2 台，设备满时需联系管理员解绑。首次登录后必须修改密码。</p>
+        <p class="authfoot">办公室局域网 · v0.1.0</p>
+      </div>
+    </div>
+  </div>`;
+
+  const passwordPage = () => `<div class="app">
+    <div class="subhead">
+      <span class="subtitle">修改密码</span>
+      <span class="wspacer"></span>
+      <button class="btn pri auto sm">保存</button>
+    </div>
+    <div class="subbody">
+      <div class="form" style="padding-top:8px">
+        <div class="authbanner">首次登录，请先修改初始密码 123456；修改后才能进入主面板</div>
+        <div class="field"><label>当前密码</label><div class="input" style="color:#334155;letter-spacing:2px">••••••</div></div>
+        <div class="field"><label>新密码</label><div class="input" style="color:#334155;letter-spacing:2px">••••••••</div><div class="fhint"><svg class="ico" style="width:12px;height:12px"><use href="#i-info"/></svg>至少 8 位，不能为 123456 或用户名</div></div>
+        <div class="field"><label>确认新密码</label><div class="input" style="color:#334155;letter-spacing:2px">••••••••</div></div>
+        <div class="authnote"><svg class="ico" style="width:12px;height:12px"><use href="#i-info"/></svg>修改成功后，其他设备上的登录会被撤销，需要使用新密码重新登录。</div>
+      </div>
+    </div>
+  </div>`;
 
   const dropOverlay = `<div class="dropzone">
     <span class="dzicon"><svg><use href="#i-upload"/></svg></span>
@@ -878,7 +924,9 @@
       ]),
       action: actionBar('single', 1),
       overlay: tourOverlay
-    })]
+    })],
+    ['16', '登录', '账号密码登录；首次登录密码 123456，登录后强制修改；每账号最多 2 台设备。', loginPage()],
+    ['17', '修改密码', '首次登录强制修改，改完才能进入主面板；成功后撤销其他设备会话。', passwordPage()]
   ];
 
   document.getElementById('frames').innerHTML = screens.map(([n, title, note, html]) => `<div class="frame">
