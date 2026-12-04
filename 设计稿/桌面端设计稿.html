@@ -162,7 +162,10 @@
   .take{height:28px;flex:none;padding:0 12px;border:0;border-radius:8px;background:var(--p);color:#fff;font-family:inherit;font-size:12px;font-weight:600;box-shadow:0 3px 8px -5px rgba(37,99,235,.8)}
   .prow .dots{width:20px;height:20px;display:grid;place-items:center;border-radius:6px;color:#CBD5E1;text-align:center;flex:none;font-size:14px}
   .prow .dots.on{background:#F1F5F9;color:#475569}
+  .prow.ctx{background:#F8FAFC}
   .menu{position:absolute;right:16px;top:264px;width:168px;background:#fff;border-radius:10px;z-index:50;padding:6px;box-shadow:0 12px 24px -16px rgba(15,23,42,.4),0 0 0 1px rgba(15,23,42,.06)}
+  .menu.ctx{left:264px;top:306px;right:auto}
+  .cursor{position:absolute;left:248px;top:292px;width:18px;height:18px;z-index:60;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
   .mitem{width:100%;height:32px;border:0;background:transparent;border-radius:6px;display:flex;align-items:center;gap:8px;padding:0 8px;font-family:inherit;font-size:12.5px;color:#334155;text-align:left}
   .mitem svg{width:15px;height:15px;color:#64748B}
   .mitem.danger{color:#DC2626}
@@ -478,7 +481,7 @@
 
   const list = (rows) => `<div class="list">${rows.map(listRow).join('')}</div>`;
 
-  const pRow = ({ title, sum, tags, use, menuOpen }) => `<div class="prow">
+  const pRow = ({ title, sum, tags, use, menuOpen, ctx }) => `<div class="prow ${ctx ? 'ctx' : ''}">
     <div class="pmain">
       <div class="ptop"><span class="ptitle">${title}</span><span class="puse">使用 ${use} 次</span></div>
       <div class="psum">${sum}</div>
@@ -650,15 +653,16 @@
     { title: '優惠提醒', sum: '目前滿 1500 免運，加入會員再折 100…', tags: ['#活動'], use: 3 }
   ];
 
-  const rowsWithMenu = phraseRows.map((r, i) => i === 0 ? { ...r, menuOpen: true } : r);
+  const rowsWithMenu = phraseRows.map((r, i) => i === 1 ? { ...r, ctx: true } : r);
 
-  const moreMenu = `<div class="menu">
+  const moreMenu = `<div class="menu ctx">
     <button class="mitem"><svg><use href="#i-copy"/></svg>仅复制</button>
     <button class="mitem"><svg><use href="#i-edit"/></svg>编辑</button>
     <button class="mitem"><svg><use href="#i-star"/></svg>收藏</button>
     <div class="msep"></div>
     <button class="mitem danger"><svg><use href="#i-trash"/></svg>删除</button>
-  </div>`;
+  </div>
+  <svg class="cursor" viewBox="0 0 24 24"><path d="M5 3l14 9-6.2 1.2L16 20l-2.6 1.2-3.2-6.8L5 18z" fill="#fff" stroke="#0F172A" stroke-width="1.4"/></svg>`;
 
   const screens = [
     ['01', '素材 · 网格', '选中态 + 粘贴成功 Toast；底栏显示「取用 / 仅复制 / 收藏 / 更多」。', gridScreen({
@@ -713,7 +717,7 @@
       content: phraseList(phraseRows),
       action: actionBar('phrase')
     })],
-    ['07', '更多菜单', '行尾「⋯」打开；快捷语含仅复制、编辑、收藏、删除，删除红色并分隔。', panel({
+    ['07', '右键菜单', '在行任意位置右键打开；行尾「⋯」是同菜单的可见入口。点击行仍打开话术卡。', panel({
       tab: '快捷语',
       searchPh: '搜索话术…',
       showView: false,
