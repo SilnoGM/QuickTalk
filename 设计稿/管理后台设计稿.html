@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuickTalk-千树聊单助手 管理后台设计稿 v1.0</title>
+<link rel="stylesheet" href="./设计资产/tokens.css">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #EEF2F7; color: var(--qt-text-primary);
+    font-family: var(--qt-font-family); -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1440px; margin: 0 auto; padding: 24px 24px 56px; }
+  .tagline {
+    display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px;
+    border-radius: var(--qt-radius-full); background: var(--qt-primary-50); color: var(--qt-primary-800);
+    font-size: 11px; font-weight: 600;
+  }
+  h1 { margin: 12px 0 6px; font-size: 24px; letter-spacing: -.01em; }
+  .sub { margin: 0; color: var(--qt-text-secondary); font-size: 12.5px; line-height: 1.7; max-width: 980px; }
+  .sub b { color: var(--qt-text-primary); }
+  .review { display: flex; gap: 20px; align-items: flex-start; margin-top: 18px; }
+  .screens {
+    width: 240px; flex: none; background: #fff; border: 1px solid var(--qt-border-default);
+    border-radius: 14px; padding: 8px; box-shadow: var(--qt-shadow-xs); position: sticky; top: 18px;
+  }
+  .screens h2 { margin: 8px 8px 10px; font-size: 11px; color: var(--qt-neutral-400); letter-spacing: .04em; }
+  .screens button {
+    width: 100%; height: 34px; display: flex; align-items: center; gap: 8px;
+    padding: 0 9px; border: 0; border-radius: 8px; background: transparent; color: var(--qt-neutral-600);
+    font-family: inherit; font-size: 12px; text-align: left; cursor: pointer;
+  }
+  .screens button span { width: 18px; flex: none; color: var(--qt-neutral-400); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .screens button:hover { background: var(--qt-neutral-50); }
+  .screens button.on { background: var(--qt-primary-50); color: var(--qt-primary-800); font-weight: 600; }
+  .screens button.on span { color: var(--qt-primary-500); }
+
+  .viewer { flex: 1; min-width: 0; }
+  .viewer-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+  .viewer-head h2 { margin: 0; font-size: 15px; }
+  .viewer-head span { font-size: 11.5px; color: var(--qt-text-tertiary); }
+  .stage {
+    width: 1088px; height: 680px; position: relative; overflow: hidden;
+    border-radius: 16px; background: #fff;
+    box-shadow: 0 24px 48px -24px rgba(15,23,42,.45), 0 0 0 1px rgba(15,23,42,.06);
+  }
+  .viewer-note { margin: 10px 0 0; font-size: 11.5px; color: var(--qt-text-tertiary); line-height: 1.6; }
+  footer { margin-top: 20px; font-size: 11px; color: var(--qt-neutral-400); line-height: 1.8; }
+
+  /* ================= 后台外壳 ================= */
+  .admin {
+    width: 1280px; height: 800px; display: flex; overflow: hidden; position: relative;
+    background: var(--qt-neutral-50); color: var(--qt-text-primary); font-size: 13px;
+    transform: scale(.85); transform-origin: top left;
+  }
+  .admin svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  .aside {
+    width: 220px; flex: none; background: #fff; border-right: 1px solid var(--qt-border-default);
+    display: flex; flex-direction: column;
+  }
+  .brand { height: 64px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--qt-neutral-100); }
+  .brand img { width: 30px; height: 30px; border-radius: 9px; }
+  .brand b { display: block; font-size: 13px; line-height: 1.2; letter-spacing: -.01em; }
+  .brand span { display: block; margin-top: 2px; font-size: 10px; color: var(--qt-neutral-400); }
+  .nav { padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+  .nav-label { padding: 12px 10px 6px; font-size: 10px; font-weight: 600; letter-spacing: .04em; color: var(--qt-neutral-400); }
+  .nav-item { height: 38px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 8px; color: var(--qt-neutral-600); font-size: 12.5px; }
+  .nav-item svg { width: 18px; height: 18px; }
+  .nav-item.on { background: var(--qt-primary-50); color: var(--qt-primary-800); font-weight: 600; }
+  .nav-item .count { margin-left: auto; font-size: 10px; color: var(--qt-neutral-400); font-weight: 400; }
+  .aside-bottom { margin-top: auto; border-top: 1px solid var(--qt-neutral-100); padding: 12px; display: flex; align-items: center; gap: 8px; }
+  .aside-bottom .who { min-width: 0; }
+  .aside-bottom b { display: block; font-size: 11.5px; }
+  .aside-bottom span { display: block; font-size: 10px; color: var(--qt-neutral-400); margin-top: 1px; }
+  .aside-bottom .logout { margin-left: auto; color: var(--qt-neutral-400); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; }
+  .aside-bottom .logout svg { width: 15px; height: 15px; }
+
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .topbar {
+    height: 56px; flex: none; background: #fff; border-bottom: 1px solid var(--qt-border-default);
+    display: flex; align-items: center; gap: 10px; padding: 0 24px;
+  }
+  .crumb { font-size: 11.5px; color: var(--qt-neutral-400); }
+  .crumb b { color: var(--qt-text-primary); font-weight: 500; }
+  .topright { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .version { font-size: 10.5px; color: var(--qt-neutral-400); }
+  .content { flex: 1; min-height: 0; padding: 24px; overflow: hidden; }
+
+  /* ================= 基础组件 ================= */
+  .pagehead { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+  .pagehead h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+  .pagehead p { margin: 5px 0 0; font-size: 11.5px; color: var(--qt-text-tertiary); }
+  .pagehead .acts { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+
+  .btn {
+    height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--qt-border-default);
+    background: #fff; color: var(--qt-neutral-700); font-family: inherit; font-size: 12px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  }
+  .btn svg { width: 14px; height: 14px; }
+  .btn.pri { border-color: var(--qt-primary-600); background: var(--qt-primary-600); color: #fff; font-weight: 600; box-shadow: 0 3px 8px -5px rgba(37,99,235,.8); }
+  .btn.sm { height: 28px; padding: 0 9px; font-size: 11.5px; }
+  .btn.danger { color: var(--qt-danger-text); border-color: var(--qt-danger-bg); background: var(--qt-danger-bg); }
+  .btn.ghost { border-color: transparent; background: transparent; color: var(--qt-primary-800); padding: 0 6px; }
+  .link { color: var(--qt-primary-800); font-size: 11.5px; font-weight: 500; }
+
+  .control {
+    height: 32px; border: 1px solid var(--qt-border-default); background: #fff; border-radius: 8px;
+    padding: 0 9px; font-family: inherit; font-size: 12px; color: var(--qt-neutral-700);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .control.sel { min-width: 112px; }
+  .control.sel svg { width: 12px; height: 12px; margin-left: auto; color: var(--qt-neutral-400); }
+  .searchbox { position: relative; }
+  .searchbox .control { width: 240px; padding-left: 30px; color: var(--qt-neutral-400); }
+  .searchbox svg { position: absolute; left: 9px; top: 9px; width: 14px; height: 14px; color: var(--qt-neutral-400); }
+
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px;
+    border-radius: var(--qt-radius-full); font-size: 10.5px; font-weight: 600; white-space: nowrap;
+  }
+  .tag i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+  .tag.on { background: var(--qt-success-bg); color: var(--qt-success-text); }
+  .tag.off { background: var(--qt-neutral-100); color: var(--qt-neutral-500); }
+  .tag.warn { background: var(--qt-warning-bg); color: var(--qt-warning-text); }
+  .tag.bad { background: var(--qt-danger-bg); color: var(--qt-danger-text); }
+  .tag.info { background: var(--qt-primary-100); color: var(--qt-primary-800); }
+
+  .avatar {
+    width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 11px; font-weight: 600; flex: none; background: var(--qt-primary-100); color: var(--qt-primary-800);
+  }
+  .avatar.lg { width: 40px; height: 40px; font-size: 15px; }
+  .av2 { background: #DCFCE7; color: #15803D; }
+  .av3 { background: #FEF3C7; color: #B45309; }
+  .av4 { background: #EDE9FE; color: #6D28D9; }
+  .av5 { background: #FCE7F3; color: #BE185D; }
+
+  .card { background: #fff; border: 1px solid var(--qt-border-default); border-radius: 12px; box-shadow: var(--qt-shadow-xs); }
+  .cardhead { display: flex; align-items: center; gap: 8px; padding: 14px 16px 0; }
+  .cardhead h3 { margin: 0; font-size: 13px; font-weight: 600; }
+  .cardhead .more { margin-left: auto; font-size: 11px; color: var(--qt-primary-800); }
+  .cardbody { padding: 12px 16px 16px; }
+  .muted { color: var(--qt-neutral-400); }
+  .mono { font-family: var(--qt-font-mono); font-size: 11px; }
+
+  /* 统计卡 */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .stat { padding: 14px 16px; display: flex; gap: 12px; align-items: flex-start; }
+  .stat .ico { width: 36px; height: 36px; border-radius: 10px; background: var(--qt-primary-50); color: var(--qt-primary-700); display: grid; place-items: center; flex: none; }
+  .stat .ico svg { width: 19px; height: 19px; }
+  .stat .ico.warn { background: var(--qt-warning-bg); color: var(--qt-warning-text); }
+  .stat .ico.bad { background: var(--qt-danger-bg); color: var(--qt-danger-text); }
+  .stat .ico.ok { background: var(--qt-success-bg); color: var(--qt-success-text); }
+  .stat b { display: block; font-size: 21px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
+  .stat .lb { font-size: 11px; color: var(--qt-neutral-500); margin-top: 2px; }
+  .stat .sb { font-size: 10.5px; color: var(--qt-neutral-400); margin-top: 4px; }
+
+  /* 表格 */
+  .tablecard { overflow: hidden; }
+  .tr, .th { display: grid; align-items: center; padding: 0 12px; }
+  .th { height: 40px; background: var(--qt-neutral-50); border-bottom: 1px solid var(--qt-border-default); font-size: 11px; color: var(--qt-neutral-500); font-weight: 600; }
+  .tr { height: 44px; border-bottom: 1px solid var(--qt-neutral-100); font-size: 11.5px; color: var(--qt-neutral-700); }
+  .tr:last-child { border-bottom: 0; }
+  .tr.sel { background: var(--qt-primary-50); }
+  .tr.sec { box-shadow: inset 2px 0 0 var(--qt-danger); }
+  .tfoot { height: 42px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-top: 1px solid var(--qt-border-default); font-size: 11px; color: var(--qt-neutral-400); }
+  .tfoot .pager { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+  .cb { width: 15px; height: 15px; border: 1px solid var(--qt-neutral-300); border-radius: 4px; background: #fff; display: inline-block; }
+  .cb.on { border-color: var(--qt-primary-600); background: var(--qt-primary-600); position: relative; }
+  .cb.on::after { content: "✓"; position: absolute; inset: 0; color: #fff; font-size: 9px; font-weight: 700; display: grid; place-items: center; }
+  .ucell { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .ucell b { display: block; font-size: 12px; font-weight: 500; color: var(--qt-text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ucell span { display: block; font-size: 10px; color: var(--qt-neutral-400); margin-top: 1px; }
+  .path { font-family: var(--qt-font-mono); font-size: 10.5px; color: var(--qt-neutral-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qcell { min-width: 0; }
+  .qbar { height: 4px; border-radius: 2px; background: var(--qt-neutral-200); overflow: hidden; }
+  .qbar i { display: block; height: 100%; border-radius: 2px; background: var(--qt-primary-600); }
+  .qbar.warn i { background: var(--qt-warning); }
+  .qbar.bad i { background: var(--qt-danger); }
+  .qcell span { display: block; margin-top: 4px; font-size: 10px; color: var(--qt-neutral-400); white-space: nowrap; }
+  .racts { display: flex; align-items: center; gap: 8px; }
+  .racts .idots { width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; color: var(--qt-neutral-400); }
+  .racts .idots svg { width: 14px; height: 14px; }
+  .utable.users .th, .utable.users .tr { grid-template-columns: 28px 220px 76px 190px 82px 176px 92px 82px; }
+  .utable.audit .th, .utable.audit .tr { grid-template-columns: 130px 108px 150px minmax(200px,1fr) 70px 54px; }
+  .utable.devices .th, .utable.devices .tr { grid-template-columns: 220px 80px 170px 108px 110px 74px 66px; }
+
+  /* 筛选 / 批量栏 */
+  .filterbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .filterbar .right { margin-left: auto; display: flex; gap: 8px; }
+  .bulkbar { height: 42px; display: flex; align-items: center; gap: 8px; padding: 0 12px; margin-bottom: 8px; border: 1px solid #BFDBFE; background: var(--qt-primary-50); border-radius: 8px; font-size: 11.5px; color: var(--qt-primary-800); }
+  .bulkbar b { font-weight: 600; }
+  .bulkbar .bacts { display: flex; align-items: center; gap: 2px; margin-left: 8px; }
+  .bulkbar .clear { margin-left: auto; color: var(--qt-neutral-500); font-size: 11px; }
+
+  /* Tabs */
+  .atabs { display: flex; align-items: center; gap: 22px; height: 40px; border-bottom: 1px solid var(--qt-border-default); margin-bottom: 16px; }
+  .atab { height: 40px; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--qt-neutral-500); border-bottom: 2px solid transparent; }
+  .atab.on { color: var(--qt-primary-800); font-weight: 600; border-bottom-color: var(--qt-primary-600); }
+  .atab .n { font-size: 10px; color: var(--qt-neutral-400); background: var(--qt-neutral-100); border-radius: 999px; padding: 1px 6px; }
+
+  /* 详情 */
+  .backlink { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--qt-neutral-500); margin-bottom: 10px; }
+  .backlink svg { width: 13px; height: 13px; }
+  .detailhead { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .detailhead h2 { margin: 0; font-size: 20px; font-weight: 600; }
+  .detailhead .meta { margin-top: 4px; font-size: 11px; color: var(--qt-neutral-400); display: flex; align-items: center; gap: 8px; }
+  .detailhead .acts { margin-left: auto; display: flex; gap: 8px; }
+  .detailgrid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 16px; }
+  .kv { display: grid; grid-template-columns: 92px 1fr; gap: 8px; padding: 7px 0; font-size: 11.5px; border-bottom: 1px solid var(--qt-neutral-100); }
+  .kv:last-child { border-bottom: 0; }
+  .kv .k { color: var(--qt-neutral-400); }
+  .kv .v { color: var(--qt-neutral-700); }
+  .minirows { display: flex; flex-direction: column; }
+  .minir { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--qt-neutral-100); font-size: 11.5px; }
+  .minir:last-child { border-bottom: 0; }
+  .minir .grow { flex: 1; min-width: 0; }
+  .minir .sub2 { font-size: 10px; color: var(--qt-neutral-400); margin-top: 1px; }
+  .auditmini { display: flex; align-items: center; gap: 8px; padding: 7px 0; font-size: 11px; border-bottom: 1px solid var(--qt-neutral-100); }
+  .auditmini:last-child { border-bottom: 0; }
+  .auditmini time { width: 54px; color: var(--qt-neutral-400); flex: none; }
+  .auditmini .m { flex: 1; min-width: 0; color: var(--qt-neutral-600); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 目录树 */
+  .dirlayout { display: grid; grid-template-columns: 250px 1fr; gap: 16px; height: 620px; }
+  .dirleft { display: flex; flex-direction: column; overflow: hidden; }
+  .dirleft .searchbox .control { width: 100%; }
+  .dirleft .dlist { overflow: hidden; padding: 4px 8px 8px; }
+  .duser { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 8px; }
+  .duser.on { background: var(--qt-primary-50); }
+  .duser .grow { flex: 1; min-width: 0; }
+  .duser b { display: block; font-size: 11.5px; font-weight: 500; }
+  .duser span { display: block; font-size: 10px; color: var(--qt-neutral-400); margin-top: 1px; font-family: var(--qt-font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dirright { display: flex; flex-direction: column; overflow: hidden; }
+  .dirhead { height: 44px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--qt-border-default); font-size: 11.5px; }
+  .dirhead .mono { color: var(--qt-neutral-500); }
+  .dirbody { flex: 1; padding: 8px; overflow: hidden; }
+  .tnode { height: 30px; display: flex; align-items: center; gap: 6px; padding-right: 8px; border-radius: 6px; font-size: 11.5px; color: var(--qt-neutral-700); }
+  .tnode .chev { width: 11px; height: 11px; color: var(--qt-neutral-400); }
+  .tnode .fold { width: 14px; height: 14px; color: var(--qt-neutral-500); }
+  .tnode.on { background: var(--qt-primary-50); color: var(--qt-primary-800); font-weight: 500; }
+  .tnode.on .fold { color: var(--qt-primary-600); }
+  .tnode .curtag { margin-left: auto; font-size: 9.5px; color: var(--qt-primary-800); background: var(--qt-primary-100); border-radius: 999px; padding: 1px 6px; }
+  .dirfoot { height: 58px; flex: none; border-top: 1px solid var(--qt-border-default); display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: 11px; color: var(--qt-neutral-500); }
+  .dirfoot .acts { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+  /* 审计 */
+  .actlabel { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; }
+  .actlabel i { width: 6px; height: 6px; border-radius: 50%; background: var(--qt-neutral-300); }
+  .actlabel.sec i { background: var(--qt-danger); }
+  .res-ok { color: var(--qt-success-text); }
+  .res-fail { color: var(--qt-danger-text); }
+
+  /* 抽屉 / 弹层 */
+  .overlay { position: absolute; inset: 0; background: rgba(15,23,42,.42); z-index: 50; }
+  .drawer {
+    position: absolute; top: 0; right: 0; bottom: 0; width: 480px; background: #fff; z-index: 60;
+    display: flex; flex-direction: column; box-shadow: -24px 0 48px -24px rgba(15,23,42,.5);
+  }
+  .drawerhead { height: 56px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 18px; border-bottom: 1px solid var(--qt-border-default); }
+  .drawerhead h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  .drawerhead .x { margin-left: auto; color: var(--qt-neutral-400); width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; }
+  .drawerhead .x svg { width: 15px; height: 15px; }
+  .drawerbody { flex: 1; overflow: hidden; padding: 16px 18px; }
+  .drawerfoot { height: 58px; flex: none; border-top: 1px solid var(--qt-border-default); display: flex; align-items: center; gap: 8px; padding: 0 18px; }
+  .drawerfoot .right { margin-left: auto; display: flex; gap: 8px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 11.5px; color: var(--qt-neutral-600); margin-bottom: 6px; font-weight: 500; }
+  .field .control { width: 100%; height: 34px; }
+  .field .hint { margin-top: 5px; font-size: 10.5px; color: var(--qt-neutral-400); line-height: 1.5; }
+  .field .row { display: flex; gap: 8px; }
+  .field .row .control { flex: 1; }
+  .switch { width: 34px; height: 19px; border-radius: 999px; background: var(--qt-primary-600); position: relative; flex: none; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 17px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.2); }
+  .switch.off { background: var(--qt-neutral-300); }
+  .switch.off::after { left: 2px; }
+
+  .modal { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 560px; background: #fff; border-radius: 14px; z-index: 60; box-shadow: var(--qt-shadow-lg); overflow: hidden; }
+  .modalhead { padding: 18px 20px 6px; }
+  .modalhead h3 { margin: 0; font-size: 15px; }
+  .modalhead p { margin: 5px 0 0; font-size: 11.5px; color: var(--qt-neutral-500); }
+  .modalbody { padding: 6px 20px 16px; }
+  .modalfoot { padding: 12px 20px; border-top: 1px solid var(--qt-border-default); display: flex; align-items: center; gap: 8px; }
+  .modalfoot .right { margin-left: auto; display: flex; gap: 8px; }
+  .pwt { width: 100%; border: 1px solid var(--qt-border-default); border-radius: 8px; overflow: hidden; }
+  .pwt .r { display: grid; grid-template-columns: 1fr 1.2fr 1.2fr; height: 34px; align-items: center; padding: 0 10px; border-bottom: 1px solid var(--qt-neutral-100); font-size: 11px; }
+  .pwt .r:last-child { border-bottom: 0; }
+  .pwt .h { background: var(--qt-neutral-50); color: var(--qt-neutral-500); font-size: 10px; font-weight: 600; }
+  .pwt code { font-family: var(--qt-font-mono); font-size: 10.5px; color: var(--qt-text-primary); }
+
+  /* 设置 */
+  .setgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .setgrid .card { height: 300px; display: flex; flex-direction: column; }
+  .setgrid .cardbody { flex: 1; overflow: hidden; }
+  .setrow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--qt-neutral-100); font-size: 11.5px; }
+  .setrow:last-child { border-bottom: 0; }
+  .setrow .grow { flex: 1; min-width: 0; }
+  .setrow .sub2 { font-size: 10px; color: var(--qt-neutral-400); margin-top: 1px; }
+  .statusrow { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--qt-neutral-100); font-size: 11.5px; }
+  .statusrow:last-child { border-bottom: 0; }
+  .statusrow .grow { flex: 1; }
+  .statusrow .v { font-size: 11px; color: var(--qt-neutral-600); }
+
+  /* 话术只读 */
+  .phrasewrap { display: grid; grid-template-columns: 170px 1fr 300px; gap: 14px; height: 488px; }
+  .folderlist { padding: 4px 6px; }
+  .folderitem { height: 32px; display: flex; align-items: center; gap: 7px; padding: 0 8px; border-radius: 7px; font-size: 11.5px; color: var(--qt-neutral-600); }
+  .folderitem.on { background: var(--qt-primary-50); color: var(--qt-primary-800); font-weight: 500; }
+  .folderitem svg { width: 14px; height: 14px; }
+  .plist { overflow: hidden; }
+  .prow { height: 68px; padding: 8px 10px; border-bottom: 1px solid var(--qt-neutral-100); }
+  .prow:last-child { border-bottom: 0; }
+  .ptitle { display: flex; align-items: baseline; gap: 8px; font-size: 12px; font-weight: 600; }
+  .ptitle span { margin-left: auto; font-size: 10px; color: var(--qt-neutral-400); font-weight: 400; }
+  .psum { margin-top: 3px; font-size: 11px; color: var(--qt-neutral-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ptags { margin-top: 4px; display: flex; gap: 4px; }
+  .ptag { font-size: 9.5px; color: var(--qt-primary-800); background: var(--qt-primary-100); border-radius: 4px; padding: 1px 5px; }
+  .preview { padding: 14px; display: flex; flex-direction: column; }
+  .preview h3 { margin: 0; font-size: 14px; }
+  .preview .pmeta { margin-top: 4px; font-size: 10.5px; color: var(--qt-neutral-400); }
+  .preview .pbody { margin-top: 12px; font-size: 12px; line-height: 1.75; color: var(--qt-neutral-700); white-space: pre-line; }
+  .preview .readonly { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--qt-neutral-100); font-size: 10.5px; color: var(--qt-neutral-400); display: flex; align-items: center; gap: 5px; }
+
+  /* 登录 */
+  .login { width: 1280px; height: 800px; display: flex; overflow: hidden; transform: scale(.85); transform-origin: top left; background: #fff; }
+  .login-left {
+    width: 58%; flex: none; position: relative; overflow: hidden; color: #fff;
+    background: linear-gradient(145deg, #1D4ED8 0%, #2563EB 48%, #3B82F6 100%);
+    display: flex; flex-direction: column; padding: 48px 52px;
+  }
+  .login-left::before { content: ""; position: absolute; right: -120px; top: -140px; width: 520px; height: 520px; border-radius: 50%; background: rgba(255,255,255,.10); }
+  .login-left::after { content: ""; position: absolute; left: 120px; bottom: -220px; width: 480px; height: 480px; border-radius: 50%; background: rgba(255,255,255,.07); }
+  .login-brand { display: flex; align-items: center; gap: 12px; position: relative; z-index: 1; }
+  .login-brand img { width: 52px; height: 52px; }
+  .login-brand b { display: block; font-size: 17px; font-weight: 600; }
+  .login-brand span { display: block; font-size: 11px; color: rgba(255,255,255,.72); margin-top: 2px; }
+  .login-copy { margin-top: 84px; position: relative; z-index: 1; }
+  .login-copy h1 { margin: 0; font-size: 34px; line-height: 1.3; letter-spacing: -.02em; }
+  .login-copy p { margin: 14px 0 0; max-width: 520px; font-size: 13px; line-height: 1.8; color: rgba(255,255,255,.82); }
+  .login-feats { margin-top: 34px; display: flex; flex-direction: column; gap: 14px; position: relative; z-index: 1; }
+  .login-feat { display: flex; align-items: center; gap: 10px; font-size: 12px; color: rgba(255,255,255,.9); }
+  .login-feat i { width: 26px; height: 26px; border-radius: 8px; background: rgba(255,255,255,.14); display: grid; place-items: center; }
+  .login-feat svg { width: 14px; height: 14px; }
+  .login-foot { margin-top: auto; font-size: 10.5px; color: rgba(255,255,255,.6); position: relative; z-index: 1; }
+  .login-right { flex: 1; display: flex; align-items: center; justify-content: center; padding: 40px; }
+  .login-card { width: 360px; }
+  .login-card h2 { margin: 0; font-size: 22px; font-weight: 600; }
+  .login-card .sub2 { margin: 7px 0 28px; font-size: 11.5px; color: var(--qt-neutral-500); }
+  .login-card .field label { font-size: 11.5px; }
+  .login-card .control { height: 40px; font-size: 13px; }
+  .login-btn { width: 100%; height: 40px; border: 0; border-radius: 8px; background: var(--qt-primary-600); color: #fff; font-family: inherit; font-size: 13.5px; font-weight: 600; margin-top: 4px; box-shadow: 0 6px 14px -8px rgba(37,99,235,.8); }
+  .login-hint { margin-top: 12px; font-size: 10.5px; color: var(--qt-neutral-400); line-height: 1.6; }
+  .login-version { margin-top: 28px; font-size: 10px; color: var(--qt-neutral-300); text-align: center; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="tagline">管理后台设计稿 · v1.0 · 草稿 · 2026-12-04</div>
+  <h1>QuickTalk-千树聊单助手 管理后台</h1>
+  <p class="sub">1280×800，按 85% 展示；<b>点击左侧切换 13 屏</b>。沿用桌面端 token 与品牌，只把密度收紧：侧栏 220、表格行 44、内容内边距 24。所有抽屉/弹层为独立帧。</p>
+
+  <div class="review">
+    <nav class="screens" id="screenList"><h2>屏 幕</h2></nav>
+    <section class="viewer">
+      <div class="viewer-head"><h2 id="vTitle">登录</h2><span id="vIndex">01 / 13</span></div>
+      <div class="stage" id="stage"></div>
+      <p class="viewer-note" id="vNote"></p>
+    </section>
+  </div>
+  <footer>QuickTalk-千树聊单助手 管理后台设计稿 v1.0 · 草稿 · 依据《界面与视觉规范》v2.1 与《产品交互设计》v1.1<br>新增接口（目录树、审计导出、设置、系统状态、批量操作）在《管理后台设计》§7 标注。</footer>
+</div>
+
+<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24"><g><rect x="3.6" y="3.6" width="7" height="7" rx="2"/><rect x="13.4" y="3.6" width="7" height="7" rx="2"/><rect x="3.6" y="13.4" width="7" height="7" rx="2"/><rect x="13.4" y="13.4" width="7" height="7" rx="2"/></g></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><g><circle cx="9" cy="8" r="3.2"/><path d="M3.2 19.2a5.8 5.8 0 0 1 11.6 0"/><circle cx="16.8" cy="9" r="2.4"/><path d="M15.4 14.4a4.6 4.6 0 0 1 5.4 3.4"/></g></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><g><path d="M3.2 8.4A2.4 2.4 0 0 1 5.6 6h3.3l2.1 2.3h7.4a2.4 2.4 0 0 1 2.4 2.4v7.1a2.4 2.4 0 0 1-2.4 2.4H5.6a2.4 2.4 0 0 1-2.4-2.4z"/></g></symbol>
+  <symbol id="i-audit" viewBox="0 0 24 24"><g><path d="M4 6h12M4 12h9M4 18h7"/><circle cx="17.6" cy="17.4" r="3.1"/><path d="M17.6 15.7v1.9l1.3.8"/></g></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><g><path d="M9 3.8v4.6M9 14.8v5.4M15.4 3.8v2.4M15.4 12.4v7.8"/><circle cx="9" cy="11.6" r="2.3" fill="currentColor" stroke="none"/><circle cx="15.4" cy="9.4" r="2.3" fill="currentColor" stroke="none"/></g></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><g><circle cx="10.7" cy="10.7" r="6.3"/><path d="M15.4 15.4 20 20"/></g></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><g><path d="M12 5v14M5 12h14"/></g></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><g><path d="M3.6 5.2h16.8l-6.5 7.6v6l-3.8-2.2v-3.8z"/></g></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><g><path d="m6.5 9.2 5.5 5.5 5.5-5.5"/></g></symbol>
+  <symbol id="i-chev-right" viewBox="0 0 24 24"><g><path d="m9.2 6.5 5.5 5.5-5.5 5.5"/></g></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><g><path d="M14.5 5.5 8 12l6.5 6.5"/></g></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><g><circle cx="5.6" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="18.4" cy="12" r="1.2" fill="currentColor" stroke="none"/></g></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><g><path d="M6.6 6.6 17.4 17.4M17.4 6.6 6.6 17.4"/></g></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><g><path d="M5 12.5l4.2 4.2L19 6.8"/></g></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><g><path d="M12 4v11"/><path d="m8.2 11.2 3.8 3.8 3.8-3.8"/><path d="M4.5 19.5h15"/></g></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><g><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/></g></symbol>
+  <symbol id="i-device" viewBox="0 0 24 24"><g><rect x="3.2" y="4" width="17.6" height="12" rx="2.2"/><path d="M9 20h6M12 16v4"/></g></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><g><circle cx="8.4" cy="10.4" r="3.6"/><path d="m11 13 7.4 7.4M15.4 17.4l2-2M18 20l2-2"/></g></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><g><path d="M12 4 21 20H3z"/><path d="M12 9v4.4"/><circle cx="12" cy="17" r="1" fill="currentColor" stroke="none"/></g></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><g><path d="M2.8 12s3.4-6 9.2-6 9.2 6 9.2 6-3.4 6-9.2 6-9.2-6-9.2-6z"/><circle cx="12" cy="12" r="2.6"/></g></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><g><rect x="8.4" y="8.4" width="11.2" height="11.2" rx="2.6"/><path d="M15.6 8.4V6.4A2.4 2.4 0 0 0 13.2 4H6.4A2.4 2.4 0 0 0 4 6.4v6.8a2.4 2.4 0 0 0 2.4 2.4h2"/></g></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><g><path d="M4.4 19.6h4l9.8-9.8a2 2 0 0 0-2.8-2.8L5.6 16.8z"/><path d="m13.8 8.6 2.8 2.8"/></g></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><g><rect x="3.5" y="4" width="17" height="7" rx="2"/><rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></g></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><g><path d="M12 3.2 20 6v5.5c0 4.4-3.4 7.8-8 9.3-4.6-1.5-8-4.9-8-9.3V6z"/><path d="m8.6 11.8 2.3 2.3 4.5-4.5"/></g></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><g><circle cx="12" cy="12" r="8.3"/><path d="M12 7.8V12l3 1.8"/></g></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><g><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></g></symbol>
+</svg>
+
+<script>
+  const USERS = [
+    { n:'张三', u:'zhangsan', path:'users/zhangsan', st:'active', dev:'2/2', used:10.4, q:10, act:'2 小时前', cls:'av1' },
+    { n:'李四', u:'lisi', path:'users/lisi', st:'active', dev:'1/2', used:3.1, q:10, act:'1 天前', cls:'av2' },
+    { n:'王五', u:'wangwu', path:'users/wangwu', st:'active', dev:'2/2', used:8.8, q:10, act:'3 小时前', cls:'av3' },
+    { n:'赵六', u:'zhaoliu', path:'users/zhaoliu', st:'active', dev:'1/2', used:6.2, q:10, act:'2 天前', cls:'av4' },
+    { n:'陈七', u:'chenqi', path:'users/chenqi', st:'active', dev:'1/2', used:9.6, q:10, act:'5 小时前', cls:'av5' },
+    { n:'周八', u:'zhouba', path:'users/zhouba', st:'active', dev:'1/2', used:4.4, q:10, act:'6 天前', cls:'av1' },
+    { n:'吴九', u:'wujiu', path:'users/wujiu', st:'active', dev:'1/2', used:2.0, q:10, act:'1 天前', cls:'av2' },
+    { n:'郑十', u:'zhengshi', path:'users/zhengshi', st:'disabled', dev:'0/2', used:0, q:10, act:'30 天前', cls:'av3' },
+    { n:'孙一', u:'sunyi', path:'users/sunyi', st:'active', dev:'1/2', used:7.5, q:10, act:'8 天前', cls:'av4' },
+    { n:'钱二', u:'qianer', path:'users/qianer', st:'active', dev:'2/2', used:5.9, q:10, act:'4 小时前', cls:'av5' },
+    { n:'刘三', u:'liusan', path:'users/liusan', st:'active', dev:'1/2', used:6.8, q:10, act:'2 天前', cls:'av2' },
+    { n:'何四', u:'hesi', path:'users/hesi', st:'active', dev:'1/2', used:3.3, q:10, act:'12 小时前', cls:'av1' }
+  ];
+
+  const AUDIT = [
+    { t:'10:42:18', actor:'SilnoGM', act:'修改配额', target:'张三 · 10 → 12 GB', ok:true },
+    { t:'10:31:07', actor:'SilnoGM', act:'解绑设备', target:'王五 · Windows 台式', ok:true },
+    { t:'10:12:44', actor:'未知', act:'登录失败', target:'admin2 · 密码错误', ok:false, sec:true },
+    { t:'09:58:02', actor:'SilnoGM', act:'查看话术', target:'张三 · 24 条', ok:true },
+    { t:'09:40:11', actor:'lisi', act:'上传文件', target:'实拍-1.png', ok:true },
+    { t:'09:12:36', actor:'SilnoGM', act:'禁用用户', target:'郑十', ok:true },
+    { t:'08:55:20', actor:'hesi', act:'设备注册', target:'MacBook Pro', ok:true },
+    { t:'08:40:03', actor:'未知', act:'权限拒绝', target:'/admin/settings', ok:false, sec:true },
+    { t:'08:22:17', actor:'wangwu', act:'上传文件', target:'发货视频.mp4', ok:false }
+  ];
+
+  const tag = (text, tone = 'on') => `<span class="tag ${tone}"><i></i>${text}</span>`;
+  const avatar = (name, cls = 'av1', size = '') => `<span class="avatar ${cls} ${size}">${name.slice(0, 1)}</span>`;
+  const quota = (used, q) => {
+    const pct = Math.min(100, Math.round(used / q * 100));
+    const tone = used > q ? 'bad' : used / q >= .9 ? 'warn' : '';
+    return `<div class="qcell"><div class="qbar ${tone}"><i style="width:${pct}%"></i></div><span>${used.toFixed(1)} / ${q} GB</span></div>`;
+  };
+
+  const navItems = [
+    ['概览', 'i-grid'], ['用户', 'i-users'], ['目录映射', 'i-folder'],
+    ['审计日志', 'i-audit'], ['系统设置', 'i-settings']
+  ];
+
+  function admin({ active = '概览', crumb = '概览', content = '', overlay = '' }) {
+    const nav = navItems.map(([name, icon]) => `
+      <div class="nav-item ${name === active ? 'on' : ''}"><svg><use href="#${icon}"/></svg>${name}
+        ${name === '用户' ? '<span class="count">12</span>' : ''}
+        ${name === '审计日志' ? '<span class="count">248</span>' : ''}
+      </div>`).join('');
+    return `<div class="admin">
+      <aside class="aside">
+        <div class="brand">
+          <img src="./设计资产/导出/标识-24.png" alt="">
+          <div><b>QuickTalk</b><span>千树聊单助手</span></div>
+        </div>
+        <div class="nav">
+          <div class="nav-label">管理</div>${nav}
+        </div>
+        <div class="aside-bottom">
+          ${avatar('S', 'av4')}
+          <div class="who"><b>SilnoGM</b><span>管理员</span></div>
+          <span class="logout"><svg><use href="#i-back"/></svg></span>
+        </div>
+      </aside>
+      <div class="main">
+        <div class="topbar">
+          <div class="crumb">管理后台 / <b>${crumb}</b></div>
+          <div class="topright">${tag('网关在线', 'on')}<span class="version">v0.1.0</span></div>
+        </div>
+        <div class="content">${content}</div>
+      </div>
+      ${overlay}
+    </div>`;
+  }
+
+  function head(title, sub, acts = '') {
+    return `<div class="pagehead"><div><h2>${title}</h2><p>${sub}</p></div>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
+  }
+
+  function userRow(u, sel) {
+    return `<div class="tr ${sel ? 'sel' : ''}">
+      <span class="cb ${sel ? 'on' : ''}"></span>
+      <div class="ucell">${avatar(u.n, u.cls)}<div><b>${u.n}</b><span>@${u.u}</span></div></div>
+      <div>${u.st === 'active' ? tag('正常', 'on') : tag('已禁用', 'off')}</div>
+      <span class="path">${u.path}</span>
+      <span style="display:inline-flex;align-items:center;gap:4px">${u.dev}${u.dev === '2/2' ? tag('满', 'warn') : ''}</span>
+      ${quota(u.used, u.q)}
+      <span class="muted">${u.act}</span>
+      <div class="racts"><span class="link">编辑</span><span class="idots"><svg><use href="#i-more"/></svg></span></div>
+    </div>`;
+  }
+
+  function usersTable(selected = []) {
+    return `<div class="utable users">
+      <div class="th"><span class="cb"></span><span>用户</span><span>状态</span><span>根目录</span><span>设备</span><span>配额</span><span>最近活跃</span><span>操作</span></div>
+      ${USERS.slice(0, 9).map((u, i) => userRow(u, selected.includes(i))).join('')}
+    </div>
+    <div class="tfoot"><span>共 12 个用户 · 14 台设备</span><span class="pager"><button class="btn sm">上一页</button><span>1 / 1</span><button class="btn sm">下一页</button></span></div>`;
+  }
+
+  function auditRows(rows) {
+    return rows.map(r => `<div class="tr ${r.sec ? 'sec' : ''}">
+      <span class="mono">${r.t}</span>
+      <span>${r.actor}</span>
+      <span class="actlabel ${r.sec ? 'sec' : ''}"><i></i>${r.act}</span>
+      <span class="path" style="font-family:inherit;color:var(--qt-neutral-600)">${r.target}</span>
+      <span class="${r.ok ? 'res-ok' : 'res-fail'}">${r.ok ? '成功' : '失败'}</span>
+      <span class="link">详情</span>
+    </div>`).join('');
+  }
+
+  // ---------- 01 登录 ----------
+  function loginScreen() {
+    return `<div class="login">
+      <div class="login-left">
+        <div class="login-brand">
+          <img src="./设计资产/导出/悬浮球-64.png" alt="">
+          <div><b>QuickTalk</b><span>千树聊单助手 · 管理后台</span></div>
+        </div>
+        <div class="login-copy">
+          <h1>一个人管理<br>12 人的素材与话术</h1>
+          <p>用户、目录、设备、配额与审计集中在这里。桌面端只负责聊单，后台负责把边界管清楚。</p>
+        </div>
+        <div class="login-feats">
+          <div class="login-feat"><i><svg><use href="#i-users"/></svg></i>12 个账号、每人 2 台设备</div>
+          <div class="login-feat"><i><svg><use href="#i-server"/></svg></i>NAS 目录映射与 10G 配额</div>
+          <div class="login-feat"><i><svg><use href="#i-shield"/></svg></i>180 天审计与话术只读</div>
+        </div>
+        <div class="login-foot">办公室局域网 · 仅管理员可访问</div>
+      </div>
+      <div class="login-right">
+        <div class="login-card">
+          <h2>管理员登录</h2>
+          <p class="sub2">使用应用账号登录；连续 5 次失败将锁定 15 分钟。</p>
+          <div class="field"><label>用户名</label><div class="control">SilnoGM</div></div>
+          <div class="field"><label>密码</label><div class="control" style="color:var(--qt-neutral-400);letter-spacing:2px">••••••••••</div></div>
+          <button class="login-btn">登录</button>
+          <p class="login-hint">忘记密码请联系其他管理员或运维；管理员账号不支持自助注册。</p>
+          <div class="login-version">QuickTalk-千树聊单助手 v0.1.0</div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  // ---------- 02 概览 ----------
+  function dashboardScreen() {
+    const stat = (icon, cls, lb, value, sb) => `<div class="card stat"><span class="ico ${cls}"><svg><use href="#${icon}"/></svg></span><div><b>${value}</b><div class="lb">${lb}</div><div class="sb">${sb}</div></div></div>`;
+    const top = [
+      ['张三','av1',10.4,10],['陈七','av5',9.6,10],['王五','av3',8.8,10],['孙一','av4',7.5,10],['刘三','av2',6.8,10]
+    ];
+    const alerts = [
+      ['超配额','bad','张三','10.4G / 10G，已超出 0.4G'],
+      ['设备满','warn','王五','2 / 2 台，换机需先解绑'],
+      ['设备满','warn','钱二','2 / 2 台，换机需先解绑'],
+      ['7 天未活跃','info','孙一','最近上报在 8 天前']
+    ];
+    const content = `
+      ${head('概览', '2026-12-04 周五 · 数据更新于 10:42', '<button class="btn sm"><svg><use href="#i-refresh"/></svg>刷新</button>')}
+      <div class="stats">
+        ${stat('i-users','','用户', '12', '11 正常 · 1 已禁用')}
+        ${stat('i-device','','设备', '14 / 24', '3 人设备已满')}
+        ${stat('i-server','','容量', '68.0 / 120 GB', '57% · 剩余 52.0 GB')}
+        ${stat('i-alert','warn','告警', '4', '1 超配额 · 2 设备满 · 1 未活跃')}
+      </div>
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:16px">
+        <div class="card"><div class="cardhead"><h3>容量与配额</h3><span class="more">查看全部用户</span></div><div class="cardbody">
+          <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:8px"><b style="font-size:16px">68.0 GB</b><span class="muted" style="font-size:11px">已用 / 配额 120 GB</span><span style="margin-left:auto;font-size:11px;color:var(--qt-neutral-500)">57%</span></div>
+          <div class="qbar" style="height:6px;border-radius:3px"><i style="width:57%;background:var(--qt-primary-600)"></i></div>
+          <div style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:0 24px">
+            ${top.map(([n,c,u,q]) => `<div class="minir">${avatar(n,c)}<div class="grow"><b style="font-size:11.5px">${n}</b>${quota(u,q)}</div></div>`).join('')}
+          </div>
+        </div></div>
+        <div class="card"><div class="cardhead"><h3>告警</h3><span class="more">4 条</span></div><div class="cardbody" style="padding-top:6px">
+          ${alerts.map(([t,tone,n,d]) => `<div class="minir"><span class="tag ${tone}"><i></i>${t}</span><div class="grow"><b style="font-size:11.5px">${n}</b><div class="sub2">${d}</div></div><span class="link">处理</span></div>`).join('')}
+        </div></div>
+      </div>
+      <div class="card" style="margin-top:16px"><div class="cardhead"><h3>最近审计</h3><span class="more">查看全部</span></div><div class="cardbody" style="padding-top:6px">
+        ${AUDIT.slice(0,4).map(r => `<div class="auditmini"><time>${r.t}</time><span style="width:76px;color:var(--qt-neutral-500)">${r.actor}</span><span class="m">${r.act} · ${r.target}</span><span class="${r.ok ? 'res-ok' : 'res-fail'}">${r.ok ? '成功' : '失败'}</span></div>`).join('')}
+      </div></div>`;
+    return admin({ active: '概览', crumb: '概览', content });
+  }
+
+  // ---------- 03 用户列表 ----------
+  function usersContent() {
+    const bulk = `<div class="bulkbar"><b>已选 3 个用户</b><span class="bacts">
+      <button class="btn sm ghost">禁用</button><button class="btn sm ghost">重置密码</button>
+      <button class="btn sm ghost">解绑设备</button><button class="btn sm ghost">调整配额</button>
+      <button class="btn sm ghost">导出 CSV</button></span><span class="clear">清除选择</span></div>`;
+    return `
+      ${head('用户', '12 个账号 · 14 台设备 · 每人最多 2 台',
+        '<button class="btn"><svg><use href="#i-download"/></svg>导出用户</button><button class="btn pri"><svg><use href="#i-plus"/></svg>新建用户</button>')}
+      <div class="filterbar">
+        <div class="searchbox"><svg><use href="#i-search"/></svg><div class="control">搜索姓名、用户名、目录…</div></div>
+        <div class="control sel">状态：全部<svg><use href="#i-chev-down"/></svg></div>
+        <div class="control sel">设备：全部<svg><use href="#i-chev-down"/></svg></div>
+        <button class="btn sm"><svg><use href="#i-filter"/></svg>筛选</button><button class="btn sm ghost">重置</button>
+      </div>
+      ${bulk}
+      <div class="card tablecard">${usersTable([0,1,2])}</div>`;
+  }
+
+  function usersScreen() {
+    return admin({ active: '用户', crumb: '用户', content: usersContent() });
+  }
+
+  // ---------- 04-07 用户详情 ----------
+  function detailHeader(activeTab) {
+    const tabs = [['概览', ''], ['目录与配额', ''], ['设备', '2'], ['话术', '24']];
+    return `<a class="backlink"><svg><use href="#i-back"/></svg>用户列表</a>
+      <div class="detailhead">
+        ${avatar('张三','av1','lg')}
+        <div><h2>张三 <span class="tag on" style="vertical-align:3px"><i></i>正常</span></h2>
+          <div class="meta"><span>@zhangsan</span><span>·</span><span>创建于 2026-11-10</span><span>·</span><span>最近活跃 2 小时前</span></div>
+        </div>
+        <div class="acts"><button class="btn"><svg><use href="#i-key"/></svg>重置密码</button><button class="btn"><svg><use href="#i-edit"/></svg>编辑资料</button><button class="btn danger">禁用账号</button></div>
+      </div>
+      <div class="atabs">${tabs.map(([name, n]) => `<span class="atab ${name === activeTab ? 'on' : ''}">${name}${n ? `<span class="n">${n}</span>` : ''}</span>`).join('')}</div>`;
+  }
+
+  function detailOverview() {
+    const content = `${detailHeader('概览')}
+      <div class="detailgrid">
+        <div>
+          <div class="card"><div class="cardhead"><h3>账号信息</h3></div><div class="cardbody" style="padding-top:6px">
+            <div class="kv"><span class="k">用户名</span><span class="v mono">zhangsan</span></div>
+            <div class="kv"><span class="k">显示名</span><span class="v">张三</span></div>
+            <div class="kv"><span class="k">角色</span><span class="v">普通用户</span></div>
+            <div class="kv"><span class="k">最近登录</span><span class="v">2026-12-04 08:12 · Windows 10</span></div>
+          </div></div>
+          <div class="card" style="margin-top:12px"><div class="cardhead"><h3>目录与配额</h3><span class="more">管理</span></div><div class="cardbody" style="padding-top:6px">
+            <div class="kv"><span class="k">根目录</span><span class="v mono">users/zhangsan</span></div>
+            <div class="kv"><span class="k">配额</span><span class="v">${quota(10.4, 10)}</span></div>
+            <div class="kv"><span class="k">已用文件</span><span class="v">1,284 个 · 最近上传 2 小时前</span></div>
+          </div></div>
+          <div class="card" style="margin-top:12px"><div class="cardhead"><h3>设备</h3><span class="more">管理设备</span></div><div class="cardbody" style="padding-top:2px">
+            <div class="minir"><svg style="width:16px;height:16px;color:var(--qt-neutral-500)"><use href="#i-device"/></svg><div class="grow"><b style="font-size:11.5px">MacBook Pro 14</b><div class="sub2">macOS · 2 小时前活跃</div></div>${tag('使用中','on')}</div>
+            <div class="minir"><svg style="width:16px;height:16px;color:var(--qt-neutral-500)"><use href="#i-device"/></svg><div class="grow"><b style="font-size:11.5px">Windows 台式</b><div class="sub2">Windows 10 · 1 天前活跃</div></div>${tag('使用中','on')}</div>
+          </div></div>
+        </div>
+        <div class="card"><div class="cardhead"><h3>最近活动</h3><span class="more">查看审计</span></div><div class="cardbody" style="padding-top:6px">
+          ${AUDIT.slice(0,6).map(r => `<div class="auditmini"><time>${r.t}</time><span class="m">${r.act} · ${r.target}</span></div>`).join('')}
+        </div></div>
+      </div>`;
+    return admin({ active: '用户', crumb: '用户 / 张三', content });
+  }
+
+  function detailDirectory() {
+    const content = `${detailHeader('目录与配额')}
+      <div style="display:grid;grid-template-columns:1.3fr .7fr;gap:16px">
+        <div class="card"><div class="cardhead"><h3>根目录</h3><span class="more">更换目录</span></div><div class="cardbody">
+          <div class="control mono" style="width:100%;height:36px;background:var(--qt-neutral-50)">users/zhangsan</div>
+          <p class="hint" style="font-size:10.5px;color:var(--qt-neutral-400);line-height:1.6;margin:8px 0 14px">修改只改变用户到 NAS 目录的映射，不移动已有文件。更换后用户会看到新目录内容。</p>
+          <div class="card" style="box-shadow:none;background:var(--qt-neutral-50);border-color:var(--qt-neutral-100)"><div class="cardbody">
+            <div class="tnode"><svg class="chev"><use href="#i-chev-down"/></svg><svg class="fold"><use href="#i-folder"/></svg>users</div>
+            <div class="tnode on" style="margin-left:14px"><span class="chev"></span><svg class="fold"><use href="#i-folder"/></svg>zhangsan<span class="curtag">当前</span></div>
+            <div class="tnode" style="margin-left:28px"><span class="chev"></span><svg class="fold"><use href="#i-folder"/></svg>2026</div>
+            <div class="tnode" style="margin-left:42px"><span class="chev"></span><svg class="fold"><use href="#i-folder"/></svg>11月</div>
+          </div></div>
+        </div></div>
+        <div>
+          <div class="card"><div class="cardhead"><h3>配额</h3><span class="more">调整</span></div><div class="cardbody">
+            <div style="font-size:22px;font-weight:600">10.4 <span style="font-size:12px;color:var(--qt-neutral-400);font-weight:400">/ 10 GB</span></div>
+            <div class="qbar bad" style="height:6px;border-radius:3px;margin-top:10px"><i style="width:100%"></i></div>
+            <p style="font-size:10.5px;color:var(--qt-danger-text);margin:7px 0 12px">已超出配额 0.4 GB，上传会被拒绝</p>
+            <div class="field"><label>配额（GB）</label><div class="control">12</div><div class="hint">仅调整配额上限，不删除或移动文件。</div></div>
+            <button class="btn pri" style="width:100%">保存配额</button>
+          </div></div>
+          <div class="card" style="margin-top:12px"><div class="cardhead"><h3>说明</h3></div><div class="cardbody" style="font-size:10.5px;color:var(--qt-neutral-500);line-height:1.7">目录与配额变更会写入审计。配额以 1 GB 为步进，建议保留 10% 余量。</div></div>
+        </div>
+      </div>`;
+    return admin({ active: '用户', crumb: '用户 / 张三', content });
+  }
+
+  function detailDevices() {
+    const row = (name, plat, kind, last, bound, id) => `<div class="tr"><div class="ucell"><svg style="width:16px;height:16px;color:var(--qt-neutral-500)"><use href="#i-device"/></svg><div><b>${name}</b><span>${kind}</span></div></div><span>${plat}</span><span class="mono">${id}</span><span>${last}</span><span>${bound}</span><span>${tag('使用中','on')}</span><div class="racts"><span class="link" style="color:var(--qt-danger-text)">解绑</span></div></div>`;
+    const content = `${detailHeader('设备')}
+      <div class="card tablecard">
+        <div class="utable devices">
+          <div class="th"><span>设备</span><span>平台</span><span>设备 ID</span><span>最近活跃</span><span>绑定时间</span><span>状态</span><span>操作</span></div>
+          ${row('MacBook Pro 14','macOS','笔记本','2 小时前','2026-11-10','a1b2…9f')}
+          ${row('Windows 台式','Windows 10','台式机','1 天前','2026-11-18','c3d4…7e')}
+        </div>
+        <div class="tfoot"><span>已绑定 2 / 2 台 · 达到上限</span><span class="pager"><span style="font-size:10.5px;color:var(--qt-neutral-400)">解绑后用户需在客户端重新登录绑定</span></span></div>
+      </div>
+      <div class="card" style="margin-top:12px"><div class="cardbody" style="font-size:10.5px;color:var(--qt-neutral-500);line-height:1.7">设备 ID 由客户端安装时生成；解绑会撤销该设备的会话，不影响其他设备。</div></div>`;
+    return admin({ active: '用户', crumb: '用户 / 张三', content });
+  }
+
+  function detailPhrases() {
+    const rows = [
+      ['首次問候','您好，很高興為您服務～想了解哪一款商品呢？','#售前 #問候','12'],
+      ['價格與付款','我們的價格已含運費，支援超商取貨付款…','#價格 #付款','8'],
+      ['物流時效','一般下單後 2–3 個工作天出貨，離島約 4–5 天…','#物流','15'],
+      ['退換貨說明','收到商品 7 天內可申請退換貨，請保持包裝完整…','#售後','6'],
+      ['優惠提醒','目前滿 1500 免運，加入會員再折 100…','#活動','3'],
+      ['缺貨回覆','不好意思，這款目前缺貨，預計下週補貨…','#售後 #缺貨','2']
+    ];
+    const content = `${detailHeader('话术')}
+      <div class="card" style="margin-bottom:10px;background:var(--qt-primary-50);border-color:#BFDBFE"><div class="cardbody" style="padding:9px 14px;display:flex;align-items:center;gap:7px;font-size:10.5px;color:var(--qt-primary-800)"><svg style="width:13px;height:13px"><use href="#i-eye"/></svg>只读视图：管理员不能编辑或删除用户话术；查看行为会写入审计。</div></div>
+      <div class="phrasewrap">
+        <div class="card"><div class="cardbody" style="padding:6px"><div class="folderitem on"><svg><use href="#i-folder"/></svg>全部 24</div><div class="folderitem"><svg><use href="#i-folder"/></svg>問候 3</div><div class="folderitem"><svg><use href="#i-folder"/></svg>價格 5</div><div class="folderitem"><svg><use href="#i-folder"/></svg>物流 4</div><div class="folderitem"><svg><use href="#i-folder"/></svg>售後 6</div></div></div>
+        <div class="card"><div class="cardbody" style="padding:0">
+          <div style="padding:10px 12px;border-bottom:1px solid var(--qt-neutral-100)"><div class="searchbox"><svg><use href="#i-search"/></svg><div class="control" style="width:100%">搜索話術…</div></div></div>
+          <div class="plist">${rows.map(([t,s,tags,n],i) => `<div class="prow" style="${i===0?'background:var(--qt-primary-50)':''}"><div class="ptitle">${t}<span>使用 ${n} 次</span></div><div class="psum">${s}</div><div class="ptags">${tags.split(' ').map(x=>`<span class="ptag">${x}</span>`).join('')}</div></div>`).join('')}</div>
+        </div></div>
+        <div class="card preview"><div style="display:flex;align-items:center;gap:6px"><h3>首次問候</h3><span class="tag info" style="margin-left:auto"><i></i>只读</span></div><div class="pmeta">售前 / 首購 · 使用 12 次 · 更新于 11-30</div><div class="pbody">您好，很高興為您服務～
+想了解哪一款商品呢？我們目前有新品上市，也可以先告訴我您的需求，我幫您挑選合適的款式。</div><div class="readonly"><svg style="width:12px;height:12px"><use href="#i-eye"/></svg>查看记录已写入审计</div></div>
+      </div>`;
+    return admin({ active: '用户', crumb: '用户 / 张三', content });
+  }
+
+  // ---------- 08 目录映射 ----------
+  function directoryScreen() {
+    const left = USERS.map((u,i) => `<div class="duser ${i===0?'on':''}">${avatar(u.n,u.cls)}<div class="grow"><b>${u.n}</b><span>${u.path}</span></div>${u.dev==='2/2'?tag('满','warn'):''}</div>`).join('');
+    const content = `
+      ${head('目录映射', '用户 → NAS 根目录 · 修改仅改变映射，不移动文件', '<button class="btn"><svg><use href="#i-refresh"/></svg>刷新目录树</button>')}
+      <div class="dirlayout">
+        <div class="card dirleft">
+          <div style="padding:10px 10px 6px"><div class="searchbox"><svg><use href="#i-search"/></svg><div class="control">搜索用户…</div></div></div>
+          <div class="dlist">${left}</div>
+        </div>
+        <div class="card dirright">
+          <div class="dirhead"><svg style="width:15px;height:15px;color:var(--qt-primary-700)"><use href="#i-folder"/></svg>张三的根目录 <span class="mono">users/zhangsan</span><span class="tag info" style="margin-left:auto"><i></i>当前映射</span></div>
+          <div class="dirbody">
+            <div class="tnode"><svg class="chev"><use href="#i-chev-down"/></svg><svg class="fold"><use href="#i-folder"/></svg>users</div>
+            <div class="tnode on" style="margin-left:14px"><span class="chev"></span><svg class="fold"><use href="#i-folder"/></svg>zhangsan<span class="curtag">当前</span></div>
+            <div class="tnode" style="margin-left:28px"><svg class="chev"><use href="#i-chev-down"/></svg><svg class="fold"><use href="#i-folder"/></svg>2026</div>
+            <div class="tnode" style="margin-left:42px"><svg class="chev"><use href="#i-chev-down"/></svg><svg class="fold"><use href="#i-folder"/></svg>11月</div>
+            <div class="tnode" style="margin-left:56px"><span class="chev"></span><svg class="fold"><use href="#i-folder"/></svg>双十一</div>
+            <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>lisi</div>
+            <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>wangwu</div>
+            <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>zhaoliu</div>
+            <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>chenqi</div>
+            <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>zhouba</div>
+            <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>wujiu</div>
+            <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>sunyi</div>
+            <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>qianer</div>
+            <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>liusan</div>
+            <div class="tnode" style="margin-left:14px"><svg class="chev"><use href="#i-chev-right"/></svg><svg class="fold"><use href="#i-folder"/></svg>hesi</div>
+          </div>
+          <div class="dirfoot"><span>已选：<b class="mono" style="color:var(--qt-text-primary)">users/zhangsan</b> · 仅改变映射，不移动文件</span><span class="acts"><button class="btn sm">取消</button><button class="btn pri sm">映射到此目录</button></span></div>
+        </div>
+      </div>`;
+    return admin({ active: '目录映射', crumb: '目录映射', content });
+  }
+
+  // ---------- 09 审计日志 ----------
+  function auditContent() {
+    return `
+      ${head('审计日志', '保留 180 天 · 共 248 条 · 数据更新于 10:42',
+        '<button class="btn"><svg><use href="#i-download"/></svg>导出 CSV</button>')}
+      <div class="atabs"><span class="atab on">全部</span><span class="atab">登录失败 <span class="n">3</span></span><span class="atab">权限拒绝 <span class="n">1</span></span><span class="atab">设备变更 <span class="n">12</span></span><span class="atab">话术查看 <span class="n">18</span></span></div>
+      <div class="filterbar">
+        <div class="searchbox"><svg><use href="#i-search"/></svg><div class="control">搜索操作人、对象…</div></div>
+        <div class="control sel">操作人：全部<svg><use href="#i-chev-down"/></svg></div>
+        <div class="control sel">动作：全部<svg><use href="#i-chev-down"/></svg></div>
+        <div class="control sel">结果：全部<svg><use href="#i-chev-down"/></svg></div>
+        <div class="control">2026-11-01 → 2026-12-04</div>
+        <button class="btn sm ghost">重置</button>
+      </div>
+      <div class="card tablecard">
+        <div class="utable audit">
+          <div class="th"><span>时间</span><span>操作人</span><span>动作</span><span>对象</span><span>结果</span><span>详情</span></div>
+          ${auditRows(AUDIT)}
+        </div>
+        <div class="tfoot"><span>共 248 条 · 每页 50 条</span><span class="pager"><button class="btn sm">上一页</button><span>1 / 5</span><button class="btn sm">下一页</button></span></div>
+      </div>`;
+  }
+
+  function auditScreen() {
+    return admin({ active: '审计日志', crumb: '审计日志', content: auditContent() });
+  }
+
+  function auditDrawerScreen() {
+    const overlay = `<div class="overlay"></div><div class="drawer" style="width:520px">
+      <div class="drawerhead"><h3>审计详情</h3><span class="x"><svg><use href="#i-close"/></svg></span></div>
+      <div class="drawerbody">
+        <div class="kv"><span class="k">时间</span><span class="v mono">2026-12-04 10:12:44</span></div>
+        <div class="kv"><span class="k">操作人</span><span class="v">未知 · 未登录</span></div>
+        <div class="kv"><span class="k">动作</span><span class="v">登录失败</span></div>
+        <div class="kv"><span class="k">结果</span><span class="v res-fail">失败 · 密码错误</span></div>
+        <div class="kv"><span class="k">对象</span><span class="v mono">admin2</span></div>
+        <div style="margin-top:14px;font-size:10.5px;color:var(--qt-neutral-400);margin-bottom:6px">metadata</div>
+        <div class="card" style="background:var(--qt-neutral-50);box-shadow:none"><div class="cardbody mono" style="font-size:10.5px;line-height:1.8;white-space:pre-wrap">{
+  "username": "admin2",
+  "reason": "bad_password",
+  "attempt": 3,
+  "ip": "192.168.1.42",
+  "user_agent": "Chrome / Windows 10"
+}</div></div>
+        <p style="font-size:10.5px;color:var(--qt-neutral-400);line-height:1.6;margin-top:12px">审计记录只读；导出会记录一条“导出审计”操作。</p>
+      </div>
+      <div class="drawerfoot"><span style="font-size:10.5px;color:var(--qt-neutral-400)">180 天后自动清理</span><span class="right"><button class="btn">关闭</button></span></div>
+    </div>`;
+    return admin({ active: '审计日志', crumb: '审计日志', content: auditContent(), overlay });
+  }
+
+  // ---------- 10 新建用户抽屉 ----------
+  function createUserScreen() {
+    const overlay = `<div class="overlay"></div><div class="drawer">
+      <div class="drawerhead"><h3>新建用户</h3><span class="x"><svg><use href="#i-close"/></svg></span></div>
+      <div class="drawerbody">
+        <div class="field"><label>用户名</label><div class="control">zhangsan</div><div class="hint">用于登录，创建后不可修改；英文、数字、下划线。</div></div>
+        <div class="field"><label>显示名</label><div class="control">张三</div></div>
+        <div class="field"><label>根目录</label><div class="row"><div class="control mono" style="flex:1">users/zhangsan</div><button class="btn"><svg><use href="#i-folder"/></svg>选择目录</button></div><div class="hint">从 NAS 的 users/ 下选择；只能映射到该父目录内。</div></div>
+        <div class="field"><label>配额</label><div class="row"><div class="control" style="max-width:120px">10</div><span style="font-size:11.5px;color:var(--qt-neutral-500);align-self:center">GB</span></div><div class="hint">默认 10 GB；可在用户详情中调整。</div></div>
+        <div class="field"><label>初始状态</label><div style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--qt-neutral-600)"><span class="switch"></span>启用，允许登录</div></div>
+        <div class="card" style="background:var(--qt-primary-50);box-shadow:none;border-color:#BFDBFE"><div class="cardbody" style="font-size:10.5px;line-height:1.7;color:var(--qt-primary-800)"><svg style="width:12px;height:12px;vertical-align:-2px"><use href="#i-key"/></svg> 创建后会生成一次性初始密码，仅显示一次，请当场转交用户。</div></div>
+      </div>
+      <div class="drawerfoot"><button class="btn">取消</button><span class="right"><button class="btn pri">创建用户</button></span></div>
+    </div>`;
+    return admin({ active: '用户', crumb: '用户 / 新建', content: usersContent(), overlay });
+  }
+
+  // ---------- 11 批量重置密码结果 ----------
+  function resetResultScreen() {
+    const rows = [['张三','zhangsan','Qt7m-K3pz'],['李四','lisi','Nv4r-X8tc'],['王五','wangwu','Hs9q-P2mw']];
+    const overlay = `<div class="overlay"></div><div class="modal">
+      <div class="modalhead"><h3>已重置 3 个用户的密码</h3><p>以下初始密码仅显示一次；关闭后需重新生成。</p></div>
+      <div class="modalbody">
+        <div class="pwt">
+          <div class="r h"><span>用户</span><span>用户名</span><span>初始密码</span></div>
+          ${rows.map(([n,u,p]) => `<div class="r"><span>${n}</span><span class="mono">${u}</span><code>${p}</code></div>`).join('')}
+        </div>
+        <p style="font-size:10.5px;color:var(--qt-neutral-400);line-height:1.6;margin:10px 0 0">用户下次登录需使用该密码；建议同时通知用户尽快修改。</p>
+      </div>
+      <div class="modalfoot"><button class="btn"><svg><use href="#i-copy"/></svg>复制全部</button><button class="btn"><svg><use href="#i-download"/></svg>下载 CSV</button><span class="right"><button class="btn pri">完成</button></span></div>
+    </div>`;
+    return admin({ active: '用户', crumb: '用户', content: usersContent(), overlay });
+  }
+
+  // ---------- 12 系统设置 ----------
+  function settingsScreen() {
+    const content = `
+      ${head('系统设置', '应用设置与只读运维状态；证书、备份、磁盘状态不在此直接操作', '<button class="btn"><svg><use href="#i-refresh"/></svg>刷新状态</button>')}
+      <div class="setgrid">
+        <div class="card"><div class="cardhead"><h3>管理员账号</h3><span class="more">新增管理员</span></div><div class="cardbody">
+          <div class="minir">${avatar('S','av4')}<div class="grow"><b style="font-size:11.5px">SilnoGM <span class="tag info" style="margin-left:4px"><i></i>当前</span></b><div class="sub2">管理员 · 最近登录 10:02</div></div><span class="link">修改密码</span></div>
+          <div class="minir">${avatar('A','av2')}<div class="grow"><b style="font-size:11.5px">admin2</b><div class="sub2">备用管理员 · 最近登录 3 天前</div></div><span class="link">重置密码</span><span class="link" style="color:var(--qt-danger-text)">禁用</span></div>
+          <div class="minir" style="border-bottom:0;color:var(--qt-neutral-400);font-size:10.5px">至少保留 1 个可用管理员；不能禁用当前账号。</div>
+        </div></div>
+        <div class="card"><div class="cardhead"><h3>登录与安全</h3><span class="more">保存</span></div><div class="cardbody">
+          <div class="setrow"><div class="grow">连续失败锁定<div class="sub2">达到次数后锁定账号</div></div><div class="control" style="width:70px">5 次</div><div class="control" style="width:86px">15 分钟</div></div>
+          <div class="setrow"><div class="grow">会话有效期<div class="sub2">管理员登录会话</div></div><div class="control" style="width:96px">7 天</div></div>
+          <div class="setrow"><div class="grow">强制 HTTPS<div class="sub2">仅允许证书有效时登录</div></div><span class="switch"></span></div>
+          <div style="margin-top:10px;font-size:10.5px;color:var(--qt-neutral-400);line-height:1.6">修改安全设置会写入审计。</div>
+        </div></div>
+        <div class="card"><div class="cardhead"><h3>审计与更新</h3><span class="more">保存</span></div><div class="cardbody">
+          <div class="setrow"><div class="grow">审计保留<div class="sub2">到期自动清理；导出仍按当前筛选</div></div><div class="control sel" style="width:100px">180 天<svg><use href="#i-chev-down"/></svg></div></div>
+          <div class="setrow"><div class="grow">客户端更新通道<div class="sub2">桌面端自动更新</div></div><div class="control sel" style="width:100px">稳定版<svg><use href="#i-chev-down"/></svg></div></div>
+          <div class="setrow"><div class="grow">当前客户端版本<div class="sub2">最新构建 0.1.0 · 2026-12-04</div></div><span class="mono">0.1.0</span></div>
+          <div style="margin-top:10px;font-size:10.5px;color:var(--qt-neutral-400);line-height:1.6">缩短保留天数不会立即删除历史记录；清理任务每日执行。</div>
+        </div></div>
+        <div class="card"><div class="cardhead"><h3>系统状态</h3><span class="more">只读</span></div><div class="cardbody">
+          <div class="statusrow"><div class="grow">NAS 连接</div><span class="tag on"><i></i>正常</span><span class="v mono">3 ms</span></div>
+          <div class="statusrow"><div class="grow">Caddy 证书</div><span class="tag on"><i></i>有效</span><span class="v">2027-03-03</span></div>
+          <div class="statusrow"><div class="grow">最近备份</div><span class="v">2026-12-04 03:00</span><span class="tag on"><i></i>完成</span></div>
+          <div class="statusrow"><div class="grow">磁盘占用</div><span class="v mono">1.2 / 2.0 TB</span><span class="tag warn"><i></i>60%</span></div>
+          <div class="statusrow"><div class="grow">网关版本</div><span class="v mono">0.1.0</span><span class="tag on"><i></i>运行中</span></div>
+          <div style="margin-top:10px;font-size:10.5px;color:var(--qt-neutral-400);line-height:1.6">状态每 60 秒刷新；证书与备份操作请走《部署与运维》。</div>
+        </div></div>
+      </div>`;
+    return admin({ active: '系统设置', crumb: '系统设置', content });
+  }
+
+  // ---------- 屏幕清单 ----------
+  const screens = [
+    { t:'登录', n:'管理员账号密码；失败锁定提示；无 2FA。', html: loginScreen() },
+    { t:'概览', n:'4 个摘要卡 + 容量 Top5 + 告警 + 最近审计；告警按配额/设备/7天未活跃。', html: dashboardScreen() },
+    { t:'用户列表 · 批量', n:'已选 3 人；批量禁用、重置密码、解绑设备、调整配额、导出 CSV。', html: usersScreen() },
+    { t:'用户详情 · 概览', n:'账号信息、目录与配额、设备摘要、最近活动。', html: detailOverview() },
+    { t:'用户详情 · 目录与配额', n:'更换根目录、查看目录预览、调整配额；变更写审计。', html: detailDirectory() },
+    { t:'用户详情 · 设备', n:'2 台设备、最近活跃、解绑；解绑撤销该设备会话。', html: detailDevices() },
+    { t:'用户详情 · 话术只读', n:'文件夹/搜索/列表 + 右侧全文；只读，查看写审计。', html: detailPhrases() },
+    { t:'目录映射', n:'左用户 + 右 NAS 目录树；点选映射，仅改映射不移动文件。', html: directoryScreen() },
+    { t:'审计日志', n:'180 天；全部/登录失败/权限拒绝/设备变更/话术查看；筛选 + 导出 CSV。', html: auditScreen() },
+    { t:'审计详情', n:'右侧抽屉：字段 + metadata（IP/UA/原因）；只读。', html: auditDrawerScreen() },
+    { t:'新建用户', n:'右侧抽屉：用户名、显示名、根目录、配额、状态；初始密码仅显示一次。', html: createUserScreen() },
+    { t:'批量重置密码', n:'结果弹窗：3 个一次性密码；复制全部/下载 CSV。', html: resetResultScreen() },
+    { t:'系统设置', n:'管理员账号、登录安全、审计/更新、只读系统状态；证书/备份不在后台操作。', html: settingsScreen() }
+  ];
+
+  const list = document.getElementById('screenList');
+  screens.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.innerHTML = `<span>${String(i + 1).padStart(2, '0')}</span>${s.t}`;
+    b.onclick = () => show(i);
+    list.appendChild(b);
+  });
+
+  function show(i) {
+    document.querySelectorAll('#screenList button').forEach((b, j) => b.classList.toggle('on', i === j));
+    document.getElementById('stage').innerHTML = screens[i].html;
+    document.getElementById('vTitle').textContent = screens[i].t;
+    document.getElementById('vIndex').textContent = `${String(i + 1).padStart(2, '0')} / ${screens.length}`;
+    document.getElementById('vNote').textContent = screens[i].n;
+  }
+  const startParam = parseInt(new URLSearchParams(location.search).get('screen') || '1', 10);
+  const startIndex = Number.isFinite(startParam) ? Math.max(0, Math.min(screens.length - 1, startParam - 1)) : 0;
+  show(startIndex);
+</script>
+</body>
+</html>

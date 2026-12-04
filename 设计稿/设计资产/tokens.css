@@ -176,6 +176,17 @@
   --qt-toast-bottom: 84px;
   --qt-banner-height: 32px;
 
+  /* ---------- 管理后台 ---------- */
+  --qt-admin-sidebar: 220px;
+  --qt-admin-topbar: 56px;
+  --qt-admin-content-padding: 24px;
+  --qt-admin-table-head: 40px;
+  --qt-admin-table-row: 44px;
+  --qt-admin-control: 32px;
+  --qt-admin-card-radius: 12px;
+  --qt-admin-drawer: 480px;
+  --qt-admin-drawer-wide: 520px;
+
   /* ---------- 连接状态标签 ---------- */
   --qt-net-height: 20px;
   --qt-net-dot: 6px;
