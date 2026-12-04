@@ -314,7 +314,7 @@
   @keyframes spin{to{transform:rotate(360deg)}}
 
   /* 首次打开引导 */
-  .tour-spot{position:absolute;left:12px;right:12px;top:188px;height:448px;border:2px solid #60A5FA;border-radius:14px;box-shadow:0 0 0 9999px rgba(15,23,42,.55);z-index:40;pointer-events:none}
+  .tour-spot{position:absolute;left:4px;right:4px;top:4px;height:632px;border:2px solid #60A5FA;border-radius:18px;box-shadow:0 0 0 9999px rgba(15,23,42,.55);z-index:40;pointer-events:none}
   .tour-card{position:absolute;left:16px;right:16px;top:16px;background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 24px 48px -24px rgba(15,23,42,.5);z-index:50}
   .tour-top{display:flex;align-items:center;gap:8px;margin-bottom:4px}
   .tour-step{font-size:10.5px;font-weight:600;color:#1E40AF;background:#DBEAFE;border-radius:999px;padding:2px 8px}
@@ -691,7 +691,7 @@
         ${settingRow('开机自启', '', '<span class="switch"></span>')}
         ${settingRow('显示悬浮球', '关闭后可从托盘唤出', '<span class="switch on"></span>')}
         ${settingRow('托盘图标', '', '<span class="switch on"></span>')}
-        ${settingRow('重新查看引导', '首次打开时的三步介绍', '<button class="btn sm">查看</button>')}
+        ${settingRow('新手引导', '首次打开时显示，关闭后仍可随时查看', '<span class="switch"></span><button class="btn sm">查看</button>')}
       </div></div>
       <div class="sgroup"><h5>快捷键</h5><div class="scard">
         ${settingRow('打开 / 收起面板', '', '<span class="kbd">Alt</span><span class="kbd">Space</span>')}
@@ -740,9 +740,9 @@
 
   const tourOverlay = `<div class="tour-spot"></div>
   <div class="tour-card">
-    <div class="tour-top"><span class="tour-step">1 / 3</span><span class="tour-dots"><i class="on"></i><i></i><i></i></span></div>
-    <h4>先看素材</h4>
-    <p>点击缩略图预览，点「取用」会自动粘贴到当前聊天窗口。</p>
+    <div class="tour-top"><span class="tour-step">1 / 7</span><span class="tour-dots"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+    <h4>欢迎使用</h4>
+    <p>QuickTalk 把 NAS 素材与快捷语直接送进聊天窗口。用 7 步熟悉主要功能，可随时跳过。</p>
     <div class="tour-actions"><button class="btn ghost">跳过</button><button class="btn pri auto">下一步</button></div>
   </div>`;
 
@@ -869,7 +869,7 @@
       content: skeletonContent,
       action: actionBar('loading')
     })],
-    ['15', '首次打开引导', '首次成功打开面板后展示一次；三步：素材 → 快捷语 → 悬浮球，可跳过。', panel({
+    ['15', '首次打开引导', '首次成功打开面板后展示一次；7 步：总览、找素材、取用、上传、快捷语、悬浮球、状态设置。', panel({
       content: grid([
         { g: 'g1', name: '价格表.jpg', sel: true },
         { g: 'g2', name: '实拍-1.png' },

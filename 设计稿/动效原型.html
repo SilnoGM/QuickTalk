@@ -291,6 +291,7 @@
   }
   .tour.show .tourcard { animation: qt-tour-in var(--qt-duration-tour) var(--qt-ease-overshoot) both; }
   .tour.show .tourcard.swap { animation: qt-tour-swap var(--qt-duration-tour-step) var(--qt-ease-enter) both; }
+  .panel.tour-upload .drop { opacity: 1; }
   @keyframes qt-tour-in { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
   @keyframes qt-tour-swap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   .tourtop { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
@@ -302,6 +303,7 @@
   .tourcard p { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--qt-text-secondary); }
   .touractions { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
   .tourbtn { height: 32px; border-radius: 8px; border: 1px solid var(--qt-border-default); background: #fff; color: var(--qt-neutral-700); font-family: inherit; font-size: 12.5px; padding: 0 10px; cursor: pointer; }
+  .tourbtn[disabled] { opacity: .4; pointer-events: none; }
   .tourbtn.pri { margin-left: auto; border-color: var(--qt-primary-600); background: var(--qt-primary-600); color: #fff; font-weight: 600; }
 
   /* ---------- 控制区 ---------- */
@@ -472,10 +474,10 @@
       <div class="tour" id="tour">
         <div class="spot" id="spot"></div>
         <div class="tourcard" id="tourcard">
-          <div class="tourtop"><span class="tourstep" id="tourStep">1 / 3</span><span class="tourdots" id="tourDots"><i class="on"></i><i></i><i></i></span></div>
-          <h3 id="tourTitle">先看素材</h3>
-          <p id="tourBody">点击缩略图预览，点「取用」会自动粘贴到当前聊天窗口。</p>
-          <div class="touractions"><button class="tourbtn" id="tourSkip">跳过</button><button class="tourbtn pri" id="tourNext">下一步</button></div>
+          <div class="tourtop"><span class="tourstep" id="tourStep">1 / 7</span><span class="tourdots" id="tourDots"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+          <h3 id="tourTitle">欢迎使用</h3>
+          <p id="tourBody">QuickTalk 把 NAS 素材与快捷语直接送进聊天窗口。用 7 步熟悉主要功能，可随时跳过。</p>
+          <div class="touractions"><button class="tourbtn" id="tourPrev" disabled>上一步</button><button class="tourbtn" id="tourSkip">跳过</button><button class="tourbtn pri" id="tourNext">下一步</button></div>
         </div>
       </div>
     </div>
@@ -636,42 +638,67 @@
   const tourTitle = document.getElementById('tourTitle');
   const tourBody = document.getElementById('tourBody');
   const tourNext = document.getElementById('tourNext');
+  const tourPrev = document.getElementById('tourPrev');
   let tourIndex = 0;
 
-  function unionRect(a, b) {
-    const ra = a.getBoundingClientRect();
-    const rb = b.getBoundingClientRect();
-    const left = Math.min(ra.left, rb.left);
-    const top = Math.min(ra.top, rb.top);
-    const right = Math.max(ra.right, rb.right);
-    const bottom = Math.max(ra.bottom, rb.bottom);
+  function unionRects(...els) {
+    const rects = els.map(el => el.getBoundingClientRect());
+    const left = Math.min(...rects.map(r => r.left));
+    const top = Math.min(...rects.map(r => r.top));
+    const right = Math.max(...rects.map(r => r.right));
+    const bottom = Math.max(...rects.map(r => r.bottom));
     return { left, top, right, bottom, width: right - left, height: bottom - top };
   }
 
   const tourSteps = [
     {
-      target: () => unionRect(panel.querySelector('.content'), panel.querySelector('.actionbar')),
-      title: '先看素材',
-      body: '点击缩略图预览，点「取用」会自动粘贴到当前聊天窗口。',
+      target: () => panel.getBoundingClientRect(),
+      title: '欢迎使用',
+      body: 'QuickTalk 把 NAS 素材与快捷语直接送进聊天窗口。用 7 步熟悉主要功能，可随时跳过。',
+      radius: '18px', pad: 4, pos: 'top'
+    },
+    {
+      target: () => unionRects(panel.querySelector('.searchrow'), panel.querySelector('.crumb'), panel.querySelector('.chips')),
+      title: '找素材',
+      body: '用面包屑和分类横排切换文件夹；搜索支持简繁；右上角切网格/列表，筛选可筛类型和排序。',
+      radius: '12px', pad: 6, pos: 'bottom'
+    },
+    {
+      target: () => unionRects(panel.querySelector('.content'), panel.querySelector('.actionbar')),
+      title: '预览与取用',
+      body: '单击缩略图预览；点「取用」自动粘贴到当前聊天窗口，失败时自动复制。仅复制不切窗口，星标收藏。',
       radius: '14px', pad: 6, pos: 'top'
     },
     {
+      target: () => unionRects(panel.querySelector('.content'), panel.querySelector('.actionbar')),
+      title: '上传与管理',
+      body: '把图片、视频、文档拖进内容区即可上传，进度和失败重试显示在底部；右键可重命名、移动、删除，多选可批量取用。',
+      radius: '14px', pad: 6, pos: 'top', upload: true
+    },
+    {
       target: () => panel.querySelector('.tabs').getBoundingClientRect(),
-      title: '切到快捷语',
-      body: '常用话术一键取用；右键可编辑、收藏或删除。',
+      title: '快捷语',
+      body: '切到快捷语，行尾「取用」一键粘贴；右键可编辑、收藏、删除。新建话术支持简体输入，保存自动转台湾繁体。',
       radius: '10px', pad: 6, pos: 'bottom'
     },
     {
       target: () => ball.getBoundingClientRect(),
-      title: '随时可用',
-      body: '拖动悬浮球贴边；Alt / ⌥ + Space 随时打开面板。',
+      title: '悬浮球与快捷键',
+      body: '悬浮球可拖动贴边；Alt / ⌥ + Space 随时开合。取用时恢复上一个聊天窗口，只粘贴不发送。',
       radius: '50%', pad: 8, pos: 'top'
+    },
+    {
+      target: () => panel.querySelector('.titlebar').getBoundingClientRect(),
+      title: '状态与设置',
+      body: '标题栏标签显示在线/连接中/离线；离线仅显示缓存。设置里可改快捷键、开机自启、托盘和重新查看引导。',
+      radius: '10px', pad: 6, pos: 'bottom'
     }
   ];
 
   function renderTour() {
     const step = tourSteps[tourIndex];
-    const r = step.target();
+    const target = step.target();
+    const r = target instanceof Element ? target.getBoundingClientRect() : target;
     const s = stage.getBoundingClientRect();
     const pr = panel.getBoundingClientRect();
     spot.style.left = (r.left - s.left - step.pad) + 'px';
@@ -688,38 +715,48 @@
       tourCard.style.bottom = 'auto';
       tourCard.style.top = (pr.top - s.top + 16) + 'px';
     }
-    tourStep.textContent = `${tourIndex + 1} / 3`;
+    panel.classList.toggle('tour-upload', !!step.upload);
+    tourStep.textContent = `${tourIndex + 1} / ${tourSteps.length}`;
     tourTitle.textContent = step.title;
     tourBody.textContent = step.body;
     [...tourDots.children].forEach((d, i) => d.classList.toggle('on', i === tourIndex));
+    tourPrev.disabled = tourIndex === 0;
     tourNext.textContent = tourIndex === tourSteps.length - 1 ? '开始使用' : '下一步';
     tourCard.classList.remove('swap');
     void tourCard.offsetWidth;
     tourCard.classList.add('swap');
     tourNext.focus({ preventScroll: true });
-    setState(`首次打开引导：${tourIndex + 1}/3 · ${step.title}`);
+    setState(`首次打开引导：${tourIndex + 1}/${tourSteps.length} · ${step.title}`);
   }
 
-  function startTour() {
+  function startTour(initial = 0) {
     if (!panel.classList.contains('open')) {
       openPanel();
-      setTimeout(startTour, 380);
+      setTimeout(() => startTour(initial), 380);
       return;
     }
     panel.classList.remove('empty');
     panel.classList.remove('play-empty');
+    panel.classList.remove('tour-upload');
     emptyBtn.textContent = '空状态首次出现';
-    tourIndex = 0;
+    tourIndex = Math.max(0, Math.min(initial, tourSteps.length - 1));
     tour.classList.add('show');
     renderTour();
   }
 
   function endTour(message) {
     tour.classList.remove('show');
+    panel.classList.remove('tour-upload');
     setState(message || '引导结束（实际应用只显示一次）');
   }
 
-  document.getElementById('playTour').addEventListener('click', startTour);
+  document.getElementById('playTour').addEventListener('click', () => startTour(0));
+  tourPrev.addEventListener('click', () => {
+    if (tourIndex > 0) {
+      tourIndex -= 1;
+      renderTour();
+    }
+  });
   tourNext.addEventListener('click', () => {
     if (tourIndex < tourSteps.length - 1) {
       tourIndex += 1;
@@ -733,14 +770,16 @@
     if (e.key === 'Escape' && tour.classList.contains('show')) endTour('已退出引导');
   });
 
-  // 深链状态：?demo=skeleton | drag | toast | closed | empty | tour
-  const demo = new URLSearchParams(location.search).get('demo');
+  // 深链状态：?demo=skeleton | drag | toast | closed | empty | tour&step=1..7
+  const params = new URLSearchParams(location.search);
+  const demo = params.get('demo');
+  const startStep = Math.max(1, Math.min(7, parseInt(params.get('step') || '1', 10)));
   if (demo === 'skeleton') document.getElementById('toggleSkeleton').click();
   if (demo === 'drag') document.getElementById('playDrag').click();
   if (demo === 'toast') document.getElementById('playToast').click();
   if (demo === 'closed') closePanel();
   if (demo === 'empty') emptyBtn.click();
-  if (demo === 'tour') document.getElementById('playTour').click();
+  if (demo === 'tour') startTour(startStep - 1);
 </script>
 </body>
 </html>
