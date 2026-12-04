@@ -305,12 +305,12 @@
 
   .skgrid{padding:0 16px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .skcell{min-width:0}
-  .skthumb{height:150px;border-radius:10px;background:var(--line);animation:skpulse 1.2s ease-in-out infinite}
-  .skline{height:9px;width:58%;border-radius:5px;background:var(--line);margin-top:8px;animation:skpulse 1.2s ease-in-out infinite}
+  .skthumb{height:150px;border-radius:10px;background:linear-gradient(100deg,#E2E8F0 30%,#F1F5F9 45%,#E2E8F0 60%);background-size:220% 100%;animation:skshine 1.4s linear infinite}
+  .skline{height:9px;width:58%;border-radius:5px;background:linear-gradient(100deg,#E2E8F0 30%,#F1F5F9 45%,#E2E8F0 60%);background-size:220% 100%;margin-top:8px;animation:skshine 1.4s linear infinite}
   .skcell:nth-child(2n) .skline{width:44%}
   .skhint{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;color:#94A3B8;margin-top:8px}
   .spin{width:12px;height:12px;border:2px solid #CBD5E1;border-top-color:#64748B;border-radius:50%;animation:spin 1s linear infinite}
-  @keyframes skpulse{0%,100%{opacity:.55}50%{opacity:1}}
+  @keyframes skshine{0%{background-position:200% 0}100%{background-position:-40% 0}}
   @keyframes spin{to{transform:rotate(360deg)}}
   @media (prefers-reduced-motion:reduce){
     .skthumb,.skline,.spin{animation:none}
@@ -326,7 +326,7 @@
   <header>
     <div class="status"><i></i>设计定稿 · v1.0 · 2026-12-04</div>
     <h1>QuickTalk-千树聊单助手 桌面端设计稿</h1>
-    <p>按《界面与视觉规范》v2.0 与《产品交互设计》v1.1 绘制。所有面板为 480×640 实际尺寸，可直接与开发实现对照；浮层与弹层为静态状态示意。</p>
+    <p>按《界面与视觉规范》v2.1 与《产品交互设计》v1.1 绘制。所有面板为 480×640 实际尺寸，可直接与开发实现对照；浮层与弹层为静态状态示意。</p>
     <div class="badges">
       <span class="badge"><i></i>主色 <b>#2563EB</b></span>
       <span class="badge">字体 <b>系统字体</b></span>
@@ -394,7 +394,7 @@
 
   <footer>
     QuickTalk-千树聊单助手 桌面端设计稿 v1.0 · 定稿 2026-12-04<br>
-    依据《界面与视觉规范》v2.0、《产品交互设计》v1.1；动效细节见规范第 8 节，可交互演示见 <a href="./动效原型.html" style="color:#1E40AF;text-decoration:none">动效原型</a>。管理后台设计稿下一批。
+    依据《界面与视觉规范》v2.1、《产品交互设计》v1.1；动效细节见规范第 8 节，可交互演示见 <a href="./动效原型.html" style="color:#1E40AF;text-decoration:none">动效原型</a>。管理后台设计稿下一批。
   </footer>
 </div>
 
