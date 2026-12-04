@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { app, dialog, ipcMain, safeStorage } from 'electron';
+import { app, clipboard, ClipboardItem, dialog, ipcMain, safeStorage } from 'electron';
 import type {
   ApiError,
   ApiResult,
@@ -79,6 +79,7 @@ class GatewayError extends Error {
 let session: Session | null = null;
 let deviceId = '';
 const thumbnailCache = new Map<string, string>();
+const previewCache = new Map<string, string>();
 
 function userDataPath(file: string) {
   return path.join(app.getPath('userData'), file);
@@ -367,6 +368,7 @@ export function registerIpcHandlers() {
         }
       });
       thumbnailCache.clear();
+      previewCache.clear();
       session = {
         accessToken: result.access_token,
         refreshToken: result.refresh_token,
@@ -418,6 +420,7 @@ export function registerIpcHandlers() {
     }
     session = null;
     thumbnailCache.clear();
+    previewCache.clear();
     await clearRefreshToken();
     return ok(view());
   });
@@ -450,6 +453,43 @@ export function registerIpcHandlers() {
       }
       thumbnailCache.set(cacheKey, dataUrl);
       return ok(dataUrl);
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('files:preview', async (_event, fileId: string, version: string) => {
+    try {
+      if (typeof fileId !== 'string' || !/^[0-9a-f-]{36}$/i.test(fileId)) {
+        throw new GatewayError('INVALID_FILE_ID', '文件标识不合法', 400);
+      }
+      const cacheKey = `${fileId}:${typeof version === 'string' ? version : ''}`;
+      const cached = previewCache.get(cacheKey);
+      if (cached) return ok(cached);
+
+      const image = await authorizedBinary(`/api/v1/files/${fileId}/preview`);
+      const dataUrl = `data:${image.contentType};base64,${image.buffer.toString('base64')}`;
+      if (previewCache.size >= 10) {
+        const oldest = previewCache.keys().next().value;
+        if (oldest) previewCache.delete(oldest);
+      }
+      previewCache.set(cacheKey, dataUrl);
+      return ok(dataUrl);
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('files:copy-image', async (_event, fileId: string) => {
+    try {
+      if (typeof fileId !== 'string' || !/^[0-9a-f-]{36}$/i.test(fileId)) {
+        throw new GatewayError('INVALID_FILE_ID', '文件标识不合法', 400);
+      }
+      const image = await authorizedBinary(`/api/v1/files/${fileId}/content`);
+      const type = image.contentType || 'image/jpeg';
+      const blob = new Blob([image.buffer], { type });
+      await clipboard.write([new ClipboardItem({ [type]: blob })]);
+      return ok({ copied: true as const });
     } catch (error) {
       return fail(error);
     }

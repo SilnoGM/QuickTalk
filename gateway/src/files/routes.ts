@@ -9,7 +9,7 @@ import { createAuthGuard } from '../auth/guard.js';
 import { indexDirectory } from './indexer.js';
 import { parseRelativePath } from './paths.js';
 import { userRootRealPath } from './fs.js';
-import { ensureThumbnail } from './thumbnails.js';
+import { ensureThumbnail, renderClipboardImage, renderPreview } from './thumbnails.js';
 import { fileDto } from './dto.js';
 
 const querySchema = z.object({
@@ -104,5 +104,47 @@ export function registerFileRoutes(app: FastifyInstance, config: AppConfig, db: 
       .header('cache-control', 'private, max-age=86400')
       .type('image/jpeg')
       .send(buffer);
+  });
+
+  app.get('/files/:id/preview', { preHandler: authGuard() }, async (request, reply) => {
+    const params = z.object({ id: z.string().min(1).max(64) }).parse(request.params);
+    const file = db
+      .select()
+      .from(files)
+      .where(
+        and(
+          eq(files.id, params.id),
+          eq(files.userId, request.auth!.user.id),
+          isNull(files.deletedAt)
+        )
+      )
+      .get();
+    if (!file) {
+      throw new AppError(404, 'NOT_FOUND', '文件不存在');
+    }
+    const rootReal = await userRootRealPath(config, db, request.auth!.user.id);
+    const buffer = await renderPreview(file, rootReal);
+    return reply.header('cache-control', 'private, max-age=3600').type('image/jpeg').send(buffer);
+  });
+
+  app.get('/files/:id/content', { preHandler: authGuard() }, async (request, reply) => {
+    const params = z.object({ id: z.string().min(1).max(64) }).parse(request.params);
+    const file = db
+      .select()
+      .from(files)
+      .where(
+        and(
+          eq(files.id, params.id),
+          eq(files.userId, request.auth!.user.id),
+          isNull(files.deletedAt)
+        )
+      )
+      .get();
+    if (!file) {
+      throw new AppError(404, 'NOT_FOUND', '文件不存在');
+    }
+    const rootReal = await userRootRealPath(config, db, request.auth!.user.id);
+    const buffer = await renderClipboardImage(file, rootReal);
+    return reply.header('cache-control', 'private, no-store').type('image/jpeg').send(buffer);
   });
 }

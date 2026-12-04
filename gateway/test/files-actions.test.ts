@@ -75,6 +75,23 @@ describe('file index, thumbnail and actions', () => {
     const thumbRow = ctx.client.db.select().from(files).where(eq(files.id, file.id)).get();
     expect(thumbRow).toMatchObject({ thumbStatus: 'ready', width: 8, height: 6 });
 
+    const preview = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/v1/files/${file.id}/preview`,
+      headers: authHeader(token)
+    });
+    expect(preview.statusCode).toBe(200);
+    expect(preview.headers['content-type']).toContain('image/jpeg');
+    expect(preview.rawPayload.length).toBeGreaterThan(100);
+
+    const content = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/v1/files/${file.id}/content`,
+      headers: authHeader(token)
+    });
+    expect(content.statusCode).toBe(200);
+    expect(content.headers['content-type']).toContain('image/jpeg');
+
     const other = await ctx.addUser({ username: 'mallory', root: 'mallory' });
     const otherLogin = await ctx.login({
       username: 'mallory',
@@ -88,6 +105,12 @@ describe('file index, thumbnail and actions', () => {
       headers: authHeader(otherToken)
     });
     expect(forbiddenThumb.statusCode).toBe(404);
+    const forbiddenPreview = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/v1/files/${file.id}/preview`,
+      headers: authHeader(otherToken)
+    });
+    expect(forbiddenPreview.statusCode).toBe(404);
 
     const deleted = await ctx.app.inject({
       method: 'DELETE',

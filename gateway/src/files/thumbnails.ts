@@ -9,6 +9,42 @@ import type { AppDb } from '../db/types.js';
 import { AppError } from '../errors.js';
 import { removeQuietly, resolveFile } from './fs.js';
 
+async function imageSource(file: FileRow, rootReal: string) {
+  if (file.kind !== 'image') {
+    throw new AppError(415, 'PREVIEW_UNAVAILABLE', '该文件不支持预览');
+  }
+  const source = await resolveFile(rootReal, file.relativePath);
+  if (source.stat.size > 30 * 1024 * 1024) {
+    throw new AppError(413, 'TOO_LARGE', '图片过大，无法预览');
+  }
+  return source;
+}
+
+export async function renderPreview(file: FileRow, rootReal: string): Promise<Buffer> {
+  const source = await imageSource(file, rootReal);
+  try {
+    return await sharp(source.realPath, { limitInputPixels: 120_000_000 })
+      .rotate()
+      .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: 88 })
+      .toBuffer();
+  } catch {
+    throw new AppError(500, 'PREVIEW_FAILED', '预览生成失败');
+  }
+}
+
+export async function renderClipboardImage(file: FileRow, rootReal: string): Promise<Buffer> {
+  const source = await imageSource(file, rootReal);
+  try {
+    return await sharp(source.realPath, { limitInputPixels: 120_000_000 })
+      .rotate()
+      .jpeg({ quality: 92 })
+      .toBuffer();
+  } catch {
+    throw new AppError(500, 'PREVIEW_FAILED', '图片处理失败');
+  }
+}
+
 export function thumbnailPath(config: AppConfig, userId: string, fileId: string) {
   return path.join(config.cacheDir, 'thumbs', userId, `${fileId}.jpg`);
 }

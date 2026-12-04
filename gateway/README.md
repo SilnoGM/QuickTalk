@@ -59,6 +59,8 @@ npm run seed
 - `GET /api/v1/folders?path=`
 - `GET /api/v1/files?path=`
 - `GET /api/v1/files/:id/thumb`
+- `GET /api/v1/files/:id/preview`
+- `GET /api/v1/files/:id/content`
 - `POST /api/v1/files/upload?path=`
 - `PATCH /api/v1/files/:id`
 - `DELETE /api/v1/files/:id`
@@ -70,6 +72,7 @@ npm run seed
 
 - 请求目录列表时同步索引当前目录，写入 `folders`/`files` 表；不直接按请求路径读盘。
 - 缩略图由 sharp 生成 480×360 JPEG，缓存到 `CACHE_DIR/thumbs`；非图片返回 `THUMBNAIL_UNAVAILABLE`。
+- 预览重编码为最长边 1600 的 JPEG；`/content` 返回原尺寸 JPEG，供桌面端复制到剪贴板。
 - 上传单文件 multipart，扩展名白名单、文件名校验、大小上限与配额校验；先写临时文件，再原子落盘。
 - 删除为软删除，文件移入用户根目录下 `.quicktalk-trash`；移动/重命名保持文件 ID。
 

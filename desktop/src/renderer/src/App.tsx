@@ -263,6 +263,14 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
   const [notice, setNotice] = useState('');
   const [uploading, setUploading] = useState(false);
   const [menu, setMenu] = useState<{ file: FileEntry; x: number; y: number } | null>(null);
+  const [preview, setPreview] = useState<{
+    file: FileEntry;
+    src: string | null;
+    loading: boolean;
+    error: string;
+  } | null>(null);
+  const [copying, setCopying] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -299,6 +307,32 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
     if (!result.data.cancelled) setReloadKey((value) => value + 1);
   }
 
+  async function openPreview(file: FileEntry) {
+    if (file.kind !== 'image') return;
+    setNotice('');
+    setCopied(false);
+    setPreview({ file, src: null, loading: true, error: '' });
+    const result = await window.quicktalk.getPreview(file.id, file.mtime);
+    setPreview((current) => {
+      if (!current || current.file.id !== file.id) return current;
+      return result.ok
+        ? { ...current, loading: false, src: result.data }
+        : { ...current, loading: false, error: result.error.message };
+    });
+  }
+
+  async function copyPreviewImage(file: FileEntry) {
+    setCopying(true);
+    setCopied(false);
+    const result = await window.quicktalk.copyImage(file.id);
+    setCopying(false);
+    if (result.ok) {
+      setCopied(true);
+      return;
+    }
+    setPreview((current) => (current ? { ...current, error: result.error.message } : current));
+  }
+
   async function deleteFile(file: FileEntry) {
     setMenu(null);
     if (!window.confirm(`删除「${file.name}」？文件会移入回收目录。`)) return;
@@ -324,6 +358,15 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
       window.removeEventListener('keydown', escape);
     };
   }, [menu]);
+
+  useEffect(() => {
+    if (!preview) return undefined;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPreview(null);
+    };
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [preview]);
 
   return (
     <div className="main">
@@ -397,8 +440,9 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
                 <div className="grid">
                   {data.files.map((file) => (
                     <div
-                      className="entry"
+                      className={file.kind === 'image' ? 'entry clickable' : 'entry'}
                       key={file.id}
+                      onClick={() => openPreview(file)}
                       onContextMenu={(event) => {
                         event.preventDefault();
                         setMenu({
@@ -421,7 +465,7 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
       </main>
 
       <footer className="actionbar">
-        <span>上传已接入 · 预览、取用下一步接入</span>
+        <span>上传、预览已接入 · 自动粘贴下一步接入</span>
         <span className="selected">已选 0 项</span>
       </footer>
 
@@ -429,6 +473,51 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
         <div className="ctxoverlay" onClick={() => setMenu(null)} onContextMenu={(event) => event.preventDefault()}>
           <div className="ctxmenu" style={{ left: menu.x, top: menu.y }} onClick={(event) => event.stopPropagation()}>
             <button onClick={() => deleteFile(menu.file)}>删除</button>
+          </div>
+        </div>
+      ) : null}
+
+      {preview ? (
+        <div
+          className="previewoverlay"
+          onClick={() => {
+            setPreview(null);
+            setCopied(false);
+          }}
+        >
+          <div className="previewcard" onClick={(event) => event.stopPropagation()}>
+            <div className="previewhead">
+              <b>{preview.file.name}</b>
+              <button
+                className="previewclose"
+                onClick={() => {
+                  setPreview(null);
+                  setCopied(false);
+                }}
+                aria-label="关闭预览"
+              >
+                ×
+              </button>
+            </div>
+            <div className="previewbody">
+              {preview.loading ? (
+                <span>正在加载预览…</span>
+              ) : preview.src ? (
+                <img src={preview.src} alt={preview.file.name} />
+              ) : (
+                <span>{preview.error || '无法预览'}</span>
+              )}
+            </div>
+            <div className="previewfoot">
+              <span>{copied ? '已复制到剪贴板，可手动粘贴' : '自动粘贴下一步接入'}</span>
+              <button
+                className="copybtn"
+                onClick={() => copyPreviewImage(preview.file)}
+                disabled={!preview.src || copying}
+              >
+                {copying ? '复制中…' : '复制图片'}
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

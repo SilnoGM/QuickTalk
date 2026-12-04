@@ -775,3 +775,126 @@ button.entry:hover {
 .ctxmenu button:hover {
   background: #fef2f2;
 }
+
+.entry.clickable {
+  cursor: pointer;
+}
+
+.entry.clickable:hover {
+  border-color: #bfdbfe;
+  box-shadow: 0 4px 12px -8px rgba(37, 99, 235, 0.45);
+  transform: translateY(-1px);
+}
+
+.previewoverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.previewcard {
+  width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 24px 60px -24px rgba(15, 23, 42, 0.6);
+}
+
+.previewhead {
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--qt-border);
+}
+
+.previewhead b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+
+.previewclose {
+  margin-left: auto;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--qt-text-tertiary);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.previewclose:hover {
+  background: #f1f5f9;
+  color: var(--qt-text);
+}
+
+.previewbody {
+  flex: 1;
+  min-height: 300px;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  overflow: auto;
+  background: #f1f5f9;
+}
+
+.previewbody img {
+  max-width: 100%;
+  max-height: 440px;
+  display: block;
+  border-radius: 6px;
+  background: #fff;
+  object-fit: contain;
+}
+
+.previewbody span {
+  color: var(--qt-text-tertiary);
+  font-size: 11.5px;
+}
+
+.previewfoot {
+  height: 52px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 12px;
+  border-top: 1px solid var(--qt-border);
+  color: var(--qt-text-disabled);
+  font-size: 10.5px;
+}
+
+.copybtn {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--qt-primary);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.copybtn:hover:not(:disabled) {
+  background: var(--qt-primary-700);
+}
+
+.copybtn:disabled {
+  opacity: 0.55;
+}
