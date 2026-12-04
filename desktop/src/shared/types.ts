@@ -26,12 +26,14 @@ export type FolderEntry = {
 };
 
 export type FileEntry = {
+  id: string;
   name: string;
   path: string;
   kind: 'image' | 'video' | 'document' | 'other';
   ext: string;
   size_bytes: number;
   mtime: string;
+  thumb_status: 'pending' | 'ready' | 'failed';
 };
 
 export type BrowseData = {
@@ -63,4 +65,5 @@ export type QuickTalkApi = {
   changePassword: (input: ChangePasswordInput) => Promise<ApiResult<SessionView>>;
   logout: () => Promise<ApiResult<SessionView>>;
   listFiles: (path: string) => Promise<ApiResult<BrowseData>>;
+  getThumbnail: (fileId: string, version: string) => Promise<ApiResult<string>>;
 };

@@ -76,6 +76,7 @@ class GatewayError extends Error {
 
 let session: Session | null = null;
 let deviceId = '';
+const thumbnailCache = new Map<string, string>();
 
 function userDataPath(file: string) {
   return path.join(app.getPath('userData'), file);
@@ -202,6 +203,54 @@ async function authorized<T>(
   }
 }
 
+async function requestBinary(route: string, token: string) {
+  const url = new URL(route, gatewayUrl);
+  if (url.origin !== gatewayUrl) {
+    throw new GatewayError('BAD_GATEWAY_URL', '网关地址不匹配', 0);
+  }
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      headers: { authorization: `Bearer ${token}` },
+      redirect: 'error',
+      credentials: 'omit',
+      signal: AbortSignal.timeout(15_000)
+    });
+  } catch {
+    throw new GatewayError('NETWORK_ERROR', '无法连接网关，请检查局域网或联系管理员', 0);
+  }
+
+  if (!response.ok) {
+    let code = `HTTP_${response.status}`;
+    let message = '读取缩略图失败';
+    try {
+      const body = (await response.json()) as Partial<ApiError>;
+      code = body.code ?? code;
+      message = body.message ?? message;
+    } catch {
+      // 非 JSON 错误响应
+    }
+    throw new GatewayError(code, message, response.status);
+  }
+
+  return {
+    buffer: Buffer.from(await response.arrayBuffer()),
+    contentType: response.headers.get('content-type') ?? 'image/jpeg'
+  };
+}
+
+async function authorizedBinary(route: string) {
+  if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
+  try {
+    return await requestBinary(route, session.accessToken);
+  } catch (error) {
+    if (error instanceof GatewayError && error.status === 401 && (await refreshSession())) {
+      return requestBinary(route, session.accessToken);
+    }
+    throw error;
+  }
+}
+
 function view(): SessionView {
   return {
     authenticated: Boolean(session),
@@ -256,6 +305,7 @@ export function registerIpcHandlers() {
           platform: process.platform === 'darwin' ? 'macos' : 'windows'
         }
       });
+      thumbnailCache.clear();
       session = {
         accessToken: result.access_token,
         refreshToken: result.refresh_token,
@@ -306,6 +356,7 @@ export function registerIpcHandlers() {
       // 本地退出优先，不因网关不可达阻塞
     }
     session = null;
+    thumbnailCache.clear();
     await clearRefreshToken();
     return ok(view());
   });
@@ -316,6 +367,28 @@ export function registerIpcHandlers() {
         `/api/v1/files?path=${encodeURIComponent(relativePath)}`
       );
       return ok(data);
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('files:thumb', async (_event, fileId: string, version: string) => {
+    try {
+      if (typeof fileId !== 'string' || !/^[0-9a-f-]{36}$/i.test(fileId)) {
+        throw new GatewayError('INVALID_FILE_ID', '文件标识不合法', 400);
+      }
+      const cacheKey = `${fileId}:${typeof version === 'string' ? version : ''}`;
+      const cached = thumbnailCache.get(cacheKey);
+      if (cached) return ok(cached);
+
+      const image = await authorizedBinary(`/api/v1/files/${fileId}/thumb`);
+      const dataUrl = `data:${image.contentType};base64,${image.buffer.toString('base64')}`;
+      if (thumbnailCache.size >= 200) {
+        const oldest = thumbnailCache.keys().next().value;
+        if (oldest) thumbnailCache.delete(oldest);
+      }
+      thumbnailCache.set(cacheKey, dataUrl);
+      return ok(dataUrl);
     } catch (error) {
       return fail(error);
     }

@@ -72,6 +72,34 @@ function FileIcon({ kind }: { kind: FileEntry['kind'] }) {
   );
 }
 
+function FileThumb({ file }: { file: FileEntry }) {
+  const [src, setSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (file.kind !== 'image' || file.thumb_status === 'failed') return undefined;
+    let active = true;
+    void window.quicktalk.getThumbnail(file.id, file.mtime).then((result) => {
+      if (active && result.ok) setSrc(result.data);
+    });
+    return () => {
+      active = false;
+    };
+  }, [file.id, file.kind, file.mtime, file.thumb_status]);
+
+  if (file.kind === 'image' && src) {
+    return (
+      <span className="thumb image">
+        <img src={src} alt="" />
+      </span>
+    );
+  }
+  return (
+    <span className={`thumb ${file.kind}`}>
+      <FileIcon kind={file.kind} />
+    </span>
+  );
+}
+
 function LoginScreen({ onSuccess }: { onSuccess: (session: SessionView) => void }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -323,8 +351,8 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
                 <h2 className="sectionhead">素材</h2>
                 <div className="grid">
                   {data.files.map((file) => (
-                    <div className="entry" key={file.path}>
-                      <span className={`thumb ${file.kind}`}><FileIcon kind={file.kind} /></span>
+                    <div className="entry" key={file.id}>
+                      <FileThumb file={file} />
                       <b title={file.name}>{file.name}</b>
                       <small>{formatBytes(file.size_bytes)} · {formatDate(file.mtime)}</small>
                     </div>

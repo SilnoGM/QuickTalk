@@ -496,6 +496,14 @@ button.entry:hover {
   border-radius: 7px;
   background: var(--qt-primary-50);
   color: var(--qt-primary);
+  overflow: hidden;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .thumb.image {
