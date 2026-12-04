@@ -4,6 +4,7 @@ import {
   ApiError,
   clearSession,
   currentSession,
+  type AdminPhrase,
   type AdminUser,
   type AuditLog,
   type Dashboard,
@@ -202,6 +203,9 @@ function DashboardPage() {
 }
 
 function UserDetail({ user, onClose, onChanged }: { user: AdminUser; onClose: () => void; onChanged: () => void }) {
+  const [tab, setTab] = useState<'account' | 'phrases'>('account');
+  const [phrases, setPhrases] = useState<AdminPhrase[]>([]);
+  const [phraseError, setPhraseError] = useState('');
   const [rootPath, setRootPath] = useState(user.root_path ?? '');
   const [quota, setQuota] = useState(String(Math.round((user.quota_bytes ?? 0) / 1024 / 1024 / 1024)));
   const [devices, setDevices] = useState<Device[]>([]);
@@ -210,6 +214,14 @@ function UserDetail({ user, onClose, onChanged }: { user: AdminUser; onClose: ()
   useEffect(() => {
     void api.devices(user.id).then((result) => setDevices(result.devices)).catch((caught) => setNotice(caught.message));
   }, [user.id]);
+
+  useEffect(() => {
+    if (tab !== 'phrases') return;
+    setPhraseError('');
+    void api.phrases(user.id)
+      .then((result) => setPhrases(result.phrases))
+      .catch((caught) => setPhraseError(caught.message));
+  }, [tab, user.id]);
 
   async function saveRoot() {
     try {
@@ -247,6 +259,26 @@ function UserDetail({ user, onClose, onChanged }: { user: AdminUser; onClose: ()
       <aside className="adm-drawer" onClick={(event) => event.stopPropagation()}>
         <header><div><h2>{user.display_name}</h2><p>@{user.username} · {user.status === 'active' ? '正常' : '已禁用'}</p></div><button onClick={onClose}>×</button></header>
         {notice ? <div className="adm-notice">{notice}</div> : null}
+        <div className="adm-tabs">
+          <button className={tab === 'account' ? 'on' : ''} onClick={() => setTab('account')}>账号与配额</button>
+          <button className={tab === 'phrases' ? 'on' : ''} onClick={() => setTab('phrases')}>话术（只读）</button>
+        </div>
+        {tab === 'phrases' ? (
+          <section>
+            <h4>话术只读</h4>
+            <p className="adm-muted">管理员查看会写入审计；不显示已删除话术。</p>
+            {phraseError ? <div className="adm-notice">{phraseError}</div> : null}
+            {phrases.length === 0 && !phraseError ? <p className="adm-muted">该用户还没有话术</p> : null}
+            {phrases.map((phrase) => (
+              <div className="adm-phrase" key={phrase.id}>
+                <b>{phrase.title}</b>
+                <p>{phrase.content}</p>
+                <div>{phrase.tags.map((tag) => <span className="adm-tag" key={tag}>{tag}</span>)}<small>用过 {phrase.use_count} 次</small></div>
+              </div>
+            ))}
+          </section>
+        ) : (
+        <>
         <section>
           <h4>目录与配额</h4>
           <label className="adm-field">根目录<input value={rootPath} onChange={(event) => setRootPath(event.target.value)} placeholder="users/username" /></label>
@@ -263,6 +295,8 @@ function UserDetail({ user, onClose, onChanged }: { user: AdminUser; onClose: ()
             </div>
           ))}
         </section>
+        </>
+        )}
       </aside>
     </div>
   );
@@ -501,18 +535,21 @@ function AuditPage() {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [action, setAction] = useState('');
   const [total, setTotal] = useState(0);
+  const [offset, setOffset] = useState(0);
   const [error, setError] = useState('');
   useEffect(() => {
-    void api.audit({ action: action || undefined, limit: 50 }).then((result) => {
+    void api.audit({ action: action || undefined, limit: 50, offset }).then((result) => {
       setLogs(result.logs);
       setTotal(result.total);
     }).catch((caught) => setError(caught.message));
-  }, [action]);
+  }, [action, offset]);
+  const page = Math.floor(offset / 50) + 1;
+  const pages = Math.max(1, Math.ceil(total / 50));
   return (
     <>
       <div className="adm-toolbar">
         <button className="adm-secondary" onClick={() => api.exportAudit(action || undefined).catch((caught) => setError(caught.message))}>导出 CSV</button>
-        <select value={action} onChange={(event) => setAction(event.target.value)}>
+        <select value={action} onChange={(event) => { setAction(event.target.value); setOffset(0); }}>
           <option value="">全部动作</option>
           <option value="login">登录成功</option>
           <option value="login_failed">登录失败</option>
@@ -535,6 +572,11 @@ function AuditPage() {
             <span className="mono ellipsis">{JSON.stringify(log.metadata)}</span>
           </div>
         ))}
+      </div>
+      <div className="adm-pager">
+        <span>第 {page} / {pages} 页</span>
+        <button className="adm-secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 50))}>上一页</button>
+        <button className="adm-secondary" disabled={offset + 50 >= total} onClick={() => setOffset(offset + 50)}>下一页</button>
       </div>
     </>
   );

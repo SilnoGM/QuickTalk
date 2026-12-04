@@ -199,3 +199,20 @@ button:disabled { cursor: default; opacity: .55; }
   border: 0; background: none; padding: 0; color: var(--primary-700); font-size: 11.5px;
 }
 .adm-bulkbar button:hover { text-decoration: underline; }
+
+.adm-tabs {
+  display: flex; gap: 16px; padding: 0 20px; border-bottom: 1px solid var(--line);
+}
+.adm-tabs button {
+  height: 40px; border: 0; border-bottom: 2px solid transparent; background: none;
+  color: var(--muted); font-size: 11.5px;
+}
+.adm-tabs button.on { border-bottom-color: var(--primary); color: var(--primary-700); font-weight: 600; }
+.adm-phrase { padding: 12px 0; border-bottom: 1px solid #f1f5f9; }
+.adm-phrase:last-child { border-bottom: 0; }
+.adm-phrase b { font-size: 12px; }
+.adm-phrase p { margin: 5px 0 8px; color: var(--sub); font-size: 11.5px; line-height: 1.65; white-space: pre-wrap; }
+.adm-phrase div { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.adm-phrase small { margin-left: auto; color: var(--disabled); font-size: 10px; }
+.adm-pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; color: var(--muted); font-size: 11px; }
+.adm-pager .adm-secondary { height: 28px; }
