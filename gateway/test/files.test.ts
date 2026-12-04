@@ -64,6 +64,23 @@ describe('user root isolation', () => {
     });
     expect(folders.statusCode).toBe(200);
     expect((folders.json() as { folders: unknown[] }).folders).toEqual([]);
+
+    const search = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/v1/files?path=${encodeURIComponent('售前')}&q=${encodeURIComponent('价格')}`,
+      headers: authHeader(aliceToken)
+    });
+    expect(search.statusCode).toBe(200);
+    expect((search.json() as { files: Array<{ name: string }> }).files.map((row) => row.name)).toEqual([
+      '价格表.txt'
+    ]);
+
+    const noMatch = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/v1/files?q=${encodeURIComponent('不存在')}`,
+      headers: authHeader(aliceToken)
+    });
+    expect((noMatch.json() as { files: unknown[] }).files).toEqual([]);
   });
 
   it('rejects parent traversal and cross-user access', async () => {

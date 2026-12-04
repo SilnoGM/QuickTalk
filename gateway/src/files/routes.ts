@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, like } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppConfig } from '../config.js';
@@ -13,7 +13,8 @@ import { ensureThumbnail, renderClipboardImage, renderPreview } from './thumbnai
 import { fileDto } from './dto.js';
 
 const querySchema = z.object({
-  path: z.string().optional()
+  path: z.string().optional(),
+  q: z.string().max(100).optional()
 });
 
 export function registerFileRoutes(app: FastifyInstance, config: AppConfig, db: AppDb) {
@@ -45,33 +46,30 @@ export function registerFileRoutes(app: FastifyInstance, config: AppConfig, db: 
   app.get('/files', { preHandler: authGuard() }, async (request) => {
     const query = querySchema.parse(request.query);
     const relative = parseRelativePath(query.path ?? '');
+    const search = query.q?.trim() ?? '';
     await indexDirectory(config, db, request.auth!.user.id, relative);
 
-    const folderRows = db
-      .select()
-      .from(folders)
-      .where(
-        and(
-          eq(folders.userId, request.auth!.user.id),
-          eq(folders.parentPath, relative),
-          isNull(folders.deletedAt)
-        )
-      )
-      .all();
-    const fileRows = db
-      .select()
-      .from(files)
-      .where(
-        and(
-          eq(files.userId, request.auth!.user.id),
-          eq(files.parentPath, relative),
-          isNull(files.deletedAt)
-        )
-      )
-      .all();
+    const folderConditions = [
+      eq(folders.userId, request.auth!.user.id),
+      eq(folders.parentPath, relative),
+      isNull(folders.deletedAt)
+    ];
+    const fileConditions = [
+      eq(files.userId, request.auth!.user.id),
+      eq(files.parentPath, relative),
+      isNull(files.deletedAt)
+    ];
+    if (search) {
+      folderConditions.push(like(folders.name, `%${search}%`));
+      fileConditions.push(like(files.name, `%${search}%`));
+    }
+
+    const folderRows = db.select().from(folders).where(and(...folderConditions)).all();
+    const fileRows = db.select().from(files).where(and(...fileConditions)).all();
 
     return {
       path: relative,
+      query: search,
       folders: folderRows
         .map((row) => ({ name: row.name, path: row.relativePath }))
         .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant')),

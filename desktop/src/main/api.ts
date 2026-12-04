@@ -437,11 +437,11 @@ export function registerIpcHandlers() {
     return ok(view());
   });
 
-  ipcMain.handle('files:list', async (_event, relativePath: string) => {
+  ipcMain.handle('files:list', async (_event, relativePath: string, query?: string) => {
     try {
-      const data = await authorized<BrowseData>(
-        `/api/v1/files?path=${encodeURIComponent(relativePath)}`
-      );
+      const params = new URLSearchParams({ path: relativePath });
+      if (typeof query === 'string' && query.trim()) params.set('q', query.trim());
+      const data = await authorized<BrowseData>(`/api/v1/files?${params.toString()}`);
       return ok(data);
     } catch (error) {
       return fail(error);

@@ -265,6 +265,7 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
   const [uploading, setUploading] = useState(false);
   const [menu, setMenu] = useState<{ file: FileEntry; x: number; y: number } | null>(null);
   const [showPhrases, setShowPhrases] = useState(false);
+  const [query, setQuery] = useState('');
   const [preview, setPreview] = useState<{
     file: FileEntry;
     src: string | null;
@@ -279,23 +280,26 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError('');
-    void window.quicktalk.listFiles(path).then((result) => {
-      if (!active) return;
-      setLoading(false);
-      if (result.ok) {
-        setData(result.data);
-      } else if (result.error.code === 'AUTH_REQUIRED' || result.error.code === 'DEVICE_REVOKED') {
-        onLogout();
-      } else {
-        setError(result.error.message);
-      }
-    });
+    const timer = setTimeout(() => {
+      setLoading(true);
+      setError('');
+      void window.quicktalk.listFiles(path, query.trim() || undefined).then((result) => {
+        if (!active) return;
+        setLoading(false);
+        if (result.ok) {
+          setData(result.data);
+        } else if (result.error.code === 'AUTH_REQUIRED' || result.error.code === 'DEVICE_REVOKED') {
+          onLogout();
+        } else {
+          setError(result.error.message);
+        }
+      });
+    }, 220);
     return () => {
       active = false;
+      clearTimeout(timer);
     };
-  }, [path, reloadKey, onLogout]);
+  }, [path, query, reloadKey, onLogout]);
 
   const isEmpty = data && data.folders.length === 0 && data.files.length === 0;
 
@@ -413,7 +417,12 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
       </nav>
 
       <div className="searchrow">
-        <div className="search">搜索素材、标签…</div>
+        <input
+          className="searchinput"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="搜索当前文件夹…"
+        />
         <button className="toolbtn uploadbtn" onClick={uploadFile} disabled={uploading}>
           {uploading ? '上传中…' : '上传'}
         </button>
@@ -421,7 +430,7 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
       </div>
       {notice ? <div className="inlineerror">{notice}</div> : null}
 
-      <Breadcrumbs path={path} onNavigate={setPath} />
+      <Breadcrumbs path={path} onNavigate={(next) => { setPath(next); setQuery(''); }} />
 
       <main className="content">
         {loading ? (
@@ -442,8 +451,8 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
           </div>
         ) : isEmpty ? (
           <div className="empty">
-            <b>这个文件夹还没有素材</b>
-            <p>把商品图、视频拖进来，或点击上传。</p>
+            <b>{query.trim() ? '没有找到匹配的素材' : '这个文件夹还没有素材'}</b>
+            <p>{query.trim() ? '换个关键词，或清除搜索后再试。' : '把商品图、视频拖进来，或点击上传。'}</p>
           </div>
         ) : (
           <>
@@ -452,7 +461,7 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
                 <h2 className="sectionhead">文件夹</h2>
                 <div className="folderlist">
                   {data.folders.map((folder) => (
-                    <button className="folderrow" key={folder.path} onClick={() => setPath(folder.path)}>
+                    <button className="folderrow" key={folder.path} onClick={() => { setPath(folder.path); setQuery(''); }}>
                       <span className="foldermini"><FolderIcon /></span>
                       <span className="foldername">{folder.name}</span>
                       <span className="chev">›</span>
@@ -492,7 +501,7 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
       </main>
 
       <footer className="actionbar">
-        <span>上传、预览、取用已接入 · 失败自动复制</span>
+        <span>{query.trim() ? `搜索「${query.trim()}」` : '上传、预览、取用已接入 · 失败自动复制'}</span>
         <span className="selected">已选 0 项</span>
       </footer>
 
