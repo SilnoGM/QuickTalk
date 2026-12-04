@@ -27,3 +27,7 @@ pnpm-debug.log*
 
 # 工具本地状态
 .mimosa/
+
+# 网关本地数据
+gateway/data/
+gateway/*.db
