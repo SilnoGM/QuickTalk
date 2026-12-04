@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { app, BrowserWindow } from 'electron';
 import { registerIpcHandlers, restoreSession } from './api.js';
+import { captureForeground } from './paste.js';
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -26,6 +27,22 @@ function createWindow() {
   });
 
   window.once('ready-to-show', () => window.show());
+  let captureTimer: NodeJS.Timeout | null = null;
+  window.on('blur', () => {
+    if (captureTimer) clearTimeout(captureTimer);
+    captureTimer = setTimeout(() => {
+      if (!window.isFocused()) void captureForeground();
+    }, 250);
+  });
+  window.on('focus', () => {
+    if (captureTimer) {
+      clearTimeout(captureTimer);
+      captureTimer = null;
+    }
+  });
+  window.on('closed', () => {
+    if (captureTimer) clearTimeout(captureTimer);
+  });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event) => event.preventDefault());
 

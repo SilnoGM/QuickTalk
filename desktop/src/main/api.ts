@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { app, clipboard, ClipboardItem, dialog, ipcMain, safeStorage } from 'electron';
+import { describePasteTarget, restoreAndPaste, setCaptureSuppressed } from './paste.js';
 import type {
   ApiError,
   ApiResult,
@@ -313,6 +314,14 @@ async function authorizedUpload(filePath: string, directory: string) {
   }
 }
 
+async function writeImageToClipboard(buffer: Buffer, contentType: string) {
+  const type = contentType || 'image/jpeg';
+  const bytes = new Uint8Array(buffer.length);
+  bytes.set(buffer);
+  const blob = new Blob([bytes], { type });
+  await clipboard.write([new ClipboardItem({ [type]: blob })]);
+}
+
 function view(): SessionView {
   return {
     authenticated: Boolean(session),
@@ -486,10 +495,28 @@ export function registerIpcHandlers() {
         throw new GatewayError('INVALID_FILE_ID', '文件标识不合法', 400);
       }
       const image = await authorizedBinary(`/api/v1/files/${fileId}/content`);
-      const type = image.contentType || 'image/jpeg';
-      const blob = new Blob([image.buffer], { type });
-      await clipboard.write([new ClipboardItem({ [type]: blob })]);
+      await writeImageToClipboard(image.buffer, image.contentType);
       return ok({ copied: true as const });
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('paste:target', async () => ok(describePasteTarget()));
+
+  ipcMain.handle('files:take-image', async (_event, fileId: string) => {
+    try {
+      if (typeof fileId !== 'string' || !/^[0-9a-f-]{36}$/i.test(fileId)) {
+        throw new GatewayError('INVALID_FILE_ID', '文件标识不合法', 400);
+      }
+      const image = await authorizedBinary(`/api/v1/files/${fileId}/content`);
+      await writeImageToClipboard(image.buffer, image.contentType);
+      const pasted = await restoreAndPaste();
+      return ok({
+        copied: true as const,
+        pasted: pasted.ok,
+        message: pasted.ok ? undefined : pasted.error
+      });
     } catch (error) {
       return fail(error);
     }
@@ -500,7 +527,10 @@ export function registerIpcHandlers() {
       if (typeof directory !== 'string' || directory.length > 1024) {
         throw new GatewayError('INVALID_PATH', '目标目录不合法', 400);
       }
-      const picked = await dialog.showOpenDialog({
+      setCaptureSuppressed(true);
+      let picked;
+      try {
+        picked = await dialog.showOpenDialog({
         properties: ['openFile'],
         filters: [
           {
@@ -530,7 +560,10 @@ export function registerIpcHandlers() {
             ]
           }
         ]
-      });
+        });
+      } finally {
+        setCaptureSuppressed(false);
+      }
       if (picked.canceled || !picked.filePaths[0]) {
         return ok({ cancelled: true });
       }

@@ -11,6 +11,8 @@ const api: QuickTalkApi = {
   uploadFile: (directory) => ipcRenderer.invoke('files:upload', directory),
   getPreview: (fileId, version) => ipcRenderer.invoke('files:preview', fileId, version),
   copyImage: (fileId) => ipcRenderer.invoke('files:copy-image', fileId),
+  takeImage: (fileId) => ipcRenderer.invoke('files:take-image', fileId),
+  getPasteTarget: () => ipcRenderer.invoke('paste:target'),
   deleteFile: (fileId) => ipcRenderer.invoke('files:delete', fileId)
 };
 

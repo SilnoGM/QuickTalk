@@ -74,5 +74,9 @@ export type QuickTalkApi = {
   uploadFile: (directory: string) => Promise<ApiResult<UploadResult>>;
   getPreview: (fileId: string, version: string) => Promise<ApiResult<string>>;
   copyImage: (fileId: string) => Promise<ApiResult<{ copied: true }>>;
+  takeImage: (fileId: string) => Promise<
+    ApiResult<{ copied: true; pasted: boolean; message?: string }>
+  >;
+  getPasteTarget: () => Promise<ApiResult<{ name: string } | null>>;
   deleteFile: (fileId: string) => Promise<ApiResult<{ deleted: true }>>;
 };

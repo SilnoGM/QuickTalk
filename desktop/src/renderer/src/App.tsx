@@ -270,7 +270,9 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
     error: string;
   } | null>(null);
   const [copying, setCopying] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [taking, setTaking] = useState(false);
+  const [previewMessage, setPreviewMessage] = useState('');
+  const [pasteTarget, setPasteTarget] = useState<{ name: string } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -310,7 +312,11 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
   async function openPreview(file: FileEntry) {
     if (file.kind !== 'image') return;
     setNotice('');
-    setCopied(false);
+    setPreviewMessage('');
+    setPasteTarget(null);
+    void window.quicktalk.getPasteTarget().then((result) => {
+      if (result.ok) setPasteTarget(result.data);
+    });
     setPreview({ file, src: null, loading: true, error: '' });
     const result = await window.quicktalk.getPreview(file.id, file.mtime);
     setPreview((current) => {
@@ -323,14 +329,29 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
 
   async function copyPreviewImage(file: FileEntry) {
     setCopying(true);
-    setCopied(false);
     const result = await window.quicktalk.copyImage(file.id);
     setCopying(false);
     if (result.ok) {
-      setCopied(true);
+      setPreviewMessage('已复制到剪贴板，可手动粘贴');
       return;
     }
-    setPreview((current) => (current ? { ...current, error: result.error.message } : current));
+    setPreviewMessage(result.error.message);
+  }
+
+  async function takePreviewImage(file: FileEntry) {
+    setTaking(true);
+    setPreviewMessage('');
+    const result = await window.quicktalk.takeImage(file.id);
+    setTaking(false);
+    if (!result.ok) {
+      setPreviewMessage(result.error.message);
+      return;
+    }
+    setPreviewMessage(
+      result.data.pasted
+        ? '已粘贴到聊天窗口'
+        : `已复制，请手动粘贴${result.data.message ? `：${result.data.message}` : ''}`
+    );
   }
 
   async function deleteFile(file: FileEntry) {
@@ -465,7 +486,7 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
       </main>
 
       <footer className="actionbar">
-        <span>上传、预览已接入 · 自动粘贴下一步接入</span>
+        <span>上传、预览、取用已接入 · 失败自动复制</span>
         <span className="selected">已选 0 项</span>
       </footer>
 
@@ -482,8 +503,7 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
           className="previewoverlay"
           onClick={() => {
             setPreview(null);
-            setCopied(false);
-          }}
+                  }}
         >
           <div className="previewcard" onClick={(event) => event.stopPropagation()}>
             <div className="previewhead">
@@ -492,7 +512,7 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
                 className="previewclose"
                 onClick={() => {
                   setPreview(null);
-                  setCopied(false);
+                                setPreviewMessage('');
                 }}
                 aria-label="关闭预览"
               >
@@ -509,14 +529,28 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
               )}
             </div>
             <div className="previewfoot">
-              <span>{copied ? '已复制到剪贴板，可手动粘贴' : '自动粘贴下一步接入'}</span>
-              <button
-                className="copybtn"
-                onClick={() => copyPreviewImage(preview.file)}
-                disabled={!preview.src || copying}
-              >
-                {copying ? '复制中…' : '复制图片'}
-              </button>
+              <span>
+                {previewMessage ||
+                  (pasteTarget
+                    ? `目标：${pasteTarget.name}；取用会恢复该窗口并粘贴`
+                    : '未记录聊天窗口：先点一下聊天窗口，再回来取用')}
+              </span>
+              <div className="previewactions">
+                <button
+                  className="secondary small"
+                  onClick={() => copyPreviewImage(preview.file)}
+                  disabled={!preview.src || copying || taking}
+                >
+                  {copying ? '复制中…' : '仅复制'}
+                </button>
+                <button
+                  className="copybtn"
+                  onClick={() => takePreviewImage(preview.file)}
+                  disabled={!preview.src || copying || taking}
+                >
+                  {taking ? '取用中…' : '取用'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
