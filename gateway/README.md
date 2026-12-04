@@ -64,6 +64,16 @@ npm run seed
 - `POST /api/v1/files/upload?path=`
 - `PATCH /api/v1/files/:id`
 - `DELETE /api/v1/files/:id`
+- `GET /api/v1/phrases`
+- `POST /api/v1/phrases`
+- `PATCH /api/v1/phrases/:id`
+- `DELETE /api/v1/phrases/:id`
+- `POST /api/v1/phrases/:id/use`
+- `GET /api/v1/phrase-folders`
+- `POST /api/v1/phrase-folders`
+- `PATCH /api/v1/phrase-folders/:id`
+- `DELETE /api/v1/phrase-folders/:id`
+- `GET /api/v1/phrase-tags`
 - `GET /health`
 
 路径规则：数据库 `user_roots.relative_path` 相对 `NAS_USERS_ROOT`（例如 `zhangsan`），API 展示为 `users/zhangsan`；文件接口的 `path` 相对用户根目录。拒绝 `..`、绝对路径、反斜杠和 symlink 逃逸。
@@ -76,6 +86,12 @@ npm run seed
 - 上传单文件 multipart，扩展名白名单、文件名校验、大小上限与配额校验；先写临时文件，再原子落盘。
 - 删除为软删除，文件移入用户根目录下 `.quicktalk-trash`；移动/重命名保持文件 ID。
 
+## 快捷语
+
+- 标题、正文、标签、文件夹名保存前执行 `s2twp`；已是繁体跳过，搜索词同样转换。
+- 话术按 `owner_id` 隔离；删除为软删除；标签自动创建/复用。
+- 列表支持 `q`/`folder_id`/`favorite` 与分页；`use` 原子增加使用次数。
+
 ## 认证模型
 
 - access token 15 分钟，refresh token 7 天，刷新时轮换。
@@ -86,4 +102,4 @@ npm run seed
 
 ## 尚未实现
 
-全文搜索、标签/收藏、预览 Range、文件夹级操作、快捷语、管理后台、SSE、Caddy 部署、备份/证书状态。桌面端最小壳见 `../desktop/`。
+全文搜索（FTS5）、预览 Range、文件夹级文件操作、管理后台、SSE、Caddy 部署、备份/证书状态。桌面端最小壳见 `../desktop/`。

@@ -64,6 +64,35 @@ export type ChangePasswordInput = {
   newPassword: string;
 };
 
+export type Phrase = {
+  id: string;
+  title: string;
+  content: string;
+  folder_id: string | null;
+  folder_name: string | null;
+  tags: string[];
+  is_favorite: boolean;
+  use_count: number;
+  last_used_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PhraseFolder = {
+  id: string;
+  name: string;
+  sort: number;
+  phrase_count: number;
+};
+
+export type PhraseInput = {
+  title: string;
+  content: string;
+  folder_id?: string | null;
+  tags?: string[];
+  is_favorite?: boolean;
+};
+
 export type QuickTalkApi = {
   getSession: () => Promise<ApiResult<SessionView>>;
   login: (input: LoginInput) => Promise<ApiResult<SessionView>>;
@@ -78,5 +107,20 @@ export type QuickTalkApi = {
     ApiResult<{ copied: true; pasted: boolean; message?: string }>
   >;
   getPasteTarget: () => Promise<ApiResult<{ name: string } | null>>;
+  listPhrases: (input: {
+    q?: string;
+    folderId?: string;
+    favorite?: boolean;
+  }) => Promise<ApiResult<{ total: number; phrases: Phrase[] }>>;
+  listPhraseFolders: () => Promise<ApiResult<{ folders: PhraseFolder[] }>>;
+  createPhraseFolder: (name: string) => Promise<ApiResult<PhraseFolder>>;
+  createPhrase: (input: PhraseInput) => Promise<ApiResult<Phrase>>;
+  updatePhrase: (id: string, input: Partial<PhraseInput>) => Promise<ApiResult<Phrase>>;
+  deletePhrase: (id: string) => Promise<ApiResult<{ deleted: true }>>;
+  usePhrase: (id: string) => Promise<ApiResult<{ use_count: number }>>;
+  copyText: (text: string) => Promise<ApiResult<{ copied: true }>>;
+  takeText: (text: string) => Promise<
+    ApiResult<{ copied: true; pasted: boolean; message?: string }>
+  >;
   deleteFile: (fileId: string) => Promise<ApiResult<{ deleted: true }>>;
 };

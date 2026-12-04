@@ -10,6 +10,9 @@ import type {
   ApiResult,
   BrowseData,
   FileEntry,
+  Phrase,
+  PhraseFolder,
+  PhraseInput,
   SessionView,
   User,
   UserRoot
@@ -517,6 +520,116 @@ export function registerIpcHandlers() {
         pasted: pasted.ok,
         message: pasted.ok ? undefined : pasted.error
       });
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle(
+    'phrases:list',
+    async (
+      _event,
+      input: { q?: string; folderId?: string; favorite?: boolean } | undefined
+    ) => {
+      try {
+        const params = new URLSearchParams();
+        if (input?.q) params.set('q', input.q);
+        if (input?.folderId) params.set('folder_id', input.folderId);
+        if (input?.favorite) params.set('favorite', '1');
+        const suffix = params.toString();
+        return ok(await authorized<{ total: number; phrases: Phrase[] }>(`/api/v1/phrases${suffix ? `?${suffix}` : ''}`));
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  );
+
+  ipcMain.handle('phrases:folders', async () => {
+    try {
+      return ok(await authorized<{ folders: PhraseFolder[] }>('/api/v1/phrase-folders'));
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('phrases:create-folder', async (_event, name: string) => {
+    try {
+      if (typeof name !== 'string' || !name.trim() || name.length > 40) {
+        throw new GatewayError('INVALID_NAME', '文件夹名称不合法', 400);
+      }
+      return ok(
+        await authorized<PhraseFolder>('/api/v1/phrase-folders', {
+          method: 'POST',
+          body: { name: name.trim() }
+        })
+      );
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('phrases:create', async (_event, input: PhraseInput) => {
+    try {
+      return ok(await authorized<Phrase>('/api/v1/phrases', { method: 'POST', body: input }));
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('phrases:update', async (_event, id: string, input: Partial<PhraseInput>) => {
+    try {
+      if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) {
+        throw new GatewayError('INVALID_PHRASE_ID', '话术标识不合法', 400);
+      }
+      return ok(await authorized<Phrase>(`/api/v1/phrases/${id}`, { method: 'PATCH', body: input }));
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('phrases:delete', async (_event, id: string) => {
+    try {
+      if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) {
+        throw new GatewayError('INVALID_PHRASE_ID', '话术标识不合法', 400);
+      }
+      await authorized<null>(`/api/v1/phrases/${id}`, { method: 'DELETE' });
+      return ok({ deleted: true as const });
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('phrases:use', async (_event, id: string) => {
+    try {
+      if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) {
+        throw new GatewayError('INVALID_PHRASE_ID', '话术标识不合法', 400);
+      }
+      return ok(await authorized<{ use_count: number }>(`/api/v1/phrases/${id}/use`, { method: 'POST' }));
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('clipboard:copy-text', async (_event, text: string) => {
+    try {
+      if (typeof text !== 'string' || !text || text.length > 5000) {
+        throw new GatewayError('INVALID_TEXT', '文本不合法', 400);
+      }
+      await clipboard.writeText(text);
+      return ok({ copied: true as const });
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('clipboard:take-text', async (_event, text: string) => {
+    try {
+      if (typeof text !== 'string' || !text || text.length > 5000) {
+        throw new GatewayError('INVALID_TEXT', '文本不合法', 400);
+      }
+      await clipboard.writeText(text);
+      const pasted = await restoreAndPaste();
+      return ok({ copied: true as const, pasted: pasted.ok, message: pasted.ok ? undefined : pasted.error });
     } catch (error) {
       return fail(error);
     }

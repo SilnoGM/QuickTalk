@@ -13,6 +13,15 @@ const api: QuickTalkApi = {
   copyImage: (fileId) => ipcRenderer.invoke('files:copy-image', fileId),
   takeImage: (fileId) => ipcRenderer.invoke('files:take-image', fileId),
   getPasteTarget: () => ipcRenderer.invoke('paste:target'),
+  listPhrases: (input) => ipcRenderer.invoke('phrases:list', input),
+  listPhraseFolders: () => ipcRenderer.invoke('phrases:folders'),
+  createPhraseFolder: (name) => ipcRenderer.invoke('phrases:create-folder', name),
+  createPhrase: (input) => ipcRenderer.invoke('phrases:create', input),
+  updatePhrase: (id, input) => ipcRenderer.invoke('phrases:update', id, input),
+  deletePhrase: (id) => ipcRenderer.invoke('phrases:delete', id),
+  usePhrase: (id) => ipcRenderer.invoke('phrases:use', id),
+  copyText: (text) => ipcRenderer.invoke('clipboard:copy-text', text),
+  takeText: (text) => ipcRenderer.invoke('clipboard:take-text', text),
   deleteFile: (fileId) => ipcRenderer.invoke('files:delete', fileId)
 };
 

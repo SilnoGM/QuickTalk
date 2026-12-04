@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { BrowseData, FileEntry, SessionView } from '../../shared/types';
+import PhraseScreen from './PhraseScreen';
 
 type Screen = 'loading' | 'login' | 'change-password' | 'main';
 
@@ -263,6 +264,7 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
   const [notice, setNotice] = useState('');
   const [uploading, setUploading] = useState(false);
   const [menu, setMenu] = useState<{ file: FileEntry; x: number; y: number } | null>(null);
+  const [showPhrases, setShowPhrases] = useState(false);
   const [preview, setPreview] = useState<{
     file: FileEntry;
     src: string | null;
@@ -389,6 +391,10 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
     return () => window.removeEventListener('keydown', escape);
   }, [preview]);
 
+  if (showPhrases) {
+    return <PhraseScreen session={session} onLogout={onLogout} onShowFiles={() => setShowPhrases(false)} />;
+  }
+
   return (
     <div className="main">
       <header className="topbar">
@@ -402,7 +408,7 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
 
       <nav className="tabs" aria-label="内容类型">
         <button className="active">素材</button>
-        <button disabled title="下一步接入">快捷语</button>
+        <button onClick={() => setShowPhrases(true)}>快捷语</button>
         <span className="rootpath">{session.root?.path ?? '未配置目录'}</span>
       </nav>
 

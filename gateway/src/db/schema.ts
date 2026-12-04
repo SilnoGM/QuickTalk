@@ -151,5 +151,73 @@ export const files = sqliteTable(
   ]
 );
 
+export const phraseFolders = sqliteTable(
+  'phrase_folders',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    sort: integer('sort').notNull().default(0),
+    createdAt: text('created_at').notNull().$defaultFn(now)
+  },
+  (table) => [uniqueIndex('phrase_folders_owner_name_unq').on(table.ownerId, table.name)]
+);
+
+export const phrases = sqliteTable(
+  'phrases',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    folderId: text('folder_id').references(() => phraseFolders.id, { onDelete: 'set null' }),
+    title: text('title').notNull(),
+    content: text('content').notNull(),
+    isFavorite: integer('is_favorite', { mode: 'boolean' }).notNull().default(false),
+    useCount: integer('use_count').notNull().default(0),
+    lastUsedAt: text('last_used_at'),
+    createdAt: text('created_at').notNull().$defaultFn(now),
+    updatedAt: text('updated_at').notNull().$defaultFn(now),
+    deletedAt: text('deleted_at')
+  },
+  (table) => [
+    index('phrases_owner_folder_idx').on(table.ownerId, table.folderId, table.deletedAt),
+    index('phrases_owner_favorite_idx').on(table.ownerId, table.isFavorite)
+  ]
+);
+
+export const phraseTags = sqliteTable(
+  'phrase_tags',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    normalizedName: text('normalized_name').notNull(),
+    createdAt: text('created_at').notNull().$defaultFn(now)
+  },
+  (table) => [uniqueIndex('phrase_tags_owner_name_unq').on(table.ownerId, table.normalizedName)]
+);
+
+export const phraseTagLinks = sqliteTable(
+  'phrase_tag_links',
+  {
+    phraseId: text('phrase_id')
+      .notNull()
+      .references(() => phrases.id, { onDelete: 'cascade' }),
+    tagId: text('tag_id')
+      .notNull()
+      .references(() => phraseTags.id, { onDelete: 'cascade' })
+  },
+  (table) => [uniqueIndex('phrase_tag_links_unq').on(table.phraseId, table.tagId)]
+);
+
+export type PhraseRow = typeof phrases.$inferSelect;
+export type PhraseFolderRow = typeof phraseFolders.$inferSelect;
+export type PhraseTagRow = typeof phraseTags.$inferSelect;
+
 export type FileRow = typeof files.$inferSelect;
 export type FolderRow = typeof folders.$inferSelect;
