@@ -275,10 +275,12 @@ function UsersPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [selected, setSelected] = useState<AdminUser | null>(null);
   const [notice, setNotice] = useState('');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [reload, setReload] = useState(0);
   const [form, setForm] = useState({ username: '', display_name: '', root_path: '', quota_gb: '10', status: 'active' });
 
   useEffect(() => {
+    setSelectedIds(new Set());
     void api.users({ q: query || undefined, status: status || undefined })
       .then((result) => setUsers(result.users))
       .catch((caught) => setNotice(caught.message));
@@ -311,6 +313,47 @@ function UsersPage() {
     }
   }
 
+  function toggleSelect(id: string) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAll() {
+    setSelectedIds((current) => current.size === users.length ? new Set() : new Set(users.map((user) => user.id)));
+  }
+
+  async function bulk(action: 'disable' | 'enable' | 'reset_password' | 'unbind_devices' | 'quota') {
+    if (selectedIds.size === 0) return;
+    if (action === 'reset_password' && !window.confirm(`重置 ${selectedIds.size} 个用户的密码？`)) return;
+    let quotaGb: number | undefined;
+    if (action === 'quota') {
+      const value = window.prompt('统一配额（GB）');
+      if (!value) return;
+      quotaGb = Number(value);
+      if (!Number.isFinite(quotaGb) || quotaGb < 1) return;
+    }
+    try {
+      const result = await api.bulkUsers(action, [...selectedIds], quotaGb);
+      setNotice(`批量完成：成功 ${result.success.length}，失败 ${result.failed.length}`);
+      setSelectedIds(new Set());
+      setReload((value) => value + 1);
+    } catch (caught) {
+      setNotice(caught instanceof Error ? caught.message : '批量操作失败');
+    }
+  }
+
+  async function exportUsers() {
+    try {
+      await api.exportUsers({ q: query || undefined, status: status || undefined });
+    } catch (caught) {
+      setNotice(caught instanceof Error ? caught.message : '导出失败');
+    }
+  }
+
   async function resetPassword(user: AdminUser) {
     if (!window.confirm(`重置「${user.display_name}」的密码为初始密码？`)) return;
     try {
@@ -330,13 +373,28 @@ function UsersPage() {
           <option value="active">正常</option>
           <option value="disabled">已禁用</option>
         </select>
+        <span className="adm-spacer" />
+        <button className="adm-secondary" onClick={exportUsers}>导出 CSV</button>
         <button className="adm-primary" onClick={() => setCreateOpen(true)}>+ 新建用户</button>
       </div>
+      {selectedIds.size > 0 ? (
+        <div className="adm-bulkbar">
+          <b>已选 {selectedIds.size} 人</b>
+          <button onClick={() => bulk('disable')}>禁用</button>
+          <button onClick={() => bulk('enable')}>启用</button>
+          <button onClick={() => bulk('reset_password')}>重置密码</button>
+          <button onClick={() => bulk('unbind_devices')}>解绑设备</button>
+          <button onClick={() => bulk('quota')}>调整配额</button>
+          <span className="adm-spacer" />
+          <button className="adm-link" onClick={() => setSelectedIds(new Set())}>清除选择</button>
+        </div>
+      ) : null}
       {notice ? <div className="adm-notice">{notice}</div> : null}
       <div className="adm-table">
-        <div className="adm-tr head"><span>用户</span><span>状态</span><span>根目录</span><span>设备</span><span>容量</span><span>最近活跃</span><span>操作</span></div>
+        <div className="adm-tr head"><span><input type="checkbox" checked={users.length > 0 && selectedIds.size === users.length} onChange={toggleAll} /></span><span>用户</span><span>状态</span><span>根目录</span><span>设备</span><span>容量</span><span>最近活跃</span><span>操作</span></div>
         {users.map((user) => (
           <div className="adm-tr" key={user.id}>
+            <span><input type="checkbox" checked={selectedIds.has(user.id)} onChange={() => toggleSelect(user.id)} /></span>
             <span><b>{user.display_name}</b><small>@{user.username}</small></span>
             <span><i className={`adm-dot ${user.status}`} />{user.status === 'active' ? '正常' : '已禁用'}</span>
             <span className="mono">{user.root_path ?? '—'}</span>
@@ -453,6 +511,7 @@ function AuditPage() {
   return (
     <>
       <div className="adm-toolbar">
+        <button className="adm-secondary" onClick={() => api.exportAudit(action || undefined).catch((caught) => setError(caught.message))}>导出 CSV</button>
         <select value={action} onChange={(event) => setAction(event.target.value)}>
           <option value="">全部动作</option>
           <option value="login">登录成功</option>

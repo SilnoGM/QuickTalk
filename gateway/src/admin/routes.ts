@@ -144,28 +144,136 @@ function revokeAllSessions(db: AppDb, userId: string) {
     .run();
 }
 
+function listUsersForAdmin(db: AppDb, input: z.infer<typeof listUsersSchema>) {
+  let rows = db.select().from(users).where(eq(users.role, 'user')).orderBy(users.createdAt).all();
+  if (input.status) rows = rows.filter((row) => row.status === input.status);
+  const withMetrics = rows.map((row) => ({ row, metrics: userMetrics(db, row.id) }));
+  const query = input.q?.trim().toLowerCase();
+  const filtered = query
+    ? withMetrics.filter(({ row, metrics }) => {
+        const haystack = [row.username, row.displayName, metrics.root?.relativePath ?? ''].join(' ').toLowerCase();
+        return haystack.includes(query);
+      })
+    : withMetrics;
+  return { total: filtered.length, rows: filtered };
+}
+
+function csvCell(value: unknown) {
+  let text = value === null || value === undefined ? '' : String(value);
+  if (/^[=+\-@]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
 export function registerAdminRoutes(app: FastifyInstance, config: AppConfig, db: AppDb) {
   const adminGuard = createAdminGuard(config, db);
 
   app.get('/admin/users', { preHandler: adminGuard() }, async (request) => {
     const input = listUsersSchema.parse(request.query);
-    let rows = db.select().from(users).where(eq(users.role, 'user')).orderBy(users.createdAt).all();
-    if (input.status) rows = rows.filter((row) => row.status === input.status);
-    const withMetrics = rows.map((row) => ({ row, metrics: userMetrics(db, row.id) }));
-    const query = input.q?.trim().toLowerCase();
-    const filtered = query
-      ? withMetrics.filter(({ row, metrics }) => {
-          const haystack = [row.username, row.displayName, metrics.root?.relativePath ?? ''].join(' ').toLowerCase();
-          return haystack.includes(query);
-        })
-      : withMetrics;
-    const total = filtered.length;
+    const result = listUsersForAdmin(db, input);
     return {
-      total,
-      users: filtered
+      total: result.total,
+      users: result.rows
         .slice(input.offset, input.offset + input.limit)
         .map(({ row, metrics }) => userDto(row, metrics))
     };
+  });
+
+  app.get('/admin/users/export', { preHandler: adminGuard() }, async (request, reply) => {
+    const input = listUsersSchema.parse(request.query);
+    const result = listUsersForAdmin(db, input);
+    const lines = [
+      ['用户名', '显示名', '状态', '根目录', '设备数', '已用', '配额', '最近活跃'].map(csvCell).join(','),
+      ...result.rows.map(({ row, metrics }) =>
+        [
+          row.username,
+          row.displayName,
+          row.status,
+          metrics.root?.relativePath ?? '',
+          metrics.activeDevices,
+          metrics.usage,
+          metrics.root?.quotaBytes ?? '',
+          metrics.lastSeen ?? ''
+        ]
+          .map(csvCell)
+          .join(',')
+      )
+    ];
+    writeAudit(db, request, {
+      actorId: request.auth!.user.id,
+      action: 'admin_users_export',
+      targetType: 'user',
+      metadata: { count: result.rows.length }
+    });
+    return reply
+      .header('content-type', 'text/csv; charset=utf-8')
+      .header('content-disposition', 'attachment; filename="quicktalk-users.csv"')
+      .send(`\uFEFF${lines.join('\r\n')}`);
+  });
+
+  app.post('/admin/users/bulk', { preHandler: adminGuard() }, async (request) => {
+    const input = z
+      .object({
+        action: z.enum(['disable', 'enable', 'reset_password', 'unbind_devices', 'quota']),
+        user_ids: z.array(z.string().min(1).max(64)).min(1).max(200),
+        quota_gb: z.coerce.number().int().min(1).max(1024).optional()
+      })
+      .parse(request.body);
+    if (input.action === 'reset_password' && !config.initialPassword) {
+      throw new AppError(500, 'INITIAL_PASSWORD_NOT_CONFIGURED', '网关未配置初始密码');
+    }
+    if (input.action === 'quota' && input.quota_gb === undefined) {
+      throw new AppError(400, 'VALIDATION_ERROR', '缺少配额');
+    }
+
+    const success: string[] = [];
+    const failed: Array<{ id: string; code: string; message: string }> = [];
+    for (const id of [...new Set(input.user_ids)]) {
+      try {
+        const row = await loadUser(db, id);
+        if (input.action === 'disable' || input.action === 'enable') {
+          db.update(users)
+            .set({ status: input.action === 'disable' ? 'disabled' : 'active', updatedAt: new Date().toISOString() })
+            .where(eq(users.id, row.id))
+            .run();
+          if (input.action === 'disable' && row.status !== 'disabled') revokeAllSessions(db, row.id);
+        } else if (input.action === 'reset_password') {
+          const passwordHash = await hashPassword(config.initialPassword!);
+          db.update(users)
+            .set({ passwordHash, mustChangePassword: true, updatedAt: new Date().toISOString() })
+            .where(eq(users.id, row.id))
+            .run();
+          revokeAllSessions(db, row.id);
+        } else if (input.action === 'unbind_devices') {
+          const now = new Date().toISOString();
+          db.update(devices).set({ revokedAt: now }).where(and(eq(devices.userId, row.id), isNull(devices.revokedAt))).run();
+          db.update(refreshTokens)
+            .set({ revokedAt: now, revokeReason: 'device_revoked' })
+            .where(and(eq(refreshTokens.userId, row.id), isNull(refreshTokens.revokedAt)))
+            .run();
+        } else {
+          const root = db.select().from(userRoots).where(eq(userRoots.userId, row.id)).get();
+          if (!root) throw new AppError(404, 'ROOT_NOT_FOUND', '用户尚未配置根目录');
+          db.update(userRoots)
+            .set({ quotaBytes: input.quota_gb! * 1024 * 1024 * 1024, updatedAt: new Date().toISOString() })
+            .where(eq(userRoots.id, root.id))
+            .run();
+        }
+        success.push(row.id);
+      } catch (error) {
+        failed.push({
+          id,
+          code: error instanceof AppError ? error.code : 'INTERNAL',
+          message: error instanceof Error ? error.message : '操作失败'
+        });
+      }
+    }
+    writeAudit(db, request, {
+      actorId: request.auth!.user.id,
+      action: 'admin_bulk',
+      targetType: 'user',
+      metadata: { action: input.action, success: success.length, failed: failed.length }
+    });
+    return { success, failed };
   });
 
   app.post('/admin/users', { preHandler: adminGuard() }, async (request, reply) => {
@@ -485,6 +593,52 @@ export function registerAdminRoutes(app: FastifyInstance, config: AppConfig, db:
         created_at: row.createdAt
       }))
     };
+  });
+
+  app.get('/admin/audit/export', { preHandler: adminGuard() }, async (request, reply) => {
+    const input = auditSchema.parse(request.query);
+    const conditions = [];
+    if (input.action) conditions.push(eq(auditLogs.action, input.action));
+    if (input.actor_id) conditions.push(eq(auditLogs.actorId, input.actor_id));
+    if (input.from) conditions.push(gte(auditLogs.createdAt, input.from));
+    if (input.to) conditions.push(lte(auditLogs.createdAt, input.to));
+    const where = conditions.length ? and(...conditions) : undefined;
+    const rows = db
+      .select()
+      .from(auditLogs)
+      .where(where)
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(10000)
+      .all();
+    const actorIds = [...new Set(rows.map((row) => row.actorId).filter((id): id is string => Boolean(id)))];
+    const actorRows = actorIds.length
+      ? db.select({ id: users.id, username: users.username, displayName: users.displayName }).from(users).where(inArray(users.id, actorIds)).all()
+      : [];
+    const actorMap = new Map(actorRows.map((row) => [row.id, row]));
+    const lines = [
+      ['时间', '操作人', '动作', '对象类型', '对象 ID', 'metadata'].map(csvCell).join(','),
+      ...rows.map((row) => {
+        const actor = row.actorId ? actorMap.get(row.actorId) : null;
+        return [
+          row.createdAt,
+          actor ? `${actor.displayName} (@${actor.username})` : (row.actorId ?? ''),
+          row.action,
+          row.targetType,
+          row.targetId ?? '',
+          row.metadataJson
+        ].map(csvCell).join(',');
+      })
+    ];
+    writeAudit(db, request, {
+      actorId: request.auth!.user.id,
+      action: 'admin_audit_export',
+      targetType: 'audit',
+      metadata: { count: rows.length }
+    });
+    return reply
+      .header('content-type', 'text/csv; charset=utf-8')
+      .header('content-disposition', 'attachment; filename="quicktalk-audit.csv"')
+      .send(`\uFEFF${lines.join('\r\n')}`);
   });
 
   app.get('/admin/admins', { preHandler: adminGuard() }, async () => {

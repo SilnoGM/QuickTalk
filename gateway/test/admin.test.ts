@@ -157,6 +157,36 @@ describe('admin users, audit and settings', () => {
     expect(blockedLogin.statusCode).toBe(401);
   });
 
+  it('supports bulk actions and CSV export', async () => {
+    const bulk = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/admin/users/bulk',
+      headers: authHeader(adminToken),
+      payload: { action: 'disable', user_ids: [createdUserId] }
+    });
+    expect(bulk.statusCode).toBe(200);
+    expect((bulk.json() as { success: string[] }).success).toContain(createdUserId);
+
+    const usersCsv = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/users/export',
+      headers: authHeader(adminToken)
+    });
+    expect(usersCsv.statusCode).toBe(200);
+    expect(usersCsv.headers['content-type']).toContain('text/csv');
+    expect(usersCsv.body).toContain('用户名');
+    expect(usersCsv.body).toContain('newuser');
+
+    const auditCsv = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/audit/export',
+      headers: authHeader(adminToken)
+    });
+    expect(auditCsv.statusCode).toBe(200);
+    expect(auditCsv.body).toContain('动作');
+    expect(auditCsv.body).toContain('admin_bulk');
+  });
+
   it('returns dashboard, audit, tree and settings', async () => {
     const dashboard = await ctx.app.inject({
       method: 'GET',

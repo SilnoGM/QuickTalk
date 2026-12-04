@@ -78,6 +78,8 @@ npm run seed
 - `DELETE /api/v1/phrase-folders/:id`
 - `GET /api/v1/phrase-tags`
 - `GET /api/v1/admin/users`
+- `GET /api/v1/admin/users/export`
+- `POST /api/v1/admin/users/bulk`
 - `POST /api/v1/admin/users`
 - `PATCH /api/v1/admin/users/:id`
 - `POST /api/v1/admin/users/:id/password-reset`
@@ -88,6 +90,7 @@ npm run seed
 - `GET /api/v1/admin/users/:id/phrases`
 - `GET /api/v1/admin/dashboard`
 - `GET /api/v1/admin/audit`
+- `GET /api/v1/admin/audit/export`
 - `GET /api/v1/admin/admins`
 - `GET /api/v1/admin/nas/tree`
 - `GET/PATCH /api/v1/admin/settings`
@@ -118,7 +121,9 @@ npm run seed
 - 创建用户使用 `INITIAL_PASSWORD`，强制首次改密；重置密码提升 `token_version` 并撤销会话。
 - 目录映射只能指向 `NAS_USERS_ROOT` 内已存在目录；`relative_path` 唯一，冲突返回 `PATH_IN_USE`。
 - 话术只读；查看写 `admin_view_phrases` 审计。
-- 后台 Web UI、只读系统状态已接入；批量、导出待实现。
+- 用户/审计 CSV 导出写审计；公式注入前缀防护。
+- 批量禁用/重置密码/解绑/配额逐用户返回成功/失败。
+- 后台 Web UI、只读系统状态、批量操作与 CSV 导出已接入；审计分页与话术只读页签待实现。
 
 ## 认证模型
 

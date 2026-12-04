@@ -189,6 +189,30 @@ async function request<T>(
   }
 }
 
+async function download(path: string, filename: string) {
+  if (!session) throw new ApiError('AUTH_REQUIRED', '请先登录', 401);
+  const response = await fetch(`${API}${path}`, {
+    headers: { authorization: `Bearer ${session.accessToken}` }
+  });
+  if (!response.ok) {
+    let message = '导出失败';
+    try {
+      const body = (await response.json()) as { message?: string };
+      message = body.message ?? message;
+    } catch {
+      // ignore
+    }
+    throw new ApiError('EXPORT_FAILED', message, response.status);
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
 export const api = {
   async login(username: string, password: string) {
     const result = await rawRequest<{
@@ -277,6 +301,19 @@ export const api = {
   revokeDevice: (userId: string, deviceIdValue: string) =>
     request<null>(`/admin/users/${userId}/devices/${deviceIdValue}`, { method: 'DELETE' }),
   phrases: (id: string) => request<{ phrases: AdminPhrase[] }>(`/admin/users/${id}/phrases`),
+  bulkUsers: (action: 'disable' | 'enable' | 'reset_password' | 'unbind_devices' | 'quota', userIds: string[], quotaGb?: number) =>
+    request<{ success: string[]; failed: Array<{ id: string; code: string; message: string }> }>(
+      '/admin/users/bulk',
+      { method: 'POST', body: { action, user_ids: userIds, ...(quotaGb ? { quota_gb: quotaGb } : {}) } }
+    ),
+  exportUsers: (query: { q?: string; status?: string } = {}) => {
+    const params = new URLSearchParams();
+    if (query.q) params.set('q', query.q);
+    if (query.status) params.set('status', query.status);
+    return download(`/admin/users/export${params.toString() ? `?${params.toString()}` : ''}`, 'quicktalk-users.csv');
+  },
+  exportAudit: (action?: string) =>
+    download(`/admin/audit/export${action ? `?action=${encodeURIComponent(action)}` : ''}`, 'quicktalk-audit.csv'),
   audit: (query: { action?: string; limit?: number; offset?: number }) => {
     const params = new URLSearchParams();
     if (query.action) params.set('action', query.action);
