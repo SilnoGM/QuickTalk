@@ -232,6 +232,78 @@
     100% { opacity: 0; transform: scale(1.55); }
   }
 
+  /* ---------- 空状态首次出现 ---------- */
+  .empty-scene { display: none; height: 100%; flex-direction: column; align-items: center; justify-content: center; padding: 0 32px; text-align: center; }
+  .panel.empty .empty-scene { display: flex; }
+  .panel.empty .grid, .panel.empty .drop, .panel.empty .skeleton { display: none; }
+  .em { position: relative; width: 64px; height: 64px; border-radius: 50%; background: var(--qt-primary-50); color: var(--qt-primary-600); display: grid; place-items: center; }
+  .emmark { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .emmark path { stroke-dasharray: 200; stroke-dashoffset: 200; }
+  .spark { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--qt-primary-300); opacity: 0; }
+  .spark.s1 { left: 0; top: 14px; }
+  .spark.s2 { right: 2px; top: 26px; }
+  .spark.s3 { right: 10px; bottom: 4px; }
+  .empty-scene h4 { margin: 12px 0 0; font-size: 15px; font-weight: 600; }
+  .empty-scene p { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: var(--qt-text-secondary); }
+  .empty-acts { display: flex; gap: 8px; margin-top: 14px; }
+  .empty-scene .btn { height: 40px; padding: 0 18px; font-size: 13.5px; }
+  .bar-default { display: none; align-items: center; gap: 8px; width: 100%; }
+  .panel.empty .bar-sel, .panel.empty .bar-loading { display: none; }
+  .panel.empty .bar-default { display: flex; }
+  .panel.play-empty .em { animation: qt-em-in var(--qt-duration-empty) var(--qt-ease-overshoot) both; }
+  .panel.play-empty .emmark path { animation: qt-draw-line .5s .12s ease forwards; }
+  .panel.play-empty .spark { animation: qt-spark .6s .35s ease-out both; }
+  .panel.play-empty .spark.s2 { animation-delay: .45s; }
+  .panel.play-empty .spark.s3 { animation-delay: .55s; }
+  .panel.play-empty .empty-scene h4 { animation: qt-fade-up .4s .15s var(--qt-ease-enter) both; }
+  .panel.play-empty .empty-scene p { animation: qt-fade-up .4s .23s var(--qt-ease-enter) both; }
+  .panel.play-empty .empty-acts { animation: qt-fade-up .4s .31s var(--qt-ease-enter) both; }
+  @keyframes qt-em-in {
+    0% { opacity: 0; transform: scale(.7) rotate(-6deg); }
+    60% { opacity: 1; transform: scale(1.06) rotate(1deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0); }
+  }
+  @keyframes qt-draw-line { to { stroke-dashoffset: 0; } }
+  @keyframes qt-spark {
+    0% { opacity: 0; transform: scale(0); }
+    40% { opacity: 1; transform: scale(1.2); }
+    100% { opacity: 0; transform: scale(.6); }
+  }
+  @keyframes qt-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- 首次打开引导 ---------- */
+  .tour { position: absolute; inset: 0; z-index: 200; display: none; }
+  .tour.show { display: block; }
+  .spot {
+    position: absolute; border: 2px solid var(--qt-primary-400); border-radius: 14px;
+    box-shadow: 0 0 0 9999px rgba(15,23,42,.55); pointer-events: none; z-index: 1;
+    transition: left var(--qt-duration-tour-step) var(--qt-ease-enter),
+                top var(--qt-duration-tour-step) var(--qt-ease-enter),
+                width var(--qt-duration-tour-step) var(--qt-ease-enter),
+                height var(--qt-duration-tour-step) var(--qt-ease-enter),
+                border-radius var(--qt-duration-tour-step) var(--qt-ease-enter);
+  }
+  .tourcard {
+    position: absolute; left: 16px; bottom: 24px; width: 320px;
+    background: #fff; border-radius: 14px; padding: 14px 16px;
+    box-shadow: var(--qt-shadow-lg); z-index: 2;
+    opacity: 0; transform: translateY(8px) scale(.97);
+  }
+  .tour.show .tourcard { animation: qt-tour-in var(--qt-duration-tour) var(--qt-ease-overshoot) both; }
+  .tour.show .tourcard.swap { animation: qt-tour-swap var(--qt-duration-tour-step) var(--qt-ease-enter) both; }
+  @keyframes qt-tour-in { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes qt-tour-swap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .tourtop { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .tourstep { font-size: 10.5px; font-weight: 600; color: var(--qt-primary-800); background: var(--qt-primary-100); border-radius: 999px; padding: 2px 8px; }
+  .tourdots { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+  .tourdots i { width: 5px; height: 5px; border-radius: 50%; background: var(--qt-neutral-300); display: block; }
+  .tourdots i.on { width: 12px; border-radius: 999px; background: var(--qt-primary-600); }
+  .tourcard h3 { margin: 4px 0; font-size: 15px; font-weight: 600; }
+  .tourcard p { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--qt-text-secondary); }
+  .touractions { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+  .tourbtn { height: 32px; border-radius: 8px; border: 1px solid var(--qt-border-default); background: #fff; color: var(--qt-neutral-700); font-family: inherit; font-size: 12.5px; padding: 0 10px; cursor: pointer; }
+  .tourbtn.pri { margin-left: auto; border-color: var(--qt-primary-600); background: var(--qt-primary-600); color: #fff; font-weight: 600; }
+
   /* ---------- 控制区 ---------- */
   .controls { flex: 1; min-width: 300px; display: flex; flex-direction: column; gap: 16px; }
   .card { background: #fff; border: 1px solid var(--qt-border-default); border-radius: 14px; padding: 16px; box-shadow: var(--qt-shadow-xs); }
@@ -258,7 +330,18 @@
   html.reduce .chip.on,
   html.reduce .ball.pop,
   html.reduce .drop.show .dzicon,
-  html.reduce .toast.show .tick::after { animation: none; }
+  html.reduce .toast.show .tick::after,
+  html.reduce .panel.play-empty .em,
+  html.reduce .panel.play-empty .emmark path,
+  html.reduce .panel.play-empty .spark,
+  html.reduce .panel.play-empty .empty-scene h4,
+  html.reduce .panel.play-empty .empty-scene p,
+  html.reduce .panel.play-empty .empty-acts,
+  html.reduce .tour.show .tourcard,
+  html.reduce .tour.show .tourcard.swap { animation: none; }
+  html.reduce .emmark path { stroke-dashoffset: 0; }
+  html.reduce .tour.show .tourcard { opacity: 1; transform: none; }
+  html.reduce .spot { transition: none; }
   html.reduce .thumb:hover,
   html.reduce .ball:hover,
   html.reduce .ball:active,
@@ -271,7 +354,18 @@
     .chip.on,
     .ball.pop,
     .drop.show .dzicon,
-    .toast.show .tick::after { animation: none; }
+    .toast.show .tick::after,
+    .panel.play-empty .em,
+    .panel.play-empty .emmark path,
+    .panel.play-empty .spark,
+    .panel.play-empty .empty-scene h4,
+    .panel.play-empty .empty-scene p,
+    .panel.play-empty .empty-acts,
+    .tour.show .tourcard,
+    .tour.show .tourcard.swap { animation: none; }
+    .emmark path { stroke-dashoffset: 0; }
+    .tour.show .tourcard { opacity: 1; transform: none; }
+    .spot { transition: none; }
     .thumb:hover,
     .ball:hover,
     .ball:active,
@@ -339,6 +433,18 @@
             <div class="skcell"><div class="skthumb"></div><div class="skline"></div></div>
             <div class="skcell"><div class="skthumb"></div><div class="skline"></div></div>
           </div><div class="skhint"><span class="spin"></span>正在连接 NAS…</div></div>
+          <div class="empty-scene" id="empty">
+            <div class="em">
+              <svg class="emmark" viewBox="0 0 64 64">
+                <path d="M14.5 17.5h19a6 6 0 0 1 6 6v6a6 6 0 0 1-6 6H25l-5.5 4.6V35.5h-5a6 6 0 0 1-6-6v-6a6 6 0 0 1 6-6z"/>
+                <path d="M30.5 26h15.5a5.5 5.5 0 0 1 5.5 5.5v5a5.5 5.5 0 0 1-5.5 5.5H39l-4.5 3.8V42h-4a5.5 5.5 0 0 1-5.5-5.5v-5A5.5 5.5 0 0 1 30.5 26z"/>
+              </svg>
+              <i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i>
+            </div>
+            <h4>这个文件夹还没有素材</h4>
+            <p>把商品图、视频拖进来，或点击上传</p>
+            <div class="empty-acts"><button class="btn pri">上传素材</button><button class="btn">新建文件夹</button></div>
+          </div>
         </div>
         <div class="actionbar">
           <div class="bar-sel">
@@ -352,11 +458,26 @@
             <button class="ibtn" disabled><svg><use href="#i-upload"/></svg></button>
             <button class="ibtn" disabled><svg><use href="#i-folder"/></svg></button>
           </div>
+          <div class="bar-default">
+            <span class="barhint">拖入文件即可上传</span>
+            <button class="btn">上传</button>
+            <button class="ibtn"><svg><use href="#i-folder"/></svg></button>
+          </div>
         </div>
         <div class="toast" id="toast"><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>已粘贴到聊天窗口</div>
       </section>
 
       <button class="ball" id="ball" aria-label="打开或收起面板"><img src="./设计资产/导出/悬浮球-64.png" alt=""></button>
+
+      <div class="tour" id="tour">
+        <div class="spot" id="spot"></div>
+        <div class="tourcard" id="tourcard">
+          <div class="tourtop"><span class="tourstep" id="tourStep">1 / 3</span><span class="tourdots" id="tourDots"><i class="on"></i><i></i><i></i></span></div>
+          <h3 id="tourTitle">先看素材</h3>
+          <p id="tourBody">点击缩略图预览，点「取用」会自动粘贴到当前聊天窗口。</p>
+          <div class="touractions"><button class="tourbtn" id="tourSkip">跳过</button><button class="tourbtn pri" id="tourNext">下一步</button></div>
+        </div>
+      </div>
     </div>
 
     <aside class="controls">
@@ -367,6 +488,8 @@
         <button id="playToast">粘贴成功</button>
         <button id="playDrag">模拟拖入</button>
         <button id="toggleSkeleton">切换骨架屏</button>
+        <button id="playEmpty">空状态首次出现</button>
+        <button id="playTour">首次打开引导</button>
         <label class="reduce"><input type="checkbox" id="reduce"> 减少动效（模拟 prefers-reduced-motion）</label>
         <p class="state" id="state">面板已打开</p>
       </div>
@@ -380,6 +503,8 @@
           <li>拖拽覆盖层 <code>160ms</code> + 图标脉冲</li>
           <li>骨架屏 <code>shimmer 1.4s</code></li>
           <li>Tab 滑块 <code>220ms</code> / 胶囊 <code>240ms</code></li>
+          <li>空状态首次 <code>800ms</code> 绘制 + 弹入</li>
+          <li>引导卡片 <code>360ms</code> / 步骤 <code>240ms</code></li>
           <li>按钮按压 <code>100ms</code></li>
         </ul>
       </div>
@@ -484,12 +609,138 @@
     setState('分类切换：240ms 弹跳');
   }));
 
-  // 深链状态：?demo=skeleton | drag | toast | closed
+  // 空状态首次出现
+  const emptyBtn = document.getElementById('playEmpty');
+  emptyBtn.addEventListener('click', () => {
+    if (!panel.classList.contains('open')) openPanel();
+    const on = !panel.classList.contains('empty');
+    panel.classList.toggle('empty', on);
+    emptyBtn.textContent = on ? '恢复素材' : '空状态首次出现';
+    panel.classList.remove('play-empty');
+    void panel.offsetWidth;
+    if (on) {
+      panel.classList.add('play-empty');
+      setState('空状态首次出现：800ms 绘制 + 弹入');
+    } else {
+      setState('已恢复素材');
+    }
+  });
+
+  // 首次打开引导
+  const stage = document.querySelector('.stage');
+  const tour = document.getElementById('tour');
+  const spot = document.getElementById('spot');
+  const tourCard = document.getElementById('tourcard');
+  const tourStep = document.getElementById('tourStep');
+  const tourDots = document.getElementById('tourDots');
+  const tourTitle = document.getElementById('tourTitle');
+  const tourBody = document.getElementById('tourBody');
+  const tourNext = document.getElementById('tourNext');
+  let tourIndex = 0;
+
+  function unionRect(a, b) {
+    const ra = a.getBoundingClientRect();
+    const rb = b.getBoundingClientRect();
+    const left = Math.min(ra.left, rb.left);
+    const top = Math.min(ra.top, rb.top);
+    const right = Math.max(ra.right, rb.right);
+    const bottom = Math.max(ra.bottom, rb.bottom);
+    return { left, top, right, bottom, width: right - left, height: bottom - top };
+  }
+
+  const tourSteps = [
+    {
+      target: () => unionRect(panel.querySelector('.content'), panel.querySelector('.actionbar')),
+      title: '先看素材',
+      body: '点击缩略图预览，点「取用」会自动粘贴到当前聊天窗口。',
+      radius: '14px', pad: 6, pos: 'top'
+    },
+    {
+      target: () => panel.querySelector('.tabs').getBoundingClientRect(),
+      title: '切到快捷语',
+      body: '常用话术一键取用；右键可编辑、收藏或删除。',
+      radius: '10px', pad: 6, pos: 'bottom'
+    },
+    {
+      target: () => ball.getBoundingClientRect(),
+      title: '随时可用',
+      body: '拖动悬浮球贴边；Alt / ⌥ + Space 随时打开面板。',
+      radius: '50%', pad: 8, pos: 'top'
+    }
+  ];
+
+  function renderTour() {
+    const step = tourSteps[tourIndex];
+    const r = step.target();
+    const s = stage.getBoundingClientRect();
+    const pr = panel.getBoundingClientRect();
+    spot.style.left = (r.left - s.left - step.pad) + 'px';
+    spot.style.top = (r.top - s.top - step.pad) + 'px';
+    spot.style.width = (r.width + step.pad * 2) + 'px';
+    spot.style.height = (r.height + step.pad * 2) + 'px';
+    spot.style.borderRadius = step.radius;
+    tourCard.style.left = (pr.left - s.left + 16) + 'px';
+    tourCard.style.width = (pr.width - 32) + 'px';
+    if (step.pos === 'bottom') {
+      tourCard.style.top = 'auto';
+      tourCard.style.bottom = (s.bottom - pr.bottom + 16) + 'px';
+    } else {
+      tourCard.style.bottom = 'auto';
+      tourCard.style.top = (pr.top - s.top + 16) + 'px';
+    }
+    tourStep.textContent = `${tourIndex + 1} / 3`;
+    tourTitle.textContent = step.title;
+    tourBody.textContent = step.body;
+    [...tourDots.children].forEach((d, i) => d.classList.toggle('on', i === tourIndex));
+    tourNext.textContent = tourIndex === tourSteps.length - 1 ? '开始使用' : '下一步';
+    tourCard.classList.remove('swap');
+    void tourCard.offsetWidth;
+    tourCard.classList.add('swap');
+    tourNext.focus({ preventScroll: true });
+    setState(`首次打开引导：${tourIndex + 1}/3 · ${step.title}`);
+  }
+
+  function startTour() {
+    if (!panel.classList.contains('open')) {
+      openPanel();
+      setTimeout(startTour, 380);
+      return;
+    }
+    panel.classList.remove('empty');
+    panel.classList.remove('play-empty');
+    emptyBtn.textContent = '空状态首次出现';
+    tourIndex = 0;
+    tour.classList.add('show');
+    renderTour();
+  }
+
+  function endTour(message) {
+    tour.classList.remove('show');
+    setState(message || '引导结束（实际应用只显示一次）');
+  }
+
+  document.getElementById('playTour').addEventListener('click', startTour);
+  tourNext.addEventListener('click', () => {
+    if (tourIndex < tourSteps.length - 1) {
+      tourIndex += 1;
+      renderTour();
+    } else {
+      endTour('引导完成（实际应用只显示一次）');
+    }
+  });
+  document.getElementById('tourSkip').addEventListener('click', () => endTour('已跳过引导（实际应用不再自动显示）'));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && tour.classList.contains('show')) endTour('已退出引导');
+  });
+
+  // 深链状态：?demo=skeleton | drag | toast | closed | empty | tour
   const demo = new URLSearchParams(location.search).get('demo');
   if (demo === 'skeleton') document.getElementById('toggleSkeleton').click();
   if (demo === 'drag') document.getElementById('playDrag').click();
   if (demo === 'toast') document.getElementById('playToast').click();
   if (demo === 'closed') closePanel();
+  if (demo === 'empty') emptyBtn.click();
+  if (demo === 'tour') document.getElementById('playTour').click();
 </script>
 </body>
 </html>

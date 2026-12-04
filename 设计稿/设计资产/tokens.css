@@ -204,6 +204,9 @@
   --qt-duration-stagger: 40ms;
   --qt-duration-lift: 160ms;
   --qt-duration-emphasis: 400ms;
+  --qt-duration-empty: 800ms;
+  --qt-duration-tour: 360ms;
+  --qt-duration-tour-step: 240ms;
   --qt-duration-skeleton: 1400ms;
 
   --qt-ease-standard: cubic-bezier(.2, 0, 0, 1);
@@ -241,6 +244,9 @@
     --qt-duration-stagger: 1ms;
     --qt-duration-lift: 1ms;
     --qt-duration-emphasis: 1ms;
+    --qt-duration-empty: 1ms;
+    --qt-duration-tour: 1ms;
+    --qt-duration-tour-step: 1ms;
     --qt-duration-skeleton: 1ms;
   }
 }
