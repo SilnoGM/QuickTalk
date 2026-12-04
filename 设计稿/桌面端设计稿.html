@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuickTalk 桌面端设计稿 v1.0</title>
+<style>
+  :root{
+    --ink:#0F172A; --sub:#64748B; --line:#E2E8F0;
+    --page:#EEF2F7; --card:#FFFFFF;
+    --p:#2563EB; --p7:#1D4ED8; --p8:#1E40AF; --p1:#DBEAFE; --p50:#EFF6FF;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}
+  .page{max-width:1180px;margin:0 auto;padding:40px 28px 80px}
+
+  header h1{font-size:28px;margin:0 0 10px;letter-spacing:-.015em}
+  header p{margin:0;font-size:13.5px;line-height:1.75;color:var(--sub);max-width:860px}
+  .badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+  .badge{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:11.5px;color:#475569}
+  .badge i{width:8px;height:8px;border-radius:3px;background:var(--p);display:inline-block}
+  .badge b{font-weight:600;color:var(--ink)}
+
+  section{margin-top:38px}
+  .sechead{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
+  .sechead h2{font-size:18px;margin:0;letter-spacing:-.01em}
+  .sechead span{font-size:12px;color:#94A3B8}
+  .seclead{margin:0 0 20px;font-size:13px;line-height:1.7;color:var(--sub);max-width:900px}
+
+  /* ---------- 悬浮球 ---------- */
+  .balls{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .bcard{background:#fff;border:1px solid rgba(15,23,42,.06);border-radius:14px;padding:14px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  .bcard h3{font-size:13px;margin:0 0 10px;display:flex;align-items:center;gap:6px}
+  .bcard h3 em{font-style:normal;font-size:11px;color:#94A3B8;font-weight:400}
+  .bstage{height:118px;border-radius:11px;display:flex;align-items:center;justify-content:center;gap:20px;
+    background:radial-gradient(120% 140% at 15% 0%,#FFFFFF,#E7EDF4);border:1px solid rgba(15,23,42,.05);position:relative;overflow:hidden}
+  .bstage.dark{background:radial-gradient(120% 140% at 15% 0%,#26344A,#0F172A);border-color:rgba(255,255,255,.06)}
+  .ball{display:grid;place-items:center;border-radius:50%;flex:none;
+    background:linear-gradient(145deg,#3B82F6,#2563EB);
+    box-shadow:0 8px 20px -8px rgba(37,99,235,.65),inset 0 1px 0 rgba(255,255,255,.25)}
+  .ball.hover{box-shadow:0 0 0 8px rgba(37,99,235,.12),0 10px 24px -8px rgba(37,99,235,.7),inset 0 1px 0 rgba(255,255,255,.25)}
+  .ball.drag{opacity:.95;box-shadow:0 12px 28px -8px rgba(37,99,235,.8),inset 0 1px 0 rgba(255,255,255,.25)}
+  .bubble{stroke:none!important}
+  .bstage.edge::after{content:"";position:absolute;right:0;top:0;bottom:0;width:10px;background:rgba(15,23,42,.08)}
+  .bcaption{margin:9px 2px 0;font-size:11.5px;color:var(--sub);line-height:1.6}
+
+  /* ---------- 画板 ---------- */
+  .frames{display:flex;flex-wrap:wrap;gap:28px 28px;justify-content:center}
+  .frame{width:480px}
+  .app{position:relative;width:480px;height:640px;background:#fff;border-radius:16px;overflow:hidden;
+    display:flex;flex-direction:column;color:var(--ink);font-size:14px;
+    box-shadow:inset 0 0 0 1px rgba(15,23,42,.08),0 24px 48px -24px rgba(15,23,42,.45)}
+  .cap{margin-top:12px}
+  .cap .num{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.06em;color:#94A3B8;margin-right:8px}
+  .cap b{font-size:13.5px;font-weight:600}
+  .cap span{display:block;margin-top:3px;font-size:11.5px;color:var(--sub);line-height:1.6}
+
+  /* 图标基线 */
+  .app svg,.ico{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .ico{width:16px;height:16px;flex:none}
+
+  /* 标题栏 */
+  .titlebar{height:48px;flex:none;display:flex;align-items:center;gap:8px;padding:0 16px}
+  .brand{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;letter-spacing:-.01em}
+  .mark{width:24px;height:24px;border-radius:8px;background:linear-gradient(145deg,#3B82F6,#2563EB);display:grid;place-items:center;box-shadow:0 2px 6px -2px rgba(37,99,235,.6)}
+  .wspacer{flex:1}
+  .wbtn{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:#94A3B8}
+  .wbtn svg{width:15px;height:15px}
+
+  /* 分段 Tab */
+  .tabs{margin:0 16px 6px;height:34px;padding:3px;border-radius:10px;background:#F1F5F9;display:flex;flex:none}
+  .tab{flex:1;height:28px;border:0;background:transparent;border-radius:8px;font-family:inherit;font-size:13px;font-weight:500;color:#64748B;display:flex;align-items:center;justify-content:center;gap:6px}
+  .tab.on{background:#fff;color:#1E40AF;font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.08),0 0 0 1px rgba(15,23,42,.03)}
+
+  /* 搜索行 */
+  .searchrow{height:36px;margin:0 16px 8px;display:flex;align-items:center;gap:8px;flex:none}
+  .search{flex:1;height:36px;min-width:0;border:1px solid var(--line);background:#F8FAFC;border-radius:8px;display:flex;align-items:center;gap:8px;padding:0 10px;color:#64748B;font-size:12.5px}
+  .search .ico{color:#94A3B8}
+  .tool{width:34px;height:34px;flex:none;border:1px solid var(--line);background:#fff;border-radius:8px;display:grid;place-items:center;color:#64748B}
+  .tool.on{background:var(--p50);border-color:#BFDBFE;color:var(--p8)}
+
+  /* 面包屑 */
+  .crumb{height:20px;flex:none;padding:0 16px;display:flex;align-items:center;gap:4px;font-size:11.5px;color:#64748B;white-space:nowrap;overflow:hidden}
+  .crumb .cur{color:var(--ink);font-weight:500}
+  .crumb i{font-style:normal;color:#CBD5E1}
+
+  /* 分类横排 */
+  .chips{height:32px;flex:none;margin-bottom:8px;padding:0 16px;display:flex;align-items:center;gap:8px;overflow:hidden}
+  .chip{height:28px;flex:none;padding:0 12px;border:0;border-radius:999px;background:#F1F5F9;color:#475569;font-family:inherit;font-size:12px;white-space:nowrap}
+  .chip.on{background:var(--p1);color:var(--p8);font-weight:600}
+  .chips .tool.sm{width:28px;height:28px;margin-left:auto;border:0;background:transparent;color:#64748B}
+  .chips .tool.sm.on{background:var(--p50);color:var(--p8)}
+
+  /* 内容 */
+  .content{flex:1;min-height:0;overflow:hidden}
+
+  /* 操作栏 */
+  .actionbar{height:56px;flex:none;border-top:1px solid var(--line);background:#fff;padding:0 16px;display:flex;align-items:center;gap:8px}
+  .btn{height:34px;border-radius:8px;border:1px solid var(--line);background:#fff;color:#334155;font-family:inherit;font-size:13.5px;font-weight:500;padding:0 14px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .btn.pri{flex:1;border-color:var(--p);background:var(--p);color:#fff;font-weight:600;box-shadow:0 4px 10px -6px rgba(37,99,235,.7)}
+  .btn.auto{flex:none}
+  .btn.sm{height:28px;font-size:12px;padding:0 10px}
+  .btn.ghost{border-color:transparent;background:transparent;color:var(--p8);padding:0 8px}
+  .btn.danger{border-color:transparent;background:transparent;color:#DC2626;padding:0 8px}
+  .btn[disabled]{background:#F1F5F9;border-color:#F1F5F9;color:#94A3B8;box-shadow:none}
+  .ibtn{width:34px;height:34px;flex:none;border:1px solid var(--line);background:#fff;border-radius:8px;display:grid;place-items:center;color:#64748B}
+  .ibtn[disabled]{background:#F8FAFC;border-color:#F1F5F9;color:#CBD5E1}
+  .cnt{margin-left:auto;font-size:11px;color:#94A3B8;white-space:nowrap}
+  .barhint{margin-right:auto;font-size:11.5px;color:#94A3B8}
+
+  /* Toast */
+  .toast{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);height:32px;display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:0 12px 0 6px;font-size:12px;color:#334155;box-shadow:0 12px 24px -16px rgba(15,23,42,.35);white-space:nowrap;z-index:30}
+  .tick{width:20px;height:20px;border-radius:50%;background:#16A34A;display:grid;place-items:center;color:#fff}
+  .tick svg{width:12px;height:12px}
+
+  /* 网格 */
+  .grid{padding:0 16px 4px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start}
+  .thumb{margin:0;min-width:0}
+  .ph{height:164px;border-radius:10px;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(15,23,42,.06)}
+  .thumb.sel .ph{box-shadow:inset 0 0 0 2px var(--p)}
+  .check{position:absolute;top:7px;right:7px;width:20px;height:20px;border-radius:50%;background:var(--p);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;z-index:2;box-shadow:0 2px 6px rgba(15,23,42,.25)}
+  figcaption{margin-top:6px;height:18px;line-height:18px;font-size:12px;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .g1{background:radial-gradient(120% 90% at 20% 8%,#FDE68A 0%,transparent 55%),linear-gradient(135deg,#F59E0B,#EA580C)}
+  .g2{background:radial-gradient(120% 90% at 80% 8%,#FBCFE8 0%,transparent 55%),linear-gradient(135deg,#F472B6,#DB2777)}
+  .g3{background:radial-gradient(120% 100% at 18% 0%,#BAE6FD 0%,transparent 55%),linear-gradient(135deg,#38BDF8,#2563EB)}
+  .g4{background:linear-gradient(135deg,#A7F3D0,#059669)}
+  .g5{background:linear-gradient(135deg,#DDD6FE,#7C3AED)}
+  .g6{background:linear-gradient(135deg,#FED7AA,#C2410C)}
+  .doc{background:#F8FAFC;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+  .pdftag{font-size:10px;font-weight:700;color:#fff;background:#DC2626;border-radius:4px;padding:2px 6px;letter-spacing:.04em}
+  .dname{font-size:11.5px;color:#334155}
+  .dsize{font-size:10.5px;color:#94A3B8}
+  .vbadge{position:absolute;left:7px;bottom:7px;height:20px;padding:0 7px 0 3px;border-radius:6px;background:rgba(15,23,42,.62);color:#fff;font-size:10.5px;display:flex;align-items:center;gap:2px}
+  .vbadge svg{width:13px;height:13px;fill:#fff;stroke:none}
+
+  /* 列表 */
+  .list{padding:0 16px}
+  .lrow{height:56px;display:flex;align-items:center;gap:10px;padding:0 8px;border-radius:8px;position:relative}
+  .lrow.sel{background:var(--p50);box-shadow:inset 2px 0 0 var(--p)}
+  .lthumb{width:40px;height:40px;border-radius:6px;flex:none;position:relative;overflow:hidden}
+  .lthumb.doc{background:#F1F5F9;display:grid;place-items:center;color:#64748B;font-size:9px;font-weight:700}
+  .lplay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(15,23,42,.25)}
+  .lplay svg{width:16px;height:16px;fill:#fff;stroke:none}
+  .lmain{min-width:0;flex:1}
+  .lname{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lmeta{font-size:11px;color:#94A3B8;margin-top:1px}
+  .lcheck{width:16px;height:16px;border-radius:50%;background:var(--p);color:#fff;display:grid;place-items:center;font-size:9px;font-weight:700;flex:none}
+  .ldots{width:18px;flex:none;text-align:center;color:#CBD5E1}
+
+  /* 快捷语列表 */
+  .plist{padding:2px 16px 0}
+  .prow{height:72px;padding:8px 4px 8px 8px;display:flex;align-items:center;gap:6px;border-bottom:1px solid #F1F5F9}
+  .prow:last-child{border-bottom:0}
+  .pmain{flex:1;min-width:0}
+  .ptop{display:flex;align-items:baseline;gap:8px}
+  .ptitle{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .puse{margin-left:auto;font-size:10.5px;color:#94A3B8;flex:none}
+  .psum{margin-top:2px;font-size:12px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ptags{margin-top:4px;display:flex;gap:4px;align-items:center}
+  .ptag{font-size:10.5px;color:var(--p8);background:var(--p1);border-radius:4px;padding:1px 6px}
+  .prow .btn.ghost.sm{height:26px;font-size:12px;padding:0 7px}
+  .prow .dots{width:14px;color:#CBD5E1;text-align:center;flex:none}
+
+  /* 弹层 */
+  .scrim{position:absolute;inset:0;background:rgba(15,23,42,.66);display:grid;place-items:center;z-index:40}
+  .scrim.soft{background:rgba(15,23,42,.12);display:block}
+  .pop{position:absolute;width:260px;background:#fff;border-radius:12px;z-index:50;overflow:hidden;
+    box-shadow:0 12px 24px -16px rgba(15,23,42,.35),0 0 0 1px rgba(15,23,42,.06)}
+  .pop.tree{top:128px;right:16px;max-height:384px;display:flex;flex-direction:column}
+  .treehead{height:36px;flex:none;display:flex;align-items:center;gap:4px;padding:0 12px;font-size:11.5px;color:#64748B;border-bottom:1px solid #F1F5F9}
+  .treehead .cur{color:var(--p8);font-weight:600}
+  .treebody{flex:1;overflow:hidden;padding:6px 0}
+  .tnode{height:32px;display:flex;align-items:center;gap:6px;font-size:12.5px;color:#334155;padding-right:10px}
+  .tnode .chev{width:12px;height:12px;color:#94A3B8;flex:none}
+  .tnode .fold{width:15px;height:15px;color:#64748B;flex:none}
+  .tnode.sel{background:var(--p50);color:var(--p8);font-weight:500}
+  .tnode.sel .fold{color:var(--p)}
+  .treefoot{height:40px;flex:none;border-top:1px solid #F1F5F9;display:flex;align-items:center;gap:6px;padding:0 12px;font-size:12px;color:var(--p8)}
+  .treefoot svg{width:14px;height:14px}
+  .pop.filter{top:188px;right:16px;padding:14px}
+  .filt h6{margin:0 0 8px;font-size:12px;font-weight:600;color:#475569}
+  .filt .fchips{display:flex;gap:6px;margin-bottom:14px}
+  .fchips .chip{height:26px;font-size:11.5px;padding:0 10px}
+  .frow{height:32px;display:flex;align-items:center;gap:8px;font-size:12.5px;color:#334155}
+  .radio{width:14px;height:14px;border-radius:50%;border:1.5px solid #CBD5E1;flex:none}
+  .radio.on{border-color:var(--p);background:var(--p);box-shadow:inset 0 0 0 3px #fff}
+  .ffoot{display:flex;align-items:center;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid #F1F5F9}
+  .ffoot .btn{height:30px;font-size:12.5px}
+  .ffoot .btn.pri{flex:1}
+
+  /* 预览 / 话术卡 */
+  .card{width:420px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 24px 48px -24px rgba(15,23,42,.45)}
+  .pvimg{height:300px;position:relative;background:#0F172A;display:grid;place-items:center;overflow:hidden}
+  .pvphoto{width:100%;height:100%;background:radial-gradient(120% 90% at 22% 8%,#FDE68A 0%,transparent 52%),linear-gradient(135deg,#F59E0B,#C2410C);position:relative;overflow:hidden}
+  .pvsheet{position:absolute;left:50%;top:50%;width:230px;height:300px;transform:translate(-50%,-50%) rotate(-5deg);background:#fff;border-radius:6px;box-shadow:0 24px 40px rgba(0,0,0,.28);padding:18px 16px;display:flex;flex-direction:column;gap:11px}
+  .pvsheet b{font-size:14px;color:#0F172A;letter-spacing:.02em}
+  .pvsheet i{display:block;height:9px;border-radius:4px;background:#E2E8F0}
+  .pvsheet i.h{height:14px;background:#CBD5E1;width:62%}
+  .pvsheet i.s{width:78%}
+  .pvsheet .prow2{display:flex;gap:8px}.pvsheet .prow2 i{flex:1}
+  .pvclose{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;background:rgba(15,23,42,.55);color:#fff;display:grid;place-items:center}
+  .pvclose svg{width:14px;height:14px}
+  .zoombar{position:absolute;right:10px;bottom:10px;height:28px;border-radius:8px;background:rgba(15,23,42,.55);color:#fff;display:flex;align-items:center;gap:8px;padding:0 8px;font-size:11px}
+  .zoombar b{font-weight:500}
+  .pvinfo{display:flex;align-items:baseline;gap:8px;padding:12px 16px 8px}
+  .pvname{font-size:13.5px;font-weight:600}
+  .pvmeta{font-size:11px;color:#94A3B8;margin-left:auto}
+  .pvacts{display:flex;gap:8px;align-items:center;padding:0 16px 14px}
+  .cardhead{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 8px}
+  .cardhead h4{margin:0;font-size:16px;font-weight:600}
+  .cardmeta{margin-top:4px;font-size:11.5px;color:#94A3B8}
+  .cardclose{width:28px;height:28px;border-radius:50%;background:#F1F5F9;color:#64748B;display:grid;place-items:center;flex:none;margin-left:auto}
+  .cardclose svg{width:14px;height:14px}
+  .cardbody{padding:4px 18px 12px;font-size:14px;line-height:1.7;color:#334155;white-space:pre-line}
+  .cardtags{display:flex;gap:6px;padding:0 18px 14px}
+  .cardactions{display:flex;gap:8px;align-items:center;padding:12px 18px 16px;border-top:1px solid #F1F5F9}
+
+  /* 二级页 / 设置 / 编辑 */
+  .subhead{height:48px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px 0 10px}
+  .back{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:#475569}
+  .subtitle{font-size:14px;font-weight:600}
+  .subbody{flex:1;min-height:0;overflow:hidden;padding:0 16px}
+  .sgroup{margin-top:14px}
+  .sgroup h5{margin:0 0 6px;font-size:11.5px;font-weight:600;color:#94A3B8;letter-spacing:.03em}
+  .scard{background:#FCFDFE;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .srow{height:48px;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid #F1F5F9}
+  .srow:last-child{border-bottom:0}
+  .slabel{font-size:13px;color:#334155}
+  .ssub{font-size:11px;color:#94A3B8;margin-top:2px}
+  .sright{margin-left:auto;display:flex;align-items:center;gap:6px}
+  .switch{width:36px;height:20px;border-radius:999px;background:#CBD5E1;position:relative;flex:none}
+  .switch.on{background:var(--p)}
+  .switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.2)}
+  .switch.on::after{left:18px}
+  .kbd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;color:#475569;background:#F1F5F9;border:1px solid var(--line);border-radius:4px;padding:2px 5px}
+
+  .form{padding:14px 16px 0;display:flex;flex-direction:column;gap:12px}
+  .field>label,.flabel{display:block;font-size:12px;font-weight:500;color:#475569;margin-bottom:6px}
+  .input{height:36px;border:1px solid var(--line);background:#F8FAFC;border-radius:8px;padding:0 10px;display:flex;align-items:center;font-size:13px;color:var(--ink)}
+  .textarea{height:206px;border:1px solid var(--line);background:#F8FAFC;border-radius:8px;padding:10px;font-size:13.5px;line-height:1.7;color:#334155;white-space:pre-line}
+  .fhint{margin-top:6px;font-size:11px;color:#94A3B8;display:flex;align-items:center;gap:4px}
+  .select{height:36px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:0 10px;display:flex;align-items:center;font-size:13px;color:#334155}
+  .select svg{margin-left:auto;width:14px;height:14px;color:#94A3B8}
+  .tagrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .tagrow .ptag{font-size:11px;padding:3px 8px}
+  .tagadd{font-size:11.5px;color:var(--p8);padding:3px 8px;border:1px dashed #BFDBFE;border-radius:4px;background:var(--p50)}
+
+  /* 横幅 / 空状态 */
+  .banner{height:32px;flex:none;display:flex;align-items:center;gap:6px;padding:0 16px;background:#FEF3C7;color:#B45309;font-size:11.5px}
+  .banner svg{width:14px;height:14px}
+  .banner .retry{margin-left:auto;text-decoration:underline;font-size:11.5px}
+  .empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 36px;text-align:center}
+  .empty .em{width:64px;height:64px;border-radius:50%;background:var(--p50);display:grid;place-items:center;color:var(--p)}
+  .empty .em svg{width:32px;height:32px}
+  .empty h4{margin:10px 0 0;font-size:15px;font-weight:600}
+  .empty p{margin:6px 0 0;font-size:12px;line-height:1.6;color:#64748B}
+  .empty .acts{display:flex;gap:8px;margin-top:14px}
+  .empty .acts .btn{height:40px;padding:0 18px;font-size:13.5px}
+
+  footer{margin-top:44px;text-align:center;font-size:11.5px;color:#94A3B8;line-height:1.9}
+
+  @media (max-width:1100px){ .balls{grid-template-columns:repeat(2,1fr)} }
+  @media (max-width:760px){ .balls{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <h1>QuickTalk 桌面端设计稿</h1>
+    <p>按《界面与视觉规范》v2.0 与《产品交互设计》v1.1 绘制。所有面板为 480×640 实际尺寸，可直接与开发实现对照；浮层与弹层为静态状态示意。</p>
+    <div class="badges">
+      <span class="badge"><i></i>主色 <b>#2563EB</b></span>
+      <span class="badge">字体 <b>系统字体</b></span>
+      <span class="badge">面板 <b>480×640</b></span>
+      <span class="badge">缩略图 <b>4:3</b></span>
+      <span class="badge">动效 <b>低频丰富 / 高频克制</b></span>
+    </div>
+  </header>
+
+  <section id="ball">
+    <div class="sechead"><h2>悬浮球</h2><span>品牌记忆点 · 组件规范</span></div>
+    <p class="seclead">双气泡标识：后气泡 40% 白、前气泡纯白、三个主色圆点。≥56px 显示圆点；48px 为最小尺寸并去掉圆点；40px 以下不使用。</p>
+    <div class="balls">
+      <div class="bcard">
+        <h3>默认 64 <em>带圆点</em></h3>
+        <div class="bstage"><span class="ball" style="width:64px;height:64px"><svg class="bubble" viewBox="0 0 64 64" width="100%" height="100%"><use href="#mark"/></svg></span></div>
+        <p class="bcaption">桌面常驻默认尺寸；阴影向下偏移，不描边。</p>
+      </div>
+      <div class="bcard">
+        <h3>紧凑 56 <em>带圆点</em></h3>
+        <div class="bstage"><span class="ball" style="width:56px;height:56px"><svg class="bubble" viewBox="0 0 64 64" width="100%" height="100%"><use href="#mark"/></svg></span></div>
+        <p class="bcaption">设置中开启紧凑模式时使用；圆点仍可辨认。</p>
+      </div>
+      <div class="bcard">
+        <h3>最小 48 <em>无圆点</em></h3>
+        <div class="bstage dark"><span class="ball" style="width:48px;height:48px"><svg class="bubble" viewBox="0 0 64 64" width="100%" height="100%"><use href="#markPlain"/></svg></span></div>
+        <p class="bcaption">深色桌面上仍清晰；小于 48 不使用。</p>
+      </div>
+      <div class="bcard">
+        <h3>悬停 / 拖拽</h3>
+        <div class="bstage">
+          <span class="ball hover" style="width:68px;height:68px"><svg class="bubble" viewBox="0 0 64 64" width="100%" height="100%"><use href="#mark"/></svg></span>
+          <span class="ball drag" style="width:69px;height:69px"><svg class="bubble" viewBox="0 0 64 64" width="100%" height="100%"><use href="#mark"/></svg></span>
+        </div>
+        <p class="bcaption">悬停放大 1.06 + 光环；拖拽放大 1.08、透明度 95%。</p>
+      </div>
+      <div class="bcard">
+        <h3>贴边收起</h3>
+        <div class="bstage edge"><span class="ball" style="width:64px;height:64px;position:absolute;right:-40px;top:50%;transform:translateY(-50%)"><svg class="bubble" viewBox="0 0 64 64" width="100%" height="100%"><use href="#mark"/></svg></span></div>
+        <p class="bcaption">露出约 24px；悬停展开，离开后延迟收起。</p>
+      </div>
+      <div class="bcard">
+        <h3>标识结构</h3>
+      <div class="bstage"><span class="ball" style="width:96px;height:96px"><svg class="bubble" viewBox="0 0 64 64" width="100%" height="100%"><use href="#mark"/></svg></span></div>
+        <p class="bcaption">后气泡 40% 白 · 前气泡纯白 · 三个主色圆点；≥56px 显示圆点。</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="screens">
+    <div class="sechead"><h2>主面板与状态</h2><span>10 个核心画面</span></div>
+    <p class="seclead">重点看三处：顶部「面包屑 + 横排分类 + 目录/视图/筛选」是否清楚；4:3 缩略图在 480px 下的信息量；双气泡与主色底块图标的品牌感是否克制。</p>
+    <div class="frames" id="frames"></div>
+  </section>
+
+  <footer>
+    QuickTalk 桌面端设计稿 v1.0 · 2026-12-04<br>
+    依据《界面与视觉规范》v2.0、《产品交互设计》v1.1；动效细节见规范第 8 节。管理后台设计稿下一批。
+  </footer>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="mark" viewBox="0 0 64 64">
+      <path d="M14.5 17.5h19a6 6 0 016 6v6a6 6 0 01-6 6H25l-5.5 4.6V35.5h-5a6 6 0 01-6-6v-6a6 6 0 016-6z" fill="#fff" opacity=".4"/>
+      <path d="M30.5 26h15.5a5.5 5.5 0 015.5 5.5v5a5.5 5.5 0 01-5.5 5.5H39l-4.5 3.8V42h-4a5.5 5.5 0 01-5.5-5.5v-5A5.5 5.5 0 0130.5 26z" fill="#fff"/>
+      <g fill="#2563EB"><circle cx="36.4" cy="34" r="1.4"/><circle cx="41.4" cy="34" r="1.4"/><circle cx="46.4" cy="34" r="1.4"/></g>
+    </symbol>
+    <symbol id="markPlain" viewBox="0 0 64 64">
+      <path d="M14.5 17.5h19a6 6 0 016 6v6a6 6 0 01-6 6H25l-5.5 4.6V35.5h-5a6 6 0 01-6-6v-6a6 6 0 016-6z" fill="#fff" opacity=".4"/>
+      <path d="M30.5 26h15.5a5.5 5.5 0 015.5 5.5v5a5.5 5.5 0 01-5.5 5.5H39l-4.5 3.8V42h-4a5.5 5.5 0 01-5.5-5.5v-5A5.5 5.5 0 0130.5 26z" fill="#fff"/>
+    </symbol>
+    <symbol id="markTiny" viewBox="0 0 24 24">
+      <path d="M4.6 4.4h12.6a3.4 3.4 0 013.4 3.4v5.4a3.4 3.4 0 01-3.4 3.4h-5.7l-4.2 3.5v-3.5h-2.7a3.4 3.4 0 01-3.4-3.4V7.8a3.4 3.4 0 013.4-3.4z" fill="#fff"/>
+    </symbol>
+    <symbol id="markLine" viewBox="0 0 64 64">
+      <path d="M14.5 17.5h19a6 6 0 016 6v6a6 6 0 01-6 6H25l-5.5 4.6V35.5h-5a6 6 0 01-6-6v-6a6 6 0 016-6z"/>
+      <path d="M30.5 26h15.5a5.5 5.5 0 015.5 5.5v5a5.5 5.5 0 01-5.5 5.5H39l-4.5 3.8V42h-4a5.5 5.5 0 01-5.5-5.5v-5A5.5 5.5 0 0130.5 26z"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.7" cy="10.7" r="6.3"/><path d="M15.4 15.4L20 20"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M9 3.8v5M9 14.2v6M15.4 3.8v2.6M15.4 12.4v7.8"/><circle cx="9" cy="11.6" r="2.3" fill="#fff"/><circle cx="15.4" cy="9.4" r="2.3" fill="#fff"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.2 8.4A2.4 2.4 0 015.6 6h3.3l2.1 2.3h7.4a2.4 2.4 0 012.4 2.4v7.1a2.4 2.4 0 01-2.4 2.4H5.6a2.4 2.4 0 01-2.4-2.4z"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.6" y="3.6" width="7" height="7" rx="2"/><rect x="13.4" y="3.6" width="7" height="7" rx="2"/><rect x="3.6" y="13.4" width="7" height="7" rx="2"/><rect x="13.4" y="13.4" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3.6 5.2h16.8l-6.5 7.6v6l-3.8-2.2v-3.8z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.8l2.5 5 5.5.8-4 3.9.95 5.5L12 16.4l-4.95 2.6.95-5.5-4-3.9 5.5-.8z"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.6" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="18.4" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M9 7.5v9l7.5-4.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="M6.5 9.2l5.5 5.5 5.5-5.5"/></symbol>
+    <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="M9.2 6.5l5.5 5.5-5.5 5.5"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.6V5.4"/><path d="M8.2 9.2L12 5.4l3.8 3.8"/><path d="M4.6 15.4v2.2a2.6 2.6 0 002.6 2.6h9.6a2.6 2.6 0 002.6-2.6v-2.2"/></symbol>
+    <symbol id="i-cloud-off" viewBox="0 0 24 24"><path d="M6.2 17.5h10.9a3.8 3.8 0 001.2-7.4A5.4 5.4 0 007.6 8.4"/><path d="M5.2 5.2l13.6 13.6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.4 19.6h4l9.8-9.8a2 2 0 00-2.8-2.8L5.6 16.8z"/><path d="M13.8 8.6l2.8 2.8"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.2 7h15.6M9.2 7V4.8h5.6V7M6.6 7l.9 12.2h9l.9-12.2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.3"/><path d="M12 7.8V12l3 1.8"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.2" y="4.4" width="17.6" height="15.2" rx="3.2"/><circle cx="8.7" cy="9.7" r="1.5"/><path d="M4.6 17.4l4.2-4.2 2.6 2.6 3.5-3.5 4.7 4.7"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6.2 3.6h7.4l4.4 4.4v12.4H6.2z"/><path d="M13.4 3.8V8h4.2"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 11v5.4"/><circle cx="12" cy="7.7" r="1.05" fill="currentColor" stroke="none"/></symbol>
+  </defs>
+</svg>
+
+<script>
+  const tabBar = (active) => `<div class="tabs">
+    <button class="tab ${active === '素材' ? 'on' : ''}">素材</button>
+    <button class="tab ${active === '快捷语' ? 'on' : ''}">快捷语</button>
+  </div>`;
+
+  const crumb = (parts) => `<div class="crumb">${parts.map((p, i) =>
+    `${i ? '<i>›</i>' : ''}<span class="${i === parts.length - 1 ? 'cur' : ''}">${p}</span>`).join('')}</div>`;
+
+  const searchRow = (ph, { view = 'grid', showView = true, folderOn = false } = {}) => `<div class="searchrow">
+    <div class="search"><svg class="ico"><use href="#i-search"/></svg><span>${ph}</span></div>
+    <button class="tool ${folderOn ? 'on' : ''}" title="目录"><svg class="ico"><use href="#i-folder"/></svg></button>
+    ${showView ? `<button class="tool" title="切换视图"><svg class="ico"><use href="#i-${view === 'grid' ? 'list' : 'grid'}"/></svg></button>` : ''}
+  </div>`;
+
+  const chipRow = (items, active, extra = '', filterOn = false) => `<div class="chips">
+    ${items.map(x => `<button class="chip ${x === active ? 'on' : ''}">${x}</button>`).join('')}
+    ${extra}
+    <button class="tool sm ${filterOn ? 'on' : ''}" title="筛选"><svg class="ico"><use href="#i-filter"/></svg></button>
+  </div>`;
+
+  const actionBar = (kind, count = 1) => {
+    if (kind === 'single') return `<div class="actionbar">
+      <button class="btn pri">取用</button>
+      <button class="btn">仅复制</button>
+      <button class="ibtn"><svg class="ico"><use href="#i-star"/></svg></button>
+      <button class="ibtn"><svg class="ico"><use href="#i-more"/></svg></button>
+      <span class="cnt">已选 ${count} 项</span>
+    </div>`;
+    if (kind === 'multi') return `<div class="actionbar">
+      <button class="btn pri">批量取用</button>
+      <button class="btn">仅复制</button>
+      <button class="btn danger">删除</button>
+      <span class="cnt">已选 ${count} 项</span>
+    </div>`;
+    if (kind === 'phrase') return `<div class="actionbar">
+      <button class="btn pri auto">新建话术</button>
+      <span class="cnt">共 24 条</span>
+    </div>`;
+    if (kind === 'offline') return `<div class="actionbar">
+      <span class="barhint">离线，上传与编辑已禁用</span>
+      <button class="ibtn" disabled><svg class="ico"><use href="#i-upload"/></svg></button>
+      <button class="ibtn" disabled><svg class="ico"><use href="#i-folder"/></svg></button>
+    </div>`;
+    return `<div class="actionbar">
+      <span class="barhint">拖入文件即可上传</span>
+      <button class="btn">上传</button>
+      <button class="ibtn"><svg class="ico"><use href="#i-folder"/></svg></button>
+    </div>`;
+  };
+
+  const panel = (o) => {
+    const {
+      tab = '素材', crumbs = ['全部'], chips = ['全部', '售前', '价格', '物流', '售后'],
+      chipActive = '全部', searchPh = '搜索素材、标签…', view = 'grid', showView = true,
+      folderOn = false, filterOn = false, extraChips = '', content = '', action = actionBar('default'),
+      overlay = '', toast = '', banner = ''
+    } = o;
+    return `<div class="app">
+      <div class="titlebar">
+        <div class="brand"><span class="mark"><svg class="bubble" viewBox="0 0 24 24" width="17" height="17"><use href="#markTiny"/></svg></span>QuickTalk</div>
+        <span class="wspacer"></span>
+        <span class="wbtn"><svg><use href="#i-sliders"/></svg></span>
+        <span class="wbtn"><svg><use href="#i-close"/></svg></span>
+      </div>
+      ${banner}
+      ${tabBar(tab)}
+      ${searchRow(searchPh, { view, showView, folderOn })}
+      ${crumb(crumbs)}
+      ${chipRow(chips, chipActive, extraChips, filterOn)}
+      <div class="content">${content}</div>
+      ${action}
+      ${toast}
+      ${overlay}
+    </div>`;
+  };
+
+  const gridItem = ({ g, name, sel, video, dur, doc }) => doc
+    ? `<figure class="thumb"><div class="ph doc"><span class="pdftag">PDF</span><span class="dname">${name}</span><span class="dsize">${doc}</span></div><figcaption>${name}</figcaption></figure>`
+    : `<figure class="thumb ${sel ? 'sel' : ''}"><div class="ph ${g}">
+        ${video ? `<span class="vbadge"><svg><use href="#i-play"/></svg>${dur || '00:12'}</span>` : ''}
+        ${sel ? '<span class="check">✓</span>' : ''}
+      </div><figcaption>${name}</figcaption></figure>`;
+
+  const grid = (items) => `<div class="grid">${items.map(gridItem).join('')}</div>`;
+
+  const listRow = ({ g, name, meta, sel, video, doc }) => `<div class="lrow ${sel ? 'sel' : ''}">
+    <span class="lthumb ${doc ? 'doc' : g}">${video ? '<span class="lplay"><svg><use href="#i-play"/></svg></span>' : ''}${doc ? 'PDF' : ''}</span>
+    <div class="lmain"><div class="lname">${name}</div><div class="lmeta">${meta}</div></div>
+    ${sel ? '<span class="lcheck">✓</span>' : ''}
+    <span class="ldots">⋯</span>
+  </div>`;
+
+  const list = (rows) => `<div class="list">${rows.map(listRow).join('')}</div>`;
+
+  const pRow = ({ title, sum, tags, use }) => `<div class="prow">
+    <div class="pmain">
+      <div class="ptop"><span class="ptitle">${title}</span><span class="puse">使用 ${use} 次</span></div>
+      <div class="psum">${sum}</div>
+      <div class="ptags">${tags.map(t => `<span class="ptag">${t}</span>`).join('')}</div>
+    </div>
+    <button class="btn ghost sm">取用</button>
+    <span class="dots">⋯</span>
+  </div>`;
+
+  const phraseList = (rows) => `<div class="plist">${rows.map(pRow).join('')}</div>`;
+
+  const gridScreen = (o = {}) => panel({
+    content: grid([
+      { g: 'g1', name: '价格表.jpg', sel: true },
+      { g: 'g2', name: '实拍-1.png' },
+      { g: 'g3', name: '发货视频.mp4', video: true, dur: '00:12' },
+      { doc: '1.8 MB', name: '物流说明.pdf' }
+    ]),
+    ...o
+  });
+
+  const treeNodes = [
+    { d: 0, n: '全部', open: true },
+    { d: 1, n: '售前', open: true, sel: true },
+    { d: 2, n: '首购' },
+    { d: 2, n: '报价', open: true },
+    { d: 3, n: '2026', open: true },
+    { d: 4, n: '11月', open: true },
+    { d: 5, n: '双十一' },
+    { d: 2, n: '发货' },
+    { d: 1, n: '价格' }
+  ];
+
+  const treeOverlay = `<div class="scrim soft"></div>
+    <div class="pop tree">
+      <div class="treehead">全部 <i style="font-style:normal;color:#CBD5E1">›</i> <span class="cur">售前</span></div>
+      <div class="treebody">${treeNodes.map(x => `<div class="tnode ${x.sel ? 'sel' : ''}" style="padding-left:${10 + x.d * 14}px">
+        ${x.open ? '<svg class="chev"><use href="#i-chev-down"/></svg>' : '<span class="chev"></span>'}
+        <svg class="fold"><use href="#i-folder"/></svg><span>${x.n}</span>
+      </div>`).join('')}</div>
+      <div class="treefoot"><svg><use href="#i-plus"/></svg>新建文件夹</div>
+    </div>`;
+
+  const filterOverlay = `<div class="scrim soft"></div>
+    <div class="pop filter">
+      <div class="filt">        <h6>文件类型</h6>
+        <div class="fchips">
+          <button class="chip on">全部</button><button class="chip">图片</button><button class="chip">视频</button><button class="chip">文档</button>
+        </div>
+        <h6>排序</h6>
+        <div class="frow"><span class="radio on"></span>修改时间</div>
+        <div class="frow"><span class="radio"></span>名称</div>
+        <div class="frow"><span class="radio"></span>最近使用</div>
+        <div class="frow"><span class="radio"></span>常用</div>
+        <div class="ffoot"><button class="btn ghost">重置</button><button class="btn pri">应用</button></div>
+      </div>
+    </div>`;
+
+  const previewOverlay = `<div class="scrim">
+    <div class="card">
+      <div class="pvimg">
+        <div class="pvphoto"><div class="pvsheet"><b>價格表</b><i class="h"></i><div class="prow2"><i></i><i style="max-width:70px"></i></div><div class="prow2"><i></i><i style="max-width:70px"></i></div><div class="prow2"><i></i><i style="max-width:70px"></i></div><i class="s"></i><i></i><i class="s"></i></div></div>
+        <span class="pvclose"><svg><use href="#i-close"/></svg></span>
+        <span class="zoombar">− <b>100%</b> +</span>
+      </div>
+      <div class="pvinfo"><span class="pvname">价格表.jpg</span><span class="pvmeta">JPG · 3024 × 4032 · 1.2 MB</span></div>
+      <div class="pvacts">
+        <button class="btn pri">取用</button>
+        <button class="btn">仅复制</button>
+        <button class="ibtn"><svg class="ico"><use href="#i-star"/></svg></button>
+        <button class="ibtn"><svg class="ico"><use href="#i-more"/></svg></button>
+      </div>
+    </div>
+  </div>`;
+
+  const phraseCardOverlay = `<div class="scrim">
+    <div class="card">
+      <div class="cardhead">
+        <div><h4>首次問候</h4><div class="cardmeta">售前 / 首購 · 使用 12 次</div></div>
+        <span class="cardclose"><svg><use href="#i-close"/></svg></span>
+      </div>
+      <div class="cardbody">您好，很高興為您服務～
+想了解哪一款商品呢？我們目前有新品上市，也可以先告訴我您的需求，我幫您挑選合適的款式。</div>
+      <div class="cardtags"><span class="ptag">#售前</span><span class="ptag">#問候</span></div>
+      <div class="cardactions">
+        <button class="btn pri">取用</button>
+        <button class="btn">仅复制</button>
+        <button class="btn ghost">编辑</button>
+        <button class="ibtn" style="margin-left:auto"><svg class="ico"><use href="#i-star"/></svg></button>
+      </div>
+    </div>
+  </div>`;
+
+  const editorPage = () => `<div class="app">
+    <div class="subhead">
+      <span class="back"><svg class="ico"><use href="#i-back"/></svg></span>
+      <span class="subtitle">新建话术</span>
+      <span class="wspacer"></span>
+      <button class="btn pri auto sm">保存</button>
+      <span class="wbtn"><svg><use href="#i-close"/></svg></span>
+    </div>
+    <div class="subbody" style="overflow:hidden">
+      <div class="form">
+        <div class="field"><label>标题</label><div class="input" style="color:#0F172A">首次问候</div></div>
+        <div class="field">
+          <label>正文</label>
+          <div class="textarea">您好，很高兴为您服务～
+想了解哪一款商品呢？我们目前有新品上市，也可以先告诉我您的需求，我帮您挑选合适的款式。</div>
+          <div class="fhint"><svg class="ico" style="width:12px;height:12px"><use href="#i-info"/></svg>保存后自动转为繁体（台湾）</div>
+        </div>
+        <div class="field"><label>文件夹</label><div class="select">售前 / 首购<svg><use href="#i-chev-down"/></svg></div></div>
+        <div class="field"><label>标签</label>
+          <div class="tagrow"><span class="ptag">#售前</span><span class="ptag">#问候</span><span class="tagadd">+ 添加标签</span></div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+
+  const settingRow = (label, sub, control) => `<div class="srow">
+    <div><div class="slabel">${label}</div>${sub ? `<div class="ssub">${sub}</div>` : ''}</div>
+    <div class="sright">${control}</div>
+  </div>`;
+
+  const settingsPage = () => `<div class="app">
+    <div class="subhead">
+      <span class="back"><svg class="ico"><use href="#i-back"/></svg></span>
+      <span class="subtitle">设置</span>
+      <span class="wspacer"></span>
+      <span class="wbtn"><svg><use href="#i-close"/></svg></span>
+    </div>
+    <div class="subbody">
+      <div class="sgroup"><h5>通用</h5><div class="scard">
+        ${settingRow('开机自启', '', '<span class="switch"></span>')}
+        ${settingRow('显示悬浮球', '关闭后可从托盘唤出', '<span class="switch on"></span>')}
+        ${settingRow('托盘图标', '', '<span class="switch on"></span>')}
+      </div></div>
+      <div class="sgroup"><h5>快捷键</h5><div class="scard">
+        ${settingRow('打开 / 收起面板', '', '<span class="kbd">Alt</span><span class="kbd">Space</span>')}
+        ${settingRow('打开目录树', '', '<span class="kbd">Ctrl</span><span class="kbd">Shift</span><span class="kbd">D</span>')}
+      </div></div>
+      <div class="sgroup"><h5>粘贴行为</h5><div class="scard">
+        ${settingRow('自动粘贴到聊天窗口', '失败时自动复制并提示', '<span class="switch on"></span>')}
+        ${settingRow('点击面板外部关闭', '', '<span class="switch"></span>')}
+      </div></div>
+      <div class="sgroup"><h5>关于</h5><div class="scard">
+        ${settingRow('版本 0.1.0', 'QuickTalk', '<button class="btn sm">检查更新</button>')}
+      </div></div>
+    </div>
+  </div>`;
+
+  const emptyOffline = () => panel({
+    banner: `<div class="banner"><svg><use href="#i-cloud-off"/></svg>网关离线，仅显示缓存内容<span class="retry">重试</span></div>`,
+    content: `<div class="empty">
+      <span class="em"><svg><use href="#markLine"/></svg></span>
+      <h4>这个文件夹还没有素材</h4>
+      <p>恢复网络连接后，把商品图、视频拖进来，或点击上传。<br>离线状态下仅显示缓存内容。</p>
+      <div class="acts"><button class="btn pri" disabled>上传素材</button><button class="btn" disabled>新建文件夹</button></div>
+    </div>`,
+    action: actionBar('offline'),
+    chips: ['全部', '售前', '价格', '物流', '售后'],
+    chipActive: '全部'
+  });
+
+  const phraseRows = [
+    { title: '首次問候', sum: '您好，很高興為您服務～想了解哪一款商品呢？', tags: ['#售前', '#問候'], use: 12 },
+    { title: '價格與付款', sum: '我們的價格已含運費，支援超商取貨付款…', tags: ['#價格', '#付款'], use: 8 },
+    { title: '物流時效', sum: '一般下單後 2–3 個工作天出貨，離島約 4–5 天…', tags: ['#物流'], use: 15 },
+    { title: '退換貨說明', sum: '收到商品 7 天內可申請退換貨，請保持包裝完整…', tags: ['#售後'], use: 6 },
+    { title: '優惠提醒', sum: '目前滿 1500 免運，加入會員再折 100…', tags: ['#活動'], use: 3 }
+  ];
+
+  const screens = [
+    ['01', '素材 · 网格', '选中态 + 粘贴成功 Toast；底栏显示「取用 / 仅复制 / 收藏 / 更多」。', gridScreen({
+      toast: `<div class="toast"><span class="tick"><svg><use href="#i-check"/></svg></span>已粘贴到聊天窗口</div>`,
+      action: actionBar('single', 1)
+    })],
+    ['02', '素材 · 列表', '同一目录切列表；两行多选，底栏变为「批量取用 / 删除」。', panel({
+      view: 'list',
+      content: list([
+        { g: 'g1', name: '价格表.jpg', meta: 'JPG · 1.2 MB · 11-30 修改' },
+        { g: 'g2', name: '实拍-1.png', meta: 'PNG · 340 KB · 11-29 修改', sel: true },
+        { g: 'g3', name: '发货视频.mp4', meta: 'MP4 · 18.6 MB · 00:12', video: true, sel: true },
+        { doc: true, name: '物流说明.pdf', meta: 'PDF · 1.8 MB · 11-28 修改' },
+        { g: 'g4', name: '尺码对照.png', meta: 'PNG · 210 KB · 11-27 修改' },
+        { g: 'g5', name: '售后卡.jpg', meta: 'JPG · 96 KB · 11-26 修改' },
+        { doc: true, name: '报价单.xlsx', meta: 'XLSX · 88 KB · 11-25 修改' }
+      ]),
+      action: actionBar('multi', 2)
+    })],
+    ['03', '目录树浮层', '搜索行「目录」按钮触发；面包屑 + 树同时满足 6 级目录要求。', panel({
+      folderOn: true,
+      content: grid([
+        { g: 'g1', name: '价格表.jpg' },
+        { g: 'g2', name: '实拍-1.png' },
+        { g: 'g3', name: '发货视频.mp4', video: true, dur: '00:12' },
+        { doc: '1.8 MB', name: '物流说明.pdf' }
+      ]),
+      overlay: treeOverlay
+    })],
+    ['04', '筛选浮层', '类型 + 排序合并；分类横排最右的漏斗按钮触发。', panel({
+      folderOn: true,
+      filterOn: true,
+      content: grid([
+        { g: 'g1', name: '价格表.jpg' },
+        { g: 'g2', name: '实拍-1.png' },
+        { g: 'g3', name: '发货视频.mp4', video: true, dur: '00:12' },
+        { doc: '1.8 MB', name: '物流说明.pdf' }
+      ]),
+      overlay: filterOverlay
+    })],
+    ['05', '大图预览', '遮罩 + 居中卡片；顶部关闭、右下缩放，底部取用与收藏。', gridScreen({
+      overlay: previewOverlay
+    })],
+    ['06', '快捷语 · 列表', '标题 + 单行摘要 + 标签；行尾常驻「取用」，点击行打开话术卡。', panel({
+      tab: '快捷语',
+      searchPh: '搜索话术…',
+      showView: false,
+      crumbs: ['全部', '售前'],
+      chips: ['全部', '問候', '價格', '物流', '售後'],
+      chipActive: '全部',
+      extraChips: `<button class="chip" style="display:inline-flex;align-items:center;gap:4px"><svg class="ico" style="width:12px;height:12px"><use href="#i-star"/></svg>只看收藏</button>`,
+      content: phraseList(phraseRows),
+      action: actionBar('phrase')
+    })],
+    ['07', '话术卡', '完整正文、文件夹与标签；支持取用、复制、编辑、收藏。', panel({
+      tab: '快捷语',
+      searchPh: '搜索话术…',
+      showView: false,
+      crumbs: ['全部', '售前'],
+      chips: ['全部', '問候', '價格', '物流', '售後'],
+      extraChips: `<button class="chip" style="display:inline-flex;align-items:center;gap:4px"><svg class="ico" style="width:12px;height:12px"><use href="#i-star"/></svg>只看收藏</button>`,
+      content: phraseList(phraseRows),
+      action: actionBar('phrase'),
+      overlay: phraseCardOverlay
+    })],
+    ['08', '新建话术', '面板内二级页；输入简体，保存后转繁，标题栏右侧保存。', editorPage()],
+    ['09', '设置', '二级页 + 分组卡片；开关与快捷键行高 48，修改即时生效。', settingsPage()],
+    ['10', '空状态 + 离线', '离线横幅在标题栏下方；空状态与禁用的上传/编辑同时呈现。', emptyOffline()]
+  ];
+
+  document.getElementById('frames').innerHTML = screens.map(([n, title, note, html]) => `<div class="frame">
+    ${html}
+    <div class="cap"><span class="num">${n}</span><b>${title}</b><span>${note}</span></div>
+  </div>`).join('');
+</script>
+</body>
+</html>
