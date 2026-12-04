@@ -7,7 +7,9 @@ const api: QuickTalkApi = {
   changePassword: (input) => ipcRenderer.invoke('auth:change-password', input),
   logout: () => ipcRenderer.invoke('auth:logout'),
   listFiles: (path) => ipcRenderer.invoke('files:list', path),
-  getThumbnail: (fileId, version) => ipcRenderer.invoke('files:thumb', fileId, version)
+  getThumbnail: (fileId, version) => ipcRenderer.invoke('files:thumb', fileId, version),
+  uploadFile: (directory) => ipcRenderer.invoke('files:upload', directory),
+  deleteFile: (fileId) => ipcRenderer.invoke('files:delete', fileId)
 };
 
 contextBridge.exposeInMainWorld('quicktalk', api);

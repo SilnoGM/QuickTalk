@@ -260,6 +260,9 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
   const [data, setData] = useState<BrowseData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [menu, setMenu] = useState<{ file: FileEntry; x: number; y: number } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -284,6 +287,44 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
 
   const isEmpty = data && data.folders.length === 0 && data.files.length === 0;
 
+  async function uploadFile() {
+    setNotice('');
+    setUploading(true);
+    const result = await window.quicktalk.uploadFile(path);
+    setUploading(false);
+    if (!result.ok) {
+      setNotice(result.error.message);
+      return;
+    }
+    if (!result.data.cancelled) setReloadKey((value) => value + 1);
+  }
+
+  async function deleteFile(file: FileEntry) {
+    setMenu(null);
+    if (!window.confirm(`删除「${file.name}」？文件会移入回收目录。`)) return;
+    setNotice('');
+    const result = await window.quicktalk.deleteFile(file.id);
+    if (!result.ok) {
+      setNotice(result.error.message);
+      return;
+    }
+    setReloadKey((value) => value + 1);
+  }
+
+  useEffect(() => {
+    if (!menu) return undefined;
+    const close = () => setMenu(null);
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenu(null);
+    };
+    window.addEventListener('click', close);
+    window.addEventListener('keydown', escape);
+    return () => {
+      window.removeEventListener('click', close);
+      window.removeEventListener('keydown', escape);
+    };
+  }, [menu]);
+
   return (
     <div className="main">
       <header className="topbar">
@@ -303,8 +344,12 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
 
       <div className="searchrow">
         <div className="search">搜索素材、标签…</div>
+        <button className="toolbtn uploadbtn" onClick={uploadFile} disabled={uploading}>
+          {uploading ? '上传中…' : '上传'}
+        </button>
         <span className="toolbtn">目录</span>
       </div>
+      {notice ? <div className="inlineerror">{notice}</div> : null}
 
       <Breadcrumbs path={path} onNavigate={setPath} />
 
@@ -351,7 +396,18 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
                 <h2 className="sectionhead">素材</h2>
                 <div className="grid">
                   {data.files.map((file) => (
-                    <div className="entry" key={file.id}>
+                    <div
+                      className="entry"
+                      key={file.id}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        setMenu({
+                          file,
+                          x: Math.min(event.clientX, window.innerWidth - 132),
+                          y: Math.min(event.clientY, window.innerHeight - 90)
+                        });
+                      }}
+                    >
                       <FileThumb file={file} />
                       <b title={file.name}>{file.name}</b>
                       <small>{formatBytes(file.size_bytes)} · {formatDate(file.mtime)}</small>
@@ -365,9 +421,17 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
       </main>
 
       <footer className="actionbar">
-        <span>只读目录浏览 · 上传、预览、取用下一步接入</span>
+        <span>上传已接入 · 预览、取用下一步接入</span>
         <span className="selected">已选 0 项</span>
       </footer>
+
+      {menu ? (
+        <div className="ctxoverlay" onClick={() => setMenu(null)} onContextMenu={(event) => event.preventDefault()}>
+          <div className="ctxmenu" style={{ left: menu.x, top: menu.y }} onClick={(event) => event.stopPropagation()}>
+            <button onClick={() => deleteFile(menu.file)}>删除</button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -1,12 +1,14 @@
+import { openAsBlob } from 'node:fs';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { app, ipcMain, safeStorage } from 'electron';
+import { app, dialog, ipcMain, safeStorage } from 'electron';
 import type {
   ApiError,
   ApiResult,
   BrowseData,
+  FileEntry,
   SessionView,
   User,
   UserRoot
@@ -126,7 +128,8 @@ async function request<T>(
     throw new GatewayError('BAD_GATEWAY_URL', '网关地址不匹配', 0);
   }
 
-  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  const headers: Record<string, string> = {};
+  if (options.body !== undefined) headers['content-type'] = 'application/json';
   if (options.token) headers.authorization = `Bearer ${options.token}`;
 
   let response: Response;
@@ -246,6 +249,64 @@ async function authorizedBinary(route: string) {
   } catch (error) {
     if (error instanceof GatewayError && error.status === 401 && (await refreshSession())) {
       return requestBinary(route, session.accessToken);
+    }
+    throw error;
+  }
+}
+
+async function uploadToGateway(filePath: string, directory: string): Promise<FileEntry> {
+  const url = new URL(
+    `/api/v1/files/upload?path=${encodeURIComponent(directory)}`,
+    gatewayUrl
+  );
+  if (url.origin !== gatewayUrl) {
+    throw new GatewayError('BAD_GATEWAY_URL', '网关地址不匹配', 0);
+  }
+  if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
+
+  let form: FormData;
+  try {
+    form = new FormData();
+    form.append('file', await openAsBlob(filePath), path.basename(filePath));
+  } catch {
+    throw new GatewayError('UPLOAD_FAILED', '无法读取本地文件', 0);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${session.accessToken}` },
+      body: form,
+      redirect: 'error',
+      credentials: 'omit',
+      signal: AbortSignal.timeout(5 * 60_000)
+    });
+  } catch {
+    throw new GatewayError('NETWORK_ERROR', '上传中断，请检查网络后重试', 0);
+  }
+
+  const text = await response.text();
+  let body: unknown = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = null;
+  }
+  if (!response.ok) {
+    const error = body as Partial<ApiError> | null;
+    throw new GatewayError(error?.code ?? `HTTP_${response.status}`, error?.message ?? '上传失败', response.status);
+  }
+  return body as FileEntry;
+}
+
+async function authorizedUpload(filePath: string, directory: string) {
+  if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
+  try {
+    return await uploadToGateway(filePath, directory);
+  } catch (error) {
+    if (error instanceof GatewayError && error.status === 401 && (await refreshSession())) {
+      return uploadToGateway(filePath, directory);
     }
     throw error;
   }
@@ -389,6 +450,67 @@ export function registerIpcHandlers() {
       }
       thumbnailCache.set(cacheKey, dataUrl);
       return ok(dataUrl);
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('files:upload', async (_event, directory: string) => {
+    try {
+      if (typeof directory !== 'string' || directory.length > 1024) {
+        throw new GatewayError('INVALID_PATH', '目标目录不合法', 400);
+      }
+      const picked = await dialog.showOpenDialog({
+        properties: ['openFile'],
+        filters: [
+          {
+            name: '素材',
+            extensions: [
+              'jpg',
+              'jpeg',
+              'png',
+              'gif',
+              'webp',
+              'heic',
+              'heif',
+              'mp4',
+              'mov',
+              'm4v',
+              'webm',
+              'pdf',
+              'doc',
+              'docx',
+              'xls',
+              'xlsx',
+              'ppt',
+              'pptx',
+              'txt',
+              'csv',
+              'md'
+            ]
+          }
+        ]
+      });
+      if (picked.canceled || !picked.filePaths[0]) {
+        return ok({ cancelled: true });
+      }
+      const uploaded = await authorizedUpload(picked.filePaths[0], directory);
+      return ok({ cancelled: false, uploaded });
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('files:delete', async (_event, fileId: string) => {
+    try {
+      if (typeof fileId !== 'string' || !/^[0-9a-f-]{36}$/i.test(fileId)) {
+        throw new GatewayError('INVALID_FILE_ID', '文件标识不合法', 400);
+      }
+      await authorized<null>(`/api/v1/files/${fileId}`, { method: 'DELETE' });
+      for (const key of thumbnailCache.keys()) {
+        if (key.startsWith(`${fileId}:`)) thumbnailCache.delete(key);
+      }
+      return ok({ deleted: true as const });
     } catch (error) {
       return fail(error);
     }

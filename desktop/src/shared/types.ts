@@ -49,6 +49,11 @@ export type ApiError = {
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError };
 
+export type UploadResult = {
+  cancelled: boolean;
+  uploaded?: FileEntry;
+};
+
 export type LoginInput = {
   username: string;
   password: string;
@@ -66,4 +71,6 @@ export type QuickTalkApi = {
   logout: () => Promise<ApiResult<SessionView>>;
   listFiles: (path: string) => Promise<ApiResult<BrowseData>>;
   getThumbnail: (fileId: string, version: string) => Promise<ApiResult<string>>;
+  uploadFile: (directory: string) => Promise<ApiResult<UploadResult>>;
+  deleteFile: (fileId: string) => Promise<ApiResult<{ deleted: true }>>;
 };
