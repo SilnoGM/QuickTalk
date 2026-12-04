@@ -29,11 +29,13 @@ type EditorState = {
 export default function PhraseScreen({
   session,
   onLogout,
-  onShowFiles
+  onShowFiles,
+  onOpenSettings
 }: {
   session: SessionView;
   onLogout: () => void;
   onShowFiles: () => void;
+  onOpenSettings: () => void;
 }) {
   const [phrases, setPhrases] = useState<Phrase[]>([]);
   const [folders, setFolders] = useState<PhraseFolder[]>([]);
@@ -195,7 +197,10 @@ export default function PhraseScreen({
           <span>QuickTalk-千树聊单助手</span>
           <span className="net"><i />在线</span>
         </div>
-        <button className="textbtn" onClick={onLogout}>退出</button>
+        <div className="topbaracts">
+          <button className="textbtn" onClick={onOpenSettings}>设置</button>
+          <button className="textbtn" onClick={onLogout}>退出</button>
+        </div>
       </header>
 
       <nav className="tabs" aria-label="内容类型">

@@ -93,6 +93,11 @@ export type PhraseInput = {
   is_favorite?: boolean;
 };
 
+export type AppPreferences = {
+  launchAtLogin: boolean;
+  version: string;
+};
+
 export type QuickTalkApi = {
   getSession: () => Promise<ApiResult<SessionView>>;
   login: (input: LoginInput) => Promise<ApiResult<SessionView>>;
@@ -107,6 +112,8 @@ export type QuickTalkApi = {
     ApiResult<{ copied: true; pasted: boolean; message?: string }>
   >;
   getPasteTarget: () => Promise<ApiResult<{ name: string } | null>>;
+  getPreferences: () => Promise<ApiResult<AppPreferences>>;
+  setLaunchAtLogin: (enabled: boolean) => Promise<ApiResult<AppPreferences>>;
   listPhrases: (input: {
     q?: string;
     folderId?: string;

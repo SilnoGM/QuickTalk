@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { BrowseData, FileEntry, SessionView } from '../../shared/types';
 import PhraseScreen from './PhraseScreen';
+import SettingsScreen from './SettingsScreen';
 
 type Screen = 'loading' | 'login' | 'change-password' | 'main';
 
@@ -256,7 +257,15 @@ function Breadcrumbs({ path, onNavigate }: { path: string; onNavigate: (path: st
   );
 }
 
-function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () => void }) {
+function MainScreen({
+  session,
+  onLogout,
+  onOpenSettings
+}: {
+  session: SessionView;
+  onLogout: () => void;
+  onOpenSettings: () => void;
+}) {
   const [path, setPath] = useState('');
   const [data, setData] = useState<BrowseData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -512,7 +521,14 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
   }, [preview]);
 
   if (showPhrases) {
-    return <PhraseScreen session={session} onLogout={onLogout} onShowFiles={() => setShowPhrases(false)} />;
+    return (
+      <PhraseScreen
+        session={session}
+        onLogout={onLogout}
+        onShowFiles={() => setShowPhrases(false)}
+        onOpenSettings={onOpenSettings}
+      />
+    );
   }
 
   return (
@@ -523,7 +539,10 @@ function MainScreen({ session, onLogout }: { session: SessionView; onLogout: () 
           <span>QuickTalk-千树聊单助手</span>
           <span className="net"><i />在线</span>
         </div>
-        <button className="textbtn" onClick={onLogout}>退出</button>
+        <div className="topbaracts">
+          <button className="textbtn" onClick={onOpenSettings}>设置</button>
+          <button className="textbtn" onClick={onLogout}>退出</button>
+        </div>
       </header>
 
       <nav className="tabs" aria-label="内容类型">
@@ -763,6 +782,7 @@ export default function App() {
   const [session, setSession] = useState<SessionView | null>(null);
   const [screen, setScreen] = useState<Screen>('loading');
   const [fatal, setFatal] = useState('');
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   function applySession(next: SessionView) {
     setSession(next);
@@ -809,7 +829,19 @@ export default function App() {
   }
 
   if (screen === 'main' && session) {
-    return <MainScreen session={session} onLogout={logout} />;
+    return (
+      <>
+        <MainScreen session={session} onLogout={logout} onOpenSettings={() => setSettingsOpen(true)} />
+        {settingsOpen ? (
+          <SettingsScreen
+            session={session}
+            onClose={() => setSettingsOpen(false)}
+            onSession={applySession}
+            onLogout={logout}
+          />
+        ) : null}
+      </>
+    );
   }
 
   return <div className="loading">正在加载…</div>;

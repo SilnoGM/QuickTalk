@@ -505,6 +505,21 @@ export function registerIpcHandlers() {
     }
   });
 
+  ipcMain.handle('prefs:get', async () => {
+    const settings = app.getLoginItemSettings();
+    return ok({ launchAtLogin: settings.openAtLogin, version: app.getVersion() });
+  });
+
+  ipcMain.handle('prefs:launch-at-login', async (_event, enabled: boolean) => {
+    try {
+      app.setLoginItemSettings({ openAtLogin: Boolean(enabled) });
+      const settings = app.getLoginItemSettings();
+      return ok({ launchAtLogin: settings.openAtLogin, version: app.getVersion() });
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
   ipcMain.handle('paste:target', async () => ok(describePasteTarget()));
 
   ipcMain.handle('files:take-image', async (_event, fileId: string) => {
