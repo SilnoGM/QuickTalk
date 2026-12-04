@@ -266,19 +266,14 @@ internal static class Program
 
         if (!isForeground)
         {
-            if (targetThread != 0) AttachThreadInput(currentThread, targetThread, false);
-            if (previousThread != 0) AttachThreadInput(currentThread, previousThread, false);
             Console.Error.WriteLine("target did not become foreground");
             return false;
         }
 
-        // 保持附加状态下发送，确保按键进入目标线程；布局稳定后再粘贴。
+        // 保持线程附加直到进程退出；提前 detach 会把目标线程的键盘焦点带走。
         Thread.Sleep(600);
         Paste();
         Thread.Sleep(300);
-
-        if (targetThread != 0) AttachThreadInput(currentThread, targetThread, false);
-        if (previousThread != 0) AttachThreadInput(currentThread, previousThread, false);
         return true;
     }
 

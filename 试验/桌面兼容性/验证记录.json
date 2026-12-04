@@ -170,12 +170,12 @@
       "autoPasteOnWin10": "通过",
       "focusRestoreToOtherApp": "未通过（待复测）"
     },
-    "note": "macOS/Win10 当前前台输入框自动粘贴通过；真实聊天/浏览器窗口焦点恢复仍在调试（前台+输入已恢复，按键未落点）。",
+    "note": "macOS/Win10 当前前台输入框自动粘贴通过；真实聊天/浏览器窗口焦点恢复仍在调试（附加线程生命周期）。",
     "realChatWindowFocusRestore": {
       "result": "未通过",
       "testedAt": "2026-12-03",
       "detail": "焦点切回目标窗口，但未成功粘贴",
-      "note": "第六次复测（浏览器）：最大化保持，光标闪烁但仍未粘贴。已改为保持 AttachThreadInput 附加状态下用扫描码发送 Ctrl+V，并在按键间加 30ms 延迟，同时记录 SendInput 失败错误。待复测。"
+      "note": "第七次复测：恢复前台但无光标。判断为粘贴后 AttachThreadInput 解除附加导致焦点丢失；已改为保持附加直到 helper 进程退出。待复测。"
     }
   }
 }
