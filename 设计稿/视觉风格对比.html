@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuickTalk 视觉风格对比 v0.1</title>
+<style>
+  :root{
+    --ink:#0F172A; --sub:#64748B; --line:#E2E8F0;
+    --page:#EEF2F7; --card:#FFFFFF;
+    --p:#2563EB; --p-h:#1D4ED8; --p-l:#DBEAFE; --p-ink:#1E40AF;
+    --success:#16A34A;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--page);font-family:var(--font);color:var(--ink);-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1360px;margin:0 auto;padding:40px 28px 72px}
+
+  .page-head h1{font-size:26px;margin:0 0 10px;letter-spacing:-.01em}
+  .page-head p{margin:0;color:var(--sub);font-size:13.5px;line-height:1.75;max-width:920px}
+  .tag{display:inline-block;margin-bottom:14px;padding:3px 10px;border-radius:999px;background:#E0E7FF;color:#3730A3;font-size:11.5px;font-weight:600;letter-spacing:.02em}
+  .verdict{margin-top:14px;padding:12px 14px;border-radius:10px;background:#F0FDF4;border:1px solid #BBF7D0;font-size:12.5px;line-height:1.75;color:#166534;max-width:1000px}
+  .verdict b{font-weight:600}
+  .page-head .hint{margin-top:12px;font-size:12px;color:#94A3B8}
+
+  section{background:var(--card);border:1px solid rgba(15,23,42,.06);border-radius:20px;padding:26px 26px 32px;margin-top:24px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  h2{font-size:17px;margin:0 0 8px;display:flex;align-items:center;gap:10px}
+  h2 .n{width:22px;height:22px;border-radius:7px;background:#0F172A;color:#fff;font-size:12px;display:grid;place-items:center;font-weight:600;flex:none}
+  .lead{color:var(--sub);font-size:13px;line-height:1.75;margin:0 0 22px;max-width:1000px}
+  .lead b{color:#334155;font-weight:600}
+
+  /* ---------- 一、配色对比 ---------- */
+  .palette-row{display:flex;gap:24px;justify-content:center;flex-wrap:wrap}
+  .pcol{width:394px}
+  .slot{width:394px;height:525px;position:relative}
+  .pl-meta{margin-top:16px;font-size:12.5px;line-height:1.75;color:#475569}
+  .pl-meta h3{font-size:14px;margin:0 0 4px;color:var(--ink)}
+  .pl-meta .hex{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:#64748B}
+  .pl-meta ul{margin:8px 0 0;padding:0;list-style:none}
+  .pl-meta li{display:flex;gap:6px;margin-top:5px}
+  .pl-meta li i{font-style:normal;flex:none;font-weight:700}
+  .ok{color:#15803D} .warn{color:#B45309} .bad{color:#B91C1C}
+
+  /* ---------- 面板 ---------- */
+  .app{
+    position:absolute;top:0;left:0;width:480px;height:640px;
+    transform:scale(.82);transform-origin:top left;
+    display:flex;flex-direction:column;overflow:hidden;
+    background:#fff;border:1px solid rgba(15,23,42,.09);border-radius:16px;
+    box-shadow:0 22px 44px -24px rgba(15,23,42,.35),0 2px 6px rgba(15,23,42,.05);
+  }
+  .app svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .app .titlebar{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;flex:none}
+  .app .brand{display:flex;align-items:center;gap:8px}
+  .app .mark{width:24px;height:24px;border-radius:8px;background:var(--p);color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center;box-shadow:0 2px 6px -2px var(--p)}
+  .app .nm{font-size:14px;font-weight:600;letter-spacing:-.01em}
+  .app .winbtns{display:flex;gap:4px;color:#94A3B8}
+  .app .winbtns svg{width:15px;height:15px}
+  .app .winbtns .wb{width:26px;height:26px;border-radius:7px;display:grid;place-items:center}
+  .app .winbtns .wb:hover{background:#F1F5F9;color:#475569}
+
+  .app .tabs{margin:0 14px 10px;background:#F1F5F9;border-radius:10px;padding:3px;display:flex;flex:none}
+  .app .tab{flex:1;height:29px;border:0;background:transparent;border-radius:8px;font-family:var(--font);font-size:13px;font-weight:500;color:#64748B;cursor:pointer}
+  .app .tab.on{background:#fff;color:var(--p-ink);font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.08),0 0 0 1px rgba(15,23,42,.03)}
+
+  .app .searchrow{padding:0 14px;flex:none}
+  .app .search{height:36px;border:1px solid var(--line);background:#F8FAFC;border-radius:9px;display:flex;align-items:center;gap:8px;padding:0 10px;color:#94A3B8;font-size:13px}
+  .app .search svg{width:16px;height:16px}
+  .app .search .key{margin-left:auto;font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:#94A3B8;background:#fff;border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+
+  .app .chips{padding:10px 14px 2px;display:flex;gap:8px;flex:none;overflow:hidden}
+  .app .chip{height:26px;padding:0 12px;border:0;border-radius:13px;background:#F1F5F9;color:#475569;font-family:var(--font);font-size:12px;cursor:pointer;white-space:nowrap}
+  .app .chip.on{background:var(--p-l);color:var(--p-ink);font-weight:600}
+
+  .app .grid{flex:1;padding:10px 14px 4px;display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;align-content:start;min-height:0}
+  .app .thumb{margin:0;min-width:0}
+  .app .ph{height:150px;border-radius:10px;overflow:hidden;position:relative;border:1px solid rgba(15,23,42,.06)}
+  .app .thumb.sel .ph{outline:2px solid var(--p);outline-offset:1px;box-shadow:0 6px 16px -10px var(--p)}
+  .app .check{position:absolute;top:7px;right:7px;width:20px;height:20px;border-radius:50%;background:var(--p);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;box-shadow:0 2px 6px rgba(15,23,42,.25)}
+  .app figcaption{margin-top:6px;font-size:12px;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .app .ph1{background:radial-gradient(120% 90% at 22% 12%,#FDE68A 0%,transparent 58%),linear-gradient(135deg,#F59E0B,#EA580C)}
+  .app .ph2{background:radial-gradient(120% 90% at 78% 10%,#FBCFE8 0%,transparent 55%),linear-gradient(135deg,#F472B6,#DB2777)}
+  .app .ph3{background:radial-gradient(120% 100% at 20% 0%,#BAE6FD 0%,transparent 55%),linear-gradient(135deg,#38BDF8,#2563EB)}
+  .app .video{position:absolute;left:7px;bottom:7px;height:20px;padding:0 7px 0 4px;border-radius:6px;background:rgba(15,23,42,.62);color:#fff;font-size:10.5px;display:flex;align-items:center;gap:2px}
+  .app .video svg{width:14px;height:14px;fill:#fff;stroke:none}
+  .app .phdoc{background:#F8FAFC;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+  .app .pdftag{font-size:10px;font-weight:700;color:#fff;background:#DC2626;border-radius:4px;padding:2px 6px;letter-spacing:.04em}
+  .app .pname{font-size:11.5px;color:#334155}
+  .app .psize{font-size:10.5px;color:#94A3B8}
+
+  .app .actionbar{margin-top:auto;border-top:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:8px;background:#fff;flex:none}
+  .app .btn{height:34px;border-radius:8px;font-family:var(--font);font-size:13.5px;font-weight:600;cursor:pointer;border:1px solid var(--line);background:#fff;color:#334155;padding:0 14px}
+  .app .btn.pri{flex:1;border-color:var(--p);background:var(--p);color:#fff;box-shadow:0 4px 10px -6px var(--p)}
+  .app .btn.pri:hover{background:var(--p-h);border-color:var(--p-h)}
+  .app .ibtn{width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:#fff;color:#64748B;display:grid;place-items:center;cursor:pointer}
+  .app .ibtn svg{width:16px;height:16px}
+  .app .cnt{margin-left:auto;font-size:11px;color:#94A3B8;white-space:nowrap}
+
+  .app .toast{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px 6px 8px;font-size:12px;color:#334155;box-shadow:0 10px 24px -12px rgba(15,23,42,.4);white-space:nowrap}
+  .app .tk{width:16px;height:16px;border-radius:50%;background:var(--success);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center}
+
+  /* ---------- 二、图标 ---------- */
+  .icon-rows{display:flex;flex-direction:column;gap:10px}
+  .icon-row{display:grid;grid-template-columns:190px 1fr;align-items:center;gap:18px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:#FCFDFE}
+  .icon-row-head b{display:block;font-size:13.5px;margin-bottom:3px}
+  .icon-row-head span{display:block;font-size:11.5px;color:var(--sub);line-height:1.6}
+  .icon-cells{display:flex;flex:1;justify-content:space-around;flex-wrap:wrap}
+  .cell{width:66px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0}
+  .ic-box{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:#334155}
+  .icon-block .cat .ic-box{background:#2563EB;color:#fff;box-shadow:inset 0 -1px 0 rgba(15,23,42,.15),0 3px 8px -4px rgba(37,99,235,.7)}
+  .cell .lb{font-size:11px;color:#94A3B8}
+  .ico{width:22px;height:22px}
+  .ico.l{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .ico.f{fill:currentColor;stroke:none}
+  .icon-note{margin-top:14px;font-size:12px;color:#94A3B8;line-height:1.7}
+  .icon-note b{color:#475569;font-weight:600}
+
+  /* ---------- 三、悬浮球 ---------- */
+  .ball-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .ball-card{background:#F8FAFC;border:1px solid var(--line);border-radius:14px;padding:14px}
+  .ball-card h3{font-size:13.5px;margin:0 0 10px;display:flex;align-items:center;gap:6px}
+  .ball-stage{height:104px;border-radius:11px;display:flex;align-items:center;justify-content:center;gap:20px;background:radial-gradient(120% 140% at 15% 0%,#FFFFFF,#E7EDF4);border:1px solid rgba(15,23,42,.05);position:relative;overflow:hidden}
+  .ball-stage.dark{background:radial-gradient(120% 140% at 15% 0%,#26344A,#0F172A);border-color:rgba(255,255,255,.06)}
+  .ball-stage + .ball-stage{margin-top:10px}
+  .ball{display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#F97316,#EA580C);box-shadow:0 8px 18px -8px rgba(234,88,12,.75),inset 0 1px 0 rgba(255,255,255,.28);flex:none}
+  .ball svg{display:block}
+  .ball-card p{margin:8px 2px 0;font-size:11.5px;color:var(--sub);line-height:1.6}
+  .ball-sizes{display:flex;align-items:center;gap:14px;font-size:10.5px;color:#94A3B8;margin-top:8px}
+  .ball-sizes span{display:flex;align-items:center;gap:4px}
+  .ball-sizes i{width:6px;height:6px;border-radius:50%;background:#CBD5E1;display:inline-block}
+
+  /* ---------- 四、动效 ---------- */
+  .motion-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .mcard{background:#F8FAFC;border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;min-height:232px}
+  .mcard h3{font-size:13.5px;margin:0 0 4px}
+  .mcard p{margin:0;font-size:11.5px;color:var(--sub);line-height:1.6}
+  .mstage{flex:1;display:grid;place-items:center;position:relative;padding:16px 0}
+  .mball{width:56px;height:56px;border-radius:50%;background:linear-gradient(145deg,#F97316,#EA580C);color:#fff;font-weight:700;font-size:22px;display:grid;place-items:center;cursor:pointer;transition:transform .32s cubic-bezier(.34,1.56,.64,1),box-shadow .32s;box-shadow:0 8px 18px -8px rgba(234,88,12,.8);position:relative}
+  .mball:hover{transform:scale(1.1);box-shadow:0 12px 26px -10px rgba(234,88,12,.9)}
+  .mball::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid #F97316;opacity:0}
+  .mball:hover::after{animation:ring .65s ease-out}
+  @keyframes ring{0%{opacity:.55;transform:scale(.85)}100%{opacity:0;transform:scale(1.35)}}
+
+  .mpanel{width:248px;background:#fff;border:1px solid #DCE4EE;border-radius:12px;box-shadow:0 18px 34px -18px rgba(15,23,42,.5);overflow:hidden;opacity:0;transform:translateY(10px) scale(.97);transition:opacity .22s ease,transform .28s cubic-bezier(.16,1,.3,1)}
+  .mpanel.play{opacity:1;transform:none}
+  .mpanel .mhead{height:36px;display:flex;align-items:center;gap:7px;padding:0 11px;font-size:12px;font-weight:600;border-bottom:1px solid #EEF2F7}
+  .mpanel .mhead .dot{width:15px;height:15px;border-radius:4px;background:#EA580C;color:#fff;font-size:8.5px;font-weight:700;display:grid;place-items:center}
+  .mpanel .mbody{padding:9px 11px 11px}
+  .mpanel .mrow{height:30px;border-radius:7px;background:#E9EFF7;margin-top:7px;display:flex;align-items:center;padding:0 9px;gap:8px}
+  .mpanel .mrow i{width:15px;height:15px;border-radius:4px;background:#B9C7D9;display:block}
+  .mpanel .mrow s{height:6px;border-radius:3px;background:#B9C7D9;display:block;text-decoration:none}
+  .mpanel .mrow s.a{width:52%} .mpanel .mrow s.b{width:34%}
+  .mpanel.play .mrow{animation:rowIn .3s both}
+  .mpanel.play .mrow:nth-child(2){animation-delay:.06s}
+  .mpanel.play .mrow:nth-child(3){animation-delay:.12s}
+  .mpanel.play .mrow:nth-child(4){animation-delay:.18s}
+  @keyframes rowIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .mtoast{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px 7px 9px;font-size:12px;color:#334155;box-shadow:0 12px 26px -14px rgba(15,23,42,.45);opacity:0;transform:translateY(10px) scale(.97);transition:opacity .2s ease,transform .24s cubic-bezier(.16,1,.3,1)}
+  .mtoast.play{opacity:1;transform:none}
+  .mtoast .tick{width:22px;height:22px;border-radius:50%;background:#16A34A;display:grid;place-items:center}
+  .mtoast .tick svg{width:13px;height:13px;stroke:#fff;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .mtoast .tick path{stroke-dasharray:20;stroke-dashoffset:20}
+  .mtoast.play .tick path{animation:draw .4s .12s ease forwards}
+  @keyframes draw{to{stroke-dashoffset:0}}
+
+  .mbtn{height:30px;min-width:120px;align-self:center;padding:0 14px;border-radius:7px;border:1px solid var(--line);background:#fff;color:#334155;font-family:var(--font);font-size:12px;cursor:pointer}
+  .mbtn:hover{background:#F1F5F9}
+  .mnote{margin-top:14px;padding:12px 14px;border-radius:10px;background:#FFFBEB;border:1px solid #FDE68A;font-size:12px;color:#92400E;line-height:1.7}
+  .mnote b{font-weight:600}
+
+  /* ---------- 五、下一步 ---------- */
+  .steps{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .steps li{padding:16px;border:1px solid var(--line);border-radius:14px;background:#FCFDFE}
+  .steps .idx{font-size:11px;font-weight:700;color:#94A3B8;letter-spacing:.06em}
+  .steps b{display:block;font-size:13.5px;margin:6px 0 5px}
+  .steps p{margin:0;font-size:12px;color:var(--sub);line-height:1.7}
+  footer{margin-top:26px;text-align:center;font-size:11.5px;color:#94A3B8;line-height:1.8}
+
+  @media (max-width:900px){
+    .ball-row,.motion-grid,.steps{grid-template-columns:1fr 1fr}
+    .icon-row{grid-template-columns:1fr;gap:8px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="page-head">
+    <span class="tag">方向对比稿 · 已定稿 2026-12-04</span>
+    <h1>QuickTalk 视觉风格对比</h1>
+    <p>同一套布局、同样的内容，只换视觉变量。请逐段看：<b>一、配色</b>（三屏并排，看主按钮和选中态）→ <b>二、图标</b> → <b>三、悬浮球</b> → <b>四、动效</b>（可以互动）。选中方向后，我会把它写成《界面与视觉规范》v2.0，再出正式设计稿。</p>
+    <p class="hint">面板按 0.82 缩放并排展示，实际尺寸为 480×640；建议 Cmd/Ctrl + 0 保持 100% 查看。</p>
+    <p class="verdict"><b>最终结论：</b>配色 C 现有蓝 · 图标 线性 + 主色底块 · 悬浮球 B 双气泡 · 深层目录 横排 + 弹出目录树。已写入《界面与视觉规范》v2.0 与《产品交互设计》v1.1，决策见 ADR-016、ADR-017。本页保留作为对比依据。</p>
+  </header>
+
+  <section id="palettes">
+    <h2><span class="n">1</span>配色对比</h2>
+    <p class="lead">三个方案的布局、间距、字号完全一致，只有主色不同。重点看<b>「取用」主按钮</b>、<b>选中卡片的描边</b>、<b>分类胶囊</b>，以及右下角<b>成功提示</b>——绿色方案里成功提示和主色几乎分不出来，这是它的天然短板。</p>
+    <div class="palette-row" id="paletteRow"></div>
+  </section>
+
+  <section id="icons">
+    <h2><span class="n">2</span>图标风格对比</h2>
+    <p class="lead">同一组 8 个图标，四种画法。实际使用尺寸为 16/20/24px，这里统一按 22px 显示，便于比较轮廓和小尺寸识别度。</p>
+    <div class="icon-rows" id="iconRows"></div>
+    <p class="icon-note"><b>说明：</b>第四行的主色底块暂用蓝色占位，最终会换成你选定的主色；分类图标（素材/文件夹/快捷语/收藏/最近）用底块，功能图标保持线性。</p>
+  </section>
+
+  <section id="balls">
+    <h2><span class="n">3</span>悬浮球标识对比</h2>
+    <p class="lead">这是每天出现最多的元素，重点看<b>小尺寸下是否还认得出</b>。每个方案都放在浅色和深色桌面背景上，并给出 64 / 48 / 40px 三种大小。</p>
+    <div class="ball-row" id="ballRow"></div>
+    <p class="icon-note"><b>说明：</b>球体颜色暂用暖橙示意，形态与配色相互独立；选完配色后会统一替换。</p>
+  </section>
+
+  <section id="motion">
+    <h2><span class="n">4</span>动效演示</h2>
+    <p class="lead">你选了「活泼丰富」。我的建议是：<b>只在低频节点丰富</b>（打开面板、粘贴成功、空状态），高频路径（悬停列表、滚动、切 Tab）保持克制，否则每天几十次会烦。下面三个可以亲手试。</p>
+    <div class="motion-grid">
+      <div class="mcard">
+        <h3>悬浮球：悬停回弹</h3>
+        <p>放大 1.1 倍 + 一次扩散光环，不用常驻呼吸动画。</p>
+        <div class="mstage"><div class="mball">Q</div></div>
+        <p style="text-align:center;color:#94A3B8">把鼠标放上去</p>
+      </div>
+      <div class="mcard">
+        <h3>面板：打开入场</h3>
+        <p>上移 + 轻微回弹，内容逐行淡入，整体 260ms。</p>
+        <div class="mstage"><div class="mpanel" id="mpanel">
+          <div class="mhead"><span class="dot">Q</span>QuickTalk</div>
+          <div class="mbody">
+            <div class="mrow"><i></i><s class="a"></s></div>
+            <div class="mrow"><i></i><s class="b"></s></div>
+            <div class="mrow"><i></i><s class="a"></s></div>
+          </div>
+        </div></div>
+        <button class="mbtn" id="replayPanel">▶ 重播</button>
+      </div>
+      <div class="mcard">
+        <h3>粘贴成功：打勾</h3>
+        <p>Toast 上浮 + 勾线描边，400ms 后停留 2 秒。</p>
+        <div class="mstage"><div class="mtoast" id="mtoast"><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span>已粘贴到聊天窗口</div></div>
+        <button class="mbtn" id="playToast">▶ 演示</button>
+      </div>
+    </div>
+    <div class="mnote"><b>待你确认：</b>如果你更希望连列表、滚动也带一点动效，我可以再加，但我不推荐——高频界面里，动效的价值在「确认结果」，不在「表演」。</div>
+  </section>
+
+  <section id="next">
+    <h2><span class="n">5</span>接下来怎么走</h2>
+    <ol class="steps">
+      <li><span class="idx">STEP 1</span><b>你选三项</b><p>配色方案、图标风格、悬浮球标识。有想调整的地方直接说，比如“橙色再暖一点”“Q 的尾巴去掉”。</p></li>
+      <li><span class="idx">STEP 2</span><b>我写风格文档</b><p>把选择落成《界面与视觉规范》v2.0：色彩/字体/间距/圆角/阴影/图标/动效/组件 token，并标注 Win10 与 macOS 的渲染差异。</p></li>
+      <li><span class="idx">STEP 3</span><b>出正式设计稿</b><p>按文档出 5–6 个核心界面的高保真稿：素材 Tab、快捷语 Tab、大图预览、上传、设置、空/错/离线状态。</p></li>
+    </ol>
+  </section>
+
+  <footer>QuickTalk · 视觉风格对比 v0.1 · 2026-12-04<br>结构与尺寸沿用《产品交互设计》v1.0，本页只讨论视觉变量</footer>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="l-image" viewBox="0 0 24 24"><rect x="3.2" y="4.4" width="17.6" height="15.2" rx="3.2"/><circle cx="8.7" cy="9.7" r="1.5"/><path d="M4.6 17.4l4.2-4.2 2.6 2.6 3.5-3.5 4.7 4.7"/></symbol>
+    <symbol id="f-image" viewBox="0 0 24 24"><rect x="2.4" y="3.6" width="19.2" height="16.8" rx="4.4" fill="currentColor"/><circle cx="8.3" cy="9.3" r="1.9" fill="#fff"/><path d="M5.6 18l4-4 2.4 2.4 3.5-3.5 3.7 3.7" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="l-folder" viewBox="0 0 24 24"><path d="M3.2 8.4A2.4 2.4 0 015.6 6h3.3l2.1 2.3h7.4a2.4 2.4 0 012.4 2.4v7.1a2.4 2.4 0 01-2.4 2.4H5.6a2.4 2.4 0 01-2.4-2.4z"/></symbol>
+    <symbol id="f-folder" viewBox="0 0 24 24"><path d="M2.8 8.2A2.8 2.8 0 015.6 5.4h3l2.2 2.4h7.4a2.8 2.8 0 012.8 2.8v6.6a2.8 2.8 0 01-2.8 2.8H5.6a2.8 2.8 0 01-2.8-2.8z" fill="currentColor"/><path d="M3.4 10.7h17.2" stroke="#fff" stroke-opacity=".5" stroke-width="1.3"/></symbol>
+    <symbol id="l-chat" viewBox="0 0 24 24"><path d="M4.4 8.2a2.8 2.8 0 012.8-2.8h9.6a2.8 2.8 0 012.8 2.8v6.4a2.8 2.8 0 01-2.8 2.8H10l-4.1 3.3v-3.5a2.8 2.8 0 01-1.5-2.5z"/><path d="M8.4 10.6h7.2M8.4 13.4h4.6"/></symbol>
+    <symbol id="f-chat" viewBox="0 0 24 24"><path d="M2.8 8.4A3.4 3.4 0 016.2 5h11.6a3.4 3.4 0 013.4 3.4v6.2a3.4 3.4 0 01-3.4 3.4h-7l-4.6 3.6v-3.9a3.4 3.4 0 01-3.4-3.1z" fill="currentColor"/><g fill="#fff"><circle cx="8.6" cy="11.6" r="1.15"/><circle cx="12" cy="11.6" r="1.15"/><circle cx="15.4" cy="11.6" r="1.15"/></g></symbol>
+    <symbol id="l-star" viewBox="0 0 24 24"><path d="M12 3.8l2.5 5 5.5.8-4 3.9.95 5.5L12 16.4l-4.95 2.6.95-5.5-4-3.9 5.5-.8z"/></symbol>
+    <symbol id="f-star" viewBox="0 0 24 24"><path d="M12 3.2l2.7 5.4 6 .87-4.35 4.24 1.03 5.99L12 17.1l-5.38 2.84 1.03-5.99L3.3 9.47l6-.87z" fill="currentColor"/></symbol>
+    <symbol id="l-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.3"/><path d="M12 7.8V12l3 1.8"/></symbol>
+    <symbol id="f-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="currentColor"/><path d="M12 7.6V12l3.1 1.9" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="l-search" viewBox="0 0 24 24"><circle cx="10.7" cy="10.7" r="6.3"/><path d="M15.4 15.4L20 20"/></symbol>
+    <symbol id="f-search" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7.2" fill="currentColor"/><circle cx="10.6" cy="10.6" r="4.1" fill="#fff"/><path d="M15.7 15.7l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="l-sliders" viewBox="0 0 24 24"><path d="M9 3.8v5M9 14.2v6M15.4 3.8v2.6M15.4 12.4v7.8"/><circle cx="9" cy="11.6" r="2.3" fill="#fff"/><circle cx="15.4" cy="9.4" r="2.3" fill="#fff"/></symbol>
+    <symbol id="f-sliders" viewBox="0 0 24 24"><path d="M9 3.8v5.2M9 14v6.2M15.4 3.8v3.2M15.4 12.2v8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="9" cy="11.6" r="2.7" fill="currentColor"/><circle cx="15.4" cy="9.2" r="2.7" fill="currentColor"/></symbol>
+    <symbol id="l-upload" viewBox="0 0 24 24"><path d="M12 15.6V5.4"/><path d="M8.2 9.2L12 5.4l3.8 3.8"/><path d="M4.6 15.4v2.2a2.6 2.6 0 002.6 2.6h9.6a2.6 2.6 0 002.6-2.6v-2.2"/></symbol>
+    <symbol id="f-upload" viewBox="0 0 24 24"><path d="M12 4l3.9 3.9a1 1 0 01-.7 1.7h-1.8v5.5a1 1 0 01-1 1h-.8a1 1 0 01-1-1V9.6H8.8a1 1 0 01-.7-1.7z" fill="currentColor"/><path d="M4.4 15.1h15.2v2.7a2.6 2.6 0 01-2.6 2.6H7a2.6 2.6 0 01-2.6-2.6z" fill="currentColor"/></symbol>
+    <symbol id="l-close" viewBox="0 0 24 24"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></symbol>
+    <symbol id="l-more" viewBox="0 0 24 24"><circle cx="5.6" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="18.4" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+  </defs>
+</svg>
+
+<script>
+  const PANEL_HTML = `
+    <div class="titlebar">
+      <div class="brand"><span class="mark">Q</span><span class="nm">QuickTalk</span></div>
+      <div class="winbtns">
+        <span class="wb"><svg><use href="#l-sliders"/></svg></span>
+        <span class="wb"><svg><use href="#l-close"/></svg></span>
+      </div>
+    </div>
+    <div class="tabs"><button class="tab on">素材</button><button class="tab">快捷语</button></div>
+    <div class="searchrow">
+      <div class="search"><svg><use href="#l-search"/></svg><span>搜索素材、标签…</span><span class="key">⌘K</span></div>
+    </div>
+    <div class="chips">
+      <button class="chip on">全部</button><button class="chip">售前</button><button class="chip">价格</button><button class="chip">物流</button><button class="chip">售后</button>
+    </div>
+    <div class="grid">
+      <figure class="thumb sel"><div class="ph ph1"><span class="check">✓</span></div><figcaption>价格表.jpg</figcaption></figure>
+      <figure class="thumb"><div class="ph ph2"></div><figcaption>实拍-1.png</figcaption></figure>
+      <figure class="thumb"><div class="ph ph3"><span class="video"><svg viewBox="0 0 24 24"><path d="M9 7.5v9l7.5-4.5z"/></svg>00:12</span></div><figcaption>发货视频.mp4</figcaption></figure>
+      <figure class="thumb"><div class="ph phdoc"><span class="pdftag">PDF</span><span class="pname">物流说明.pdf</span><span class="psize">1.8 MB</span></div><figcaption>物流说明.pdf</figcaption></figure>
+    </div>
+    <div class="actionbar">
+      <button class="btn pri">取用</button>
+      <button class="btn">仅复制</button>
+      <button class="ibtn"><svg><use href="#l-star"/></svg></button>
+      <button class="ibtn"><svg><use href="#l-more"/></svg></button>
+      <span class="cnt">已选 1 项</span>
+    </div>
+    <div class="toast"><span class="tk">✓</span>已粘贴到聊天窗口</div>
+  `;
+
+  const PALETTES = [
+    {
+      key: 'orange',
+      name: '方案 A · 暖橙',
+      vars: {'--p':'#EA580C','--p-h':'#C2410C','--p-l':'#FFEDD5','--p-ink':'#9A3412'},
+      hex: '主色 #EA580C · 浅底 #FFEDD5',
+      pros: ['亲和、有活力，最贴合“电商/客服聊单”场景', '与微信绿、LINE 绿、Facebook 蓝都不撞色，识别度高'],
+      cons: ['白字对比 ≈3.6:1，14px 按钮文字不达 AA；严格合规需加深到 #C2410C（≈5.2:1）', '和警告色（琥珀）需要额外区隔，不能只靠颜色']
+    },
+    {
+      key: 'green',
+      name: '方案 B · 微信绿',
+      vars: {'--p':'#07C160','--p-h':'#059A4D','--p-l':'#DCFCE7','--p-ink':'#047857'},
+      hex: '主色 #07C160 · 浅底 #DCFCE7',
+      pros: ['熟悉度最高，和微信同色系，“发给微信”的直觉一致', '团队里天天用微信，接受成本最低'],
+      cons: ['白字对比 ≈2.4:1，按钮文字明显偏弱；落地建议加深到 #047857（≈5.5:1）', '成功提示与主色几乎同色（看面板底部 toast），状态语义被削弱']
+    },
+    {
+      key: 'blue',
+      name: '方案 C · 现有蓝',
+      vars: {'--p':'#2563EB','--p-h':'#1D4ED8','--p-l':'#DBEAFE','--p-ink':'#1E40AF'},
+      hex: '主色 #2563EB · 浅底 #DBEAFE',
+      pros: ['白字对比 ≈5.2:1，直接达标，深浅色最稳', '成功 / 警告 / 错误语义区分最清晰'],
+      cons: ['情绪偏“工具”，亲和感最弱，需要靠圆角、插画和动效补', '和 Facebook 系的蓝有轻微同质化']
+    }
+  ];
+
+  const paletteRow = document.getElementById('paletteRow');
+  paletteRow.innerHTML = PALETTES.map(p => {
+    const style = Object.entries(p.vars).map(([k,v]) => k + ':' + v).join(';');
+    return `
+      <div class="pcol">
+        <div class="slot"><div class="app" style="${style}">${PANEL_HTML}</div></div>
+        <div class="pl-meta">
+          <h3>${p.name}</h3>
+          <div class="hex">${p.hex}</div>
+          <ul>
+            ${p.pros.map(t => `<li><i class="ok">✓</i><span>${t}</span></li>`).join('')}
+            ${p.cons.map(t => `<li><i class="${t.indexOf('对比') > -1 ? 'bad' : 'warn'}">!</i><span>${t}</span></li>`).join('')}
+          </ul>
+        </div>
+      </div>`;
+  }).join('');
+
+  const ICONS = [
+    {id:'image', label:'素材', cat:true},
+    {id:'folder', label:'文件夹', cat:true},
+    {id:'chat', label:'快捷语', cat:true},
+    {id:'star', label:'收藏', cat:true},
+    {id:'clock', label:'最近', cat:true},
+    {id:'search', label:'搜索'},
+    {id:'sliders', label:'设置'},
+    {id:'upload', label:'上传'}
+  ];
+  const STYLES = [
+    {mode:'l', name:'线性细图标', desc:'1.7px 圆头线条，专业克制，和亲和配色搭配不显幼稚。开发成本最低。'},
+    {mode:'f', name:'圆润实心图标', desc:'实心圆角形，最好认、最亲和，接近微信/淘宝的观感；细节多，需要整套统一。'},
+    {mode:'mixed', name:'线性 + 填充混用', desc:'分类用实心、功能用线性，层次最丰富；要维护两套图标，一致性风险最高。'},
+    {mode:'block', name:'线性 + 主色底块', desc:'分类图标放进主色圆角底块，功能图标保持线性；品牌感刚好，工作量只多一点。'}
+  ];
+
+  const iconRows = document.getElementById('iconRows');
+  iconRows.innerHTML = STYLES.map(s => {
+    const cells = ICONS.map(ic => {
+      let prefix;
+      if (s.mode === 'mixed') prefix = ic.cat ? 'f' : 'l';
+      else if (s.mode === 'block') prefix = 'l';
+      else prefix = s.mode;
+      const cls = prefix === 'f' ? 'f' : 'l';
+      return `<div class="cell ${ic.cat ? 'cat' : ''}">
+        <span class="ic-box"><svg class="ico ${cls}"><use href="#${prefix}-${ic.id}"/></svg></span>
+        <span class="lb">${ic.label}</span>
+      </div>`;
+    }).join('');
+    return `<div class="icon-row icon-${s.mode}">
+      <div class="icon-row-head"><b>${s.name}</b><span>${s.desc}</span></div>
+      <div class="icon-cells">${cells}</div>
+    </div>`;
+  }).join('');
+
+  const MARKS = {
+    q: `<svg viewBox="0 0 64 64" width="100%" height="100%">
+          <circle cx="32" cy="30" r="23" fill="url(#gO)"/>
+          <path d="M40 44c5.2 4.6 9.4 9.2 12.6 14.2-7.2-1-13.6-3.6-18.6-7.2z" fill="url(#gO)"/>
+          <text x="32" y="39.5" text-anchor="middle" font-family="-apple-system,Segoe UI,PingFang SC,sans-serif" font-size="26" font-weight="700" fill="#fff">Q</text>
+        </svg>`,
+    chat: `<svg viewBox="0 0 64 64" width="100%" height="100%">
+          <circle cx="32" cy="32" r="24" fill="url(#gO)"/>
+          <path d="M14.5 17.5h19a6 6 0 016 6v6a6 6 0 01-6 6H25l-5.5 4.6V35.5h-5a6 6 0 01-6-6v-6a6 6 0 016-6z" fill="#fff" opacity=".4"/>
+          <path d="M30.5 26h15.5a5.5 5.5 0 015.5 5.5v5a5.5 5.5 0 01-5.5 5.5H39l-4.5 3.8V42h-4a5.5 5.5 0 01-5.5-5.5v-5A5.5 5.5 0 0130.5 26z" fill="#fff"/>
+          <g fill="#EA580C"><circle cx="33.6" cy="34" r="1.4"/><circle cx="38.2" cy="34" r="1.4"/><circle cx="42.8" cy="34" r="1.4"/></g>
+        </svg>`,
+    bolt: `<svg viewBox="0 0 64 64" width="100%" height="100%">
+          <circle cx="32" cy="32" r="24" fill="url(#gO)"/>
+          <path d="M35.5 11L20.5 33.5h8.2L27 51l15.5-23.5h-8.6z" fill="#fff"/>
+        </svg>`,
+    text: `<svg viewBox="0 0 64 64" width="100%" height="100%">
+          <circle cx="32" cy="32" r="24" fill="url(#gO)"/>
+          <text x="32" y="41" text-anchor="middle" font-family="-apple-system,PingFang SC,Microsoft YaHei,sans-serif" font-size="23" font-weight="600" fill="#fff">聊</text>
+        </svg>`
+  };
+
+  const BALLS = [
+    {k:'q', name:'A · 字母 Q + 气泡尾', note:'最简洁，缩到 40px 仍清楚；气泡尾让它不像纯字母头像。'},
+    {k:'chat', name:'B · 双气泡', note:'图形感强，但两个叠在一起的细节在 40px 会糊成一块。'},
+    {k:'bolt', name:'C · 圆 + 闪电', note:'抽象、好缩放，但看不出是聊天工具，需要靠悬浮提示补充含义。'},
+    {k:'text', name:'D · 圆 + “聊”字', note:'中文场景最好认，字重和基线要单独调，否则小尺寸发虚。'}
+  ];
+
+  const ballRow = document.getElementById('ballRow');
+  ballRow.innerHTML = BALLS.map(b => `
+    <div class="ball-card">
+      <h3>${b.name}</h3>
+      <div class="ball-stage">
+        <span class="ball" style="width:64px;height:64px">${MARKS[b.k]}</span>
+        <span class="ball" style="width:40px;height:40px">${MARKS[b.k]}</span>
+      </div>
+      <div class="ball-stage dark">
+        <span class="ball" style="width:48px;height:48px">${MARKS[b.k]}</span>
+      </div>
+      <p>${b.note}</p>
+      <div class="ball-sizes"><span><i></i>64 浅底</span><span><i></i>40 浅底</span><span><i></i>48 深底</span></div>
+    </div>
+  `).join('');
+
+  // 动效演示
+  const mpanel = document.getElementById('mpanel');
+  function replayPanel(){
+    mpanel.classList.remove('play');
+    void mpanel.offsetWidth;
+    mpanel.classList.add('play');
+  }
+  replayPanel();
+  document.getElementById('replayPanel').addEventListener('click', replayPanel);
+
+  const mtoast = document.getElementById('mtoast');
+  mtoast.classList.add('play');
+  document.getElementById('playToast').addEventListener('click', () => {
+    mtoast.classList.remove('play');
+    void mtoast.offsetWidth;
+    mtoast.classList.add('play');
+  });
+</script>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="gO" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F97316"/>
+      <stop offset="1" stop-color="#EA580C"/>
+    </linearGradient>
+  </defs>
+</svg>
+</body>
+</html>
