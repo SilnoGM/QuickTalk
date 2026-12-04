@@ -100,3 +100,56 @@ export const auditLogs = sqliteTable(
 export type UserRow = typeof users.$inferSelect;
 export type DeviceRow = typeof devices.$inferSelect;
 export type UserRootRow = typeof userRoots.$inferSelect;
+
+export const folders = sqliteTable(
+  'folders',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    relativePath: text('relative_path').notNull(),
+    parentPath: text('parent_path').notNull(),
+    name: text('name').notNull(),
+    mtime: text('mtime').notNull(),
+    indexedAt: text('indexed_at').notNull().$defaultFn(now),
+    deletedAt: text('deleted_at')
+  },
+  (table) => [
+    uniqueIndex('folders_user_path_unq').on(table.userId, table.relativePath),
+    index('folders_user_parent_idx').on(table.userId, table.parentPath, table.deletedAt)
+  ]
+);
+
+export const files = sqliteTable(
+  'files',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    relativePath: text('relative_path').notNull(),
+    parentPath: text('parent_path').notNull(),
+    name: text('name').notNull(),
+    ext: text('ext').notNull(),
+    kind: text('kind', { enum: ['image', 'video', 'document', 'other'] }).notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    mtime: text('mtime').notNull(),
+    width: integer('width'),
+    height: integer('height'),
+    durationMs: integer('duration_ms'),
+    thumbStatus: text('thumb_status', { enum: ['pending', 'ready', 'failed'] })
+      .notNull()
+      .default('pending'),
+    indexedAt: text('indexed_at').notNull().$defaultFn(now),
+    deletedAt: text('deleted_at')
+  },
+  (table) => [
+    uniqueIndex('files_user_path_unq').on(table.userId, table.relativePath),
+    index('files_user_parent_idx').on(table.userId, table.parentPath, table.deletedAt),
+    index('files_user_kind_idx').on(table.userId, table.kind, table.mtime)
+  ]
+);
+
+export type FileRow = typeof files.$inferSelect;
+export type FolderRow = typeof folders.$inferSelect;

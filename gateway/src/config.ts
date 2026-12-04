@@ -6,6 +6,8 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(8787),
   DATABASE_PATH: z.string().min(1).default('./data/quicktalk.db'),
   NAS_USERS_ROOT: z.string().min(1),
+  CACHE_DIR: z.string().min(1).default('./cache'),
+  MAX_UPLOAD_BYTES: z.coerce.number().int().min(1024).default(500 * 1024 * 1024),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET 至少需要 32 个字符'),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
@@ -18,6 +20,8 @@ export type AppConfig = {
   port: number;
   databasePath: string;
   nasUsersRoot: string;
+  cacheDir: string;
+  maxUploadBytes: number;
   jwtSecret: string;
   accessTokenTtlSeconds: number;
   refreshTokenTtlDays: number;
@@ -36,6 +40,8 @@ export function parseConfig(env: NodeJS.ProcessEnv): AppConfig {
     port: value.PORT,
     databasePath: value.DATABASE_PATH,
     nasUsersRoot: value.NAS_USERS_ROOT,
+    cacheDir: value.CACHE_DIR,
+    maxUploadBytes: value.MAX_UPLOAD_BYTES,
     jwtSecret: value.JWT_SECRET,
     accessTokenTtlSeconds: value.ACCESS_TOKEN_TTL_SECONDS,
     refreshTokenTtlDays: value.REFRESH_TOKEN_TTL_DAYS

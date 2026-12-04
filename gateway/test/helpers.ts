@@ -23,6 +23,7 @@ export type TestContext = {
     mustChangePassword?: boolean;
     root?: string;
     role?: 'user' | 'admin';
+    quotaBytes?: number;
   }) => Promise<{ id: string; password: string }>;
   login: (input: {
     username: string;
@@ -46,6 +47,8 @@ export async function createTestContext(): Promise<TestContext> {
     port: 0,
     databasePath: ':memory:',
     nasUsersRoot: usersRoot,
+    cacheDir: path.join(dir, 'cache'),
+    maxUploadBytes: 5 * 1024 * 1024,
     jwtSecret: randomBytes(48).toString('base64url'),
     accessTokenTtlSeconds: 900,
     refreshTokenTtlDays: 7
@@ -57,6 +60,7 @@ export async function createTestContext(): Promise<TestContext> {
     mustChangePassword?: boolean;
     root?: string;
     role?: 'user' | 'admin';
+    quotaBytes?: number;
   }) {
     const id = randomUUID();
     const password = randomBytes(12).toString('base64url');
@@ -84,7 +88,7 @@ export async function createTestContext(): Promise<TestContext> {
           id: randomUUID(),
           userId: id,
           relativePath: input.root,
-          quotaBytes: 10 * 1024 * 1024 * 1024,
+          quotaBytes: input.quotaBytes ?? 10 * 1024 * 1024 * 1024,
           createdAt: now,
           updatedAt: now
         })

@@ -1,0 +1,197 @@
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import FormData from 'form-data';
+import sharp from 'sharp';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { auditLogs, files } from '../src/db/schema.js';
+import { authHeader, createTestContext, type TestContext } from './helpers.js';
+
+function uploadForm(buffer: Buffer, filename: string, contentType = 'image/png') {
+  const form = new FormData();
+  form.append('file', buffer, { filename, contentType });
+  return form;
+}
+
+async function upload(
+  ctx: TestContext,
+  token: string,
+  form: FormData,
+  directory = ''
+) {
+  return ctx.app.inject({
+    method: 'POST',
+    url: `/api/v1/files/upload?path=${encodeURIComponent(directory)}`,
+    headers: { ...authHeader(token), ...form.getHeaders() },
+    payload: form
+  });
+}
+
+describe('file index, thumbnail and actions', () => {
+  let ctx: TestContext;
+  let token: string;
+  let png: Buffer;
+
+  beforeEach(async () => {
+    ctx = await createTestContext();
+    const user = await ctx.addUser({ username: 'alice', root: 'alice' });
+    await fs.mkdir(path.join(ctx.usersRoot, 'alice', '归档'), { recursive: true });
+    const login = await ctx.login({ username: 'alice', password: user.password, deviceId: 'device-alice' });
+    token = (login.json() as { access_token: string }).access_token;
+    png = await sharp({
+      create: { width: 8, height: 6, channels: 3, background: { r: 37, g: 99, b: 235 } }
+    })
+      .png()
+      .toBuffer();
+  });
+
+  afterEach(async () => {
+    await ctx.close();
+  });
+
+  it('uploads, indexes, generates a thumbnail and soft deletes', async () => {
+    const uploaded = await upload(ctx, token, uploadForm(png, 'pic.png'));
+    expect(uploaded.statusCode).toBe(201);
+    const file = uploaded.json() as { id: string; name: string; kind: string; thumb_status: string };
+    expect(file).toMatchObject({ name: 'pic.png', kind: 'image', thumb_status: 'pending' });
+
+    const list = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/files',
+      headers: authHeader(token)
+    });
+    expect(list.statusCode).toBe(200);
+    expect((list.json() as { files: Array<{ id: string }> }).files.map((item) => item.id)).toContain(file.id);
+
+    const thumb = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/v1/files/${file.id}/thumb`,
+      headers: authHeader(token)
+    });
+    expect(thumb.statusCode).toBe(200);
+    expect(thumb.headers['content-type']).toContain('image/jpeg');
+    expect(thumb.rawPayload.length).toBeGreaterThan(100);
+
+    const thumbRow = ctx.client.db.select().from(files).where(eq(files.id, file.id)).get();
+    expect(thumbRow).toMatchObject({ thumbStatus: 'ready', width: 8, height: 6 });
+
+    const other = await ctx.addUser({ username: 'mallory', root: 'mallory' });
+    const otherLogin = await ctx.login({
+      username: 'mallory',
+      password: other.password,
+      deviceId: 'device-mallory'
+    });
+    const otherToken = (otherLogin.json() as { access_token: string }).access_token;
+    const forbiddenThumb = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/v1/files/${file.id}/thumb`,
+      headers: authHeader(otherToken)
+    });
+    expect(forbiddenThumb.statusCode).toBe(404);
+
+    const deleted = await ctx.app.inject({
+      method: 'DELETE',
+      url: `/api/v1/files/${file.id}`,
+      headers: authHeader(token)
+    });
+    expect(deleted.statusCode).toBe(204);
+
+    const deletedRow = ctx.client.db.select().from(files).where(eq(files.id, file.id)).get();
+    expect(deletedRow?.deletedAt).toBeTruthy();
+    expect((await fs.readdir(path.join(ctx.usersRoot, 'alice', '.quicktalk-trash'))).length).toBe(1);
+
+    const after = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/files',
+      headers: authHeader(token)
+    });
+    expect((after.json() as { files: unknown[] }).files).toHaveLength(0);
+
+    const actions = ctx.client.db.select().from(auditLogs).all().map((row) => row.action);
+    expect(actions).toContain('upload');
+    expect(actions).toContain('delete');
+  });
+
+  it('moves a file and keeps the thumbnail valid', async () => {
+    const uploaded = await upload(ctx, token, uploadForm(png, 'move.png'));
+    const file = uploaded.json() as { id: string };
+    const thumb = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/v1/files/${file.id}/thumb`,
+      headers: authHeader(token)
+    });
+    expect(thumb.statusCode).toBe(200);
+
+    const moved = await ctx.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/files/${file.id}`,
+      headers: authHeader(token),
+      payload: { name: 'moved.png', path: '归档' }
+    });
+    expect(moved.statusCode).toBe(200);
+    expect(moved.json()).toMatchObject({ name: 'moved.png', path: '归档/moved.png' });
+
+    const inFolder = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/v1/files?path=${encodeURIComponent('归档')}`,
+      headers: authHeader(token)
+    });
+    expect((inFolder.json() as { files: Array<{ name: string }> }).files.map((row) => row.name)).toEqual([
+      'moved.png'
+    ]);
+
+    const thumbAfter = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/v1/files/${file.id}/thumb`,
+      headers: authHeader(token)
+    });
+    expect(thumbAfter.statusCode).toBe(200);
+  });
+
+  it('rejects unsupported names, duplicate paths and over-quota uploads', async () => {
+    const unsupported = await upload(ctx, token, uploadForm(png, 'evil.exe'));
+    expect(unsupported.statusCode).toBe(415);
+
+    // multipart 解析器会去掉路径，只保留文件名；不能落成 ../evil.png。
+    const traversal = await upload(ctx, token, uploadForm(png, '../evil.png'));
+    expect(traversal.statusCode).toBe(201);
+    expect(traversal.json()).toMatchObject({ name: 'evil.png' });
+    await expect(fs.access(path.join(ctx.usersRoot, 'alice', 'evil.png'))).resolves.toBeUndefined();
+
+    expect((await upload(ctx, token, uploadForm(png, 'same.png'))).statusCode).toBe(201);
+    const duplicate = await upload(ctx, token, uploadForm(png, 'same.png'));
+    expect(duplicate.statusCode).toBe(409);
+    expect(duplicate.json()).toMatchObject({ code: 'CONFLICT' });
+
+    const small = await ctx.addUser({ username: 'bob', root: 'bob', quotaBytes: 10 });
+    const bobLogin = await ctx.login({ username: 'bob', password: small.password, deviceId: 'device-bob' });
+    const bobToken = (bobLogin.json() as { access_token: string }).access_token;
+    const tooLarge = await upload(ctx, bobToken, uploadForm(png, 'over.png'));
+    expect(tooLarge.statusCode).toBe(413);
+    expect(tooLarge.json()).toMatchObject({ code: 'QUOTA_EXCEEDED' });
+  });
+
+  it('marks externally deleted files as gone', async () => {
+    const filePath = path.join(ctx.usersRoot, 'alice', 'outside.txt');
+    await fs.writeFile(filePath, 'hello', 'utf8');
+
+    const first = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/files',
+      headers: authHeader(token)
+    });
+    expect((first.json() as { files: Array<{ name: string }> }).files.map((row) => row.name)).toContain(
+      'outside.txt'
+    );
+
+    await fs.rm(filePath);
+    const second = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/files',
+      headers: authHeader(token)
+    });
+    expect((second.json() as { files: Array<{ name: string }> }).files.map((row) => row.name)).not.toContain(
+      'outside.txt'
+    );
+  });
+});

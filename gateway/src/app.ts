@@ -1,9 +1,11 @@
 import Fastify, { type FastifyServerOptions } from 'fastify';
+import multipart from '@fastify/multipart';
 import type { AppConfig } from './config.js';
 import type { AppDb } from './db/types.js';
 import { registerErrorHandler } from './errors.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import { registerFileRoutes } from './files/routes.js';
+import { registerFileActionRoutes } from './files/actions.js';
 
 export type BuildAppOptions = {
   config: AppConfig;
@@ -22,10 +24,19 @@ export function buildApp({ config, db, logger = false }: BuildAppOptions) {
     time: new Date().toISOString()
   }));
 
+  app.register(multipart, {
+    limits: {
+      fileSize: config.maxUploadBytes,
+      files: 1,
+      fields: 10
+    }
+  });
+
   app.register(
     async (instance) => {
       registerAuthRoutes(instance, config, db);
       registerFileRoutes(instance, config, db);
+      registerFileActionRoutes(instance, config, db);
     },
     { prefix: '/api/v1' }
   );

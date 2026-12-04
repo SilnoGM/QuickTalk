@@ -1,6 +1,6 @@
 # QuickTalk 网关
 
-纵向切片：认证、设备绑定、首次登录强制改密、目录/文件只读。用于验证桌面端与网关的接口契约，不是完整网关。
+当前切片：认证、设备绑定、首次登录强制改密、文件索引、缩略图、上传/删除/移动。用于验证桌面端与网关的接口契约，不是完整网关。
 
 ## 环境
 
@@ -58,9 +58,20 @@ npm run seed
 - `DELETE /api/v1/devices/:id`
 - `GET /api/v1/folders?path=`
 - `GET /api/v1/files?path=`
+- `GET /api/v1/files/:id/thumb`
+- `POST /api/v1/files/upload?path=`
+- `PATCH /api/v1/files/:id`
+- `DELETE /api/v1/files/:id`
 - `GET /health`
 
 路径规则：数据库 `user_roots.relative_path` 相对 `NAS_USERS_ROOT`（例如 `zhangsan`），API 展示为 `users/zhangsan`；文件接口的 `path` 相对用户根目录。拒绝 `..`、绝对路径、反斜杠和 symlink 逃逸。
+
+## 文件索引与缩略图
+
+- 请求目录列表时同步索引当前目录，写入 `folders`/`files` 表；不直接按请求路径读盘。
+- 缩略图由 sharp 生成 480×360 JPEG，缓存到 `CACHE_DIR/thumbs`；非图片返回 `THUMBNAIL_UNAVAILABLE`。
+- 上传单文件 multipart，扩展名白名单、文件名校验、大小上限与配额校验；先写临时文件，再原子落盘。
+- 删除为软删除，文件移入用户根目录下 `.quicktalk-trash`；移动/重命名保持文件 ID。
 
 ## 认证模型
 
@@ -72,4 +83,4 @@ npm run seed
 
 ## 尚未实现
 
-上传、缩略图、全文搜索、标签/收藏、快捷语、管理后台、SSE、Caddy 部署、备份/证书状态。桌面端最小壳见 `../desktop/`。
+全文搜索、标签/收藏、预览 Range、文件夹级操作、快捷语、管理后台、SSE、Caddy 部署、备份/证书状态。桌面端最小壳见 `../desktop/`。

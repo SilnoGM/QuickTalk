@@ -22,6 +22,13 @@
       "when": 1796362868473,
       "tag": "0002_huge_toad_men",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796365184775,
+      "tag": "0003_hot_maelstrom",
+      "breakpoints": true
     }
   ]
 }
