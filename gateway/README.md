@@ -132,6 +132,7 @@ npm run seed
 - 改密/解绑/退出只撤销对应 token，不误伤其他设备。
 - 连续 5 次密码错误锁定 15 分钟。
 - 审计记录登录、失败、改密、设备变更与退出，metadata 含 IP/UA。
+- 网关启动后每日 03:30（Asia/Shanghai）按 `app_settings.audit_retention_days` 清理过期审计，启动时补跑。
 
 ## 尚未实现
 

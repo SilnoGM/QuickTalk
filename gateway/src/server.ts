@@ -4,6 +4,7 @@ import { buildApp } from './app.js';
 import { parseConfig } from './config.js';
 import { createDb } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
+import { startAuditCleanup } from './audit-cleanup.js';
 
 const config = parseConfig(process.env);
 
@@ -17,7 +18,10 @@ const app = buildApp({
   logger: { level: config.nodeEnv === 'production' ? 'info' : 'debug' }
 });
 
+const stopAuditCleanup = startAuditCleanup(client.db, app.log);
+
 const close = async () => {
+  stopAuditCleanup();
   await app.close();
   client.sqlite.close();
   process.exit(0);
