@@ -1478,3 +1478,34 @@ button.entry:hover {
   gap: 8px;
   flex: none;
 }
+
+html.ball-mode,
+html.ball-mode body,
+html.ball-mode #root {
+  background: transparent !important;
+  overflow: hidden;
+}
+
+html.ball-mode body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.ball-root {
+  width: 64px;
+  height: 64px;
+  cursor: grab;
+  touch-action: none;
+  filter: drop-shadow(0 8px 16px rgba(37, 99, 235, 0.32));
+  transition: transform 160ms ease, filter 160ms ease;
+}
+
+.ball-root:hover {
+  transform: scale(1.06);
+  filter: drop-shadow(0 10px 20px rgba(37, 99, 235, 0.4));
+}
+
+.ball-root:active {
+  cursor: grabbing;
+  transform: scale(0.96);
+}

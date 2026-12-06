@@ -1,5 +1,6 @@
+import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, globalShortcut, Menu, nativeImage, Tray } from 'electron';
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen, Tray } from 'electron';
 import { registerIpcHandlers, restoreSession } from './api.js';
 import { captureForeground } from './paste.js';
 
@@ -10,7 +11,10 @@ if (!gotLock) {
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
+let ballWindow: BrowserWindow | null = null;
 let quitting = false;
+let ballDragOffset: { offsetX: number; offsetY: number } | null = null;
+const ballSize = 64;
 
 function createWindow() {
   const window = new BrowserWindow({
@@ -69,6 +73,85 @@ function createWindow() {
   return window;
 }
 
+async function loadBallPosition() {
+  const area = screen.getPrimaryDisplay().workArea;
+  const fallback = {
+    x: area.x + area.width - ballSize - 24,
+    y: area.y + Math.round((area.height - ballSize) / 2)
+  };
+  try {
+    const value = JSON.parse(
+      await fs.readFile(path.join(app.getPath('userData'), 'ball-position.json'), 'utf8')
+    ) as { x?: number; y?: number };
+    if (typeof value.x === 'number' && typeof value.y === 'number') {
+      return {
+        x: Math.max(area.x, Math.min(value.x, area.x + area.width - ballSize)),
+        y: Math.max(area.y, Math.min(value.y, area.y + area.height - ballSize))
+      };
+    }
+  } catch {
+    // 首次启动使用默认位置
+  }
+  return fallback;
+}
+
+async function saveBallPosition(position: { x: number; y: number }) {
+  await fs
+    .writeFile(
+      path.join(app.getPath('userData'), 'ball-position.json'),
+      JSON.stringify(position),
+      'utf8'
+    )
+    .catch(() => undefined);
+}
+
+function clampBallPosition(x: number, y: number) {
+  const display = screen.getDisplayMatching({ x, y, width: ballSize, height: ballSize });
+  const area = display.workArea;
+  return {
+    x: Math.max(area.x, Math.min(x, area.x + area.width - ballSize)),
+    y: Math.max(area.y, Math.min(y, area.y + area.height - ballSize))
+  };
+}
+
+async function createBallWindow() {
+  if (ballWindow) return;
+  const position = await loadBallPosition();
+  ballWindow = new BrowserWindow({
+    width: ballSize,
+    height: ballSize,
+    x: position.x,
+    y: position.y,
+    frame: false,
+    transparent: true,
+    hasShadow: false,
+    resizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    focusable: false,
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+  ballWindow.setAlwaysOnTop(true, 'floating');
+  ballWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  ballWindow.on('closed', () => {
+    ballWindow = null;
+  });
+  ballWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  if (process.env.ELECTRON_RENDERER_URL) {
+    void ballWindow.loadURL(`${process.env.ELECTRON_RENDERER_URL}?mode=ball`);
+  } else {
+    void ballWindow.loadFile(path.join(__dirname, '../renderer/index.html'), {
+      query: { mode: 'ball' }
+    });
+  }
+  ballWindow.once('ready-to-show', () => ballWindow?.showInactive());
+}
+
 function trayPath() {
   const base = app.isPackaged
     ? path.join(process.resourcesPath, 'tray')
@@ -123,7 +206,49 @@ app.whenReady().then(async () => {
   await restoreSession();
   registerIpcHandlers();
   createWindow();
+  await createBallWindow();
   createTray();
+
+  ipcMain.handle('panel:toggle', async () => {
+    if (mainWindow?.isVisible() && mainWindow.isFocused()) {
+      mainWindow.hide();
+      return { visible: false };
+    }
+    await showWindow(true);
+    return { visible: true };
+  });
+
+  ipcMain.handle('ball:drag-start', (_event, offset: { offsetX: number; offsetY: number }) => {
+    ballDragOffset = offset;
+    return true;
+  });
+
+  ipcMain.handle('ball:drag-move', (_event, point: { screenX: number; screenY: number }) => {
+    if (!ballWindow || !ballDragOffset) return true;
+    ballWindow.setPosition(
+      Math.round(point.screenX - ballDragOffset.offsetX),
+      Math.round(point.screenY - ballDragOffset.offsetY)
+    );
+    return true;
+  });
+
+  ipcMain.handle('ball:drag-end', async () => {
+    ballDragOffset = null;
+    if (!ballWindow) return { x: 0, y: 0 };
+    const bounds = ballWindow.getBounds();
+    const display = screen.getDisplayMatching(bounds);
+    const area = display.workArea;
+    let x = bounds.x;
+    if (Math.abs(bounds.x - area.x) < 32) x = area.x + 12;
+    else if (Math.abs(bounds.x + ballSize - (area.x + area.width)) < 32) {
+      x = area.x + area.width - ballSize - 12;
+    }
+    const y = Math.max(area.y + 12, Math.min(bounds.y, area.y + area.height - ballSize - 12));
+    const clamped = clampBallPosition(x, y);
+    ballWindow.setPosition(clamped.x, clamped.y);
+    await saveBallPosition(clamped);
+    return clamped;
+  });
 
   const registered = globalShortcut.register('Alt+Space', () => void toggleWindow());
   if (!registered) {
@@ -139,6 +264,8 @@ app.on('before-quit', () => {
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
+  ballWindow?.destroy();
+  ballWindow = null;
   tray?.destroy();
   tray = null;
 });

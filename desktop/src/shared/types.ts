@@ -112,6 +112,10 @@ export type QuickTalkApi = {
     ApiResult<{ copied: true; pasted: boolean; message?: string }>
   >;
   getPasteTarget: () => Promise<ApiResult<{ name: string } | null>>;
+  togglePanel: () => Promise<ApiResult<{ visible: boolean }>>;
+  ballDragStart: (offset: { offsetX: number; offsetY: number }) => Promise<ApiResult<true>>;
+  ballDragMove: (point: { screenX: number; screenY: number }) => Promise<ApiResult<true>>;
+  ballDragEnd: () => Promise<ApiResult<{ x: number; y: number }>>;
   getPreferences: () => Promise<ApiResult<AppPreferences>>;
   setLaunchAtLogin: (enabled: boolean) => Promise<ApiResult<AppPreferences>>;
   listPhrases: (input: {
