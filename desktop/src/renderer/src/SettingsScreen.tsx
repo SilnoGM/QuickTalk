@@ -21,12 +21,14 @@ export default function SettingsScreen({
   session,
   onClose,
   onSession,
-  onLogout
+  onLogout,
+  onShowGuide
 }: {
   session: SessionView;
   onClose: () => void;
   onSession: (session: SessionView) => void;
   onLogout: () => void;
+  onShowGuide: () => void;
 }) {
   const [launchAtLogin, setLaunchAtLogin] = useState(false);
   const [version, setVersion] = useState('0.1.0');
@@ -121,6 +123,13 @@ export default function SettingsScreen({
               <div className="sub2">应用留在托盘，Alt+Space 可再次打开</div>
             </div>
             <span className="settingtag">已开启</span>
+          </div>
+          <div className="setrow">
+            <div className="grow">
+              新手引导
+              <div className="sub2">重新查看 7 步功能介绍</div>
+            </div>
+            <button className="secondary small" onClick={onShowGuide}>查看</button>
           </div>
         </div>
 

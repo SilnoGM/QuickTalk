@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { BrowseData, FileEntry, SessionView } from '../../shared/types';
 import PhraseScreen from './PhraseScreen';
 import SettingsScreen from './SettingsScreen';
+import Onboarding from './Onboarding';
 
 type Screen = 'loading' | 'login' | 'change-password' | 'main';
 
@@ -540,25 +541,25 @@ function MainScreen({
           <span className="net"><i />在线</span>
         </div>
         <div className="topbaracts">
-          <button className="textbtn" onClick={onOpenSettings}>设置</button>
+          <button className="textbtn" data-guide="settings" onClick={onOpenSettings}>设置</button>
           <button className="textbtn" onClick={onLogout}>退出</button>
         </div>
       </header>
 
-      <nav className="tabs" aria-label="内容类型">
+      <nav className="tabs" data-guide="tabs" aria-label="内容类型">
         <button className="active">素材</button>
-        <button onClick={() => setShowPhrases(true)}>快捷语</button>
+        <button data-guide="phrases" onClick={() => setShowPhrases(true)}>快捷语</button>
         <span className="rootpath">{session.root?.path ?? '未配置目录'}</span>
       </nav>
 
-      <div className="searchrow">
+      <div className="searchrow" data-guide="search">
         <input
           className="searchinput"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="搜索当前文件夹…"
         />
-        <button className="toolbtn uploadbtn" onClick={uploadFile} disabled={uploading}>
+        <button className="toolbtn uploadbtn" data-guide="upload" onClick={uploadFile} disabled={uploading}>
           {uploading ? '上传中…' : '上传'}
         </button>
         <span className="toolbtn">目录</span>
@@ -567,7 +568,7 @@ function MainScreen({
 
       <Breadcrumbs path={path} onNavigate={(next) => { setPath(next); setQuery(''); }} />
 
-      <main className="content">
+      <main className="content" data-guide="content">
         {loading ? (
           <div className="skeleton-grid">
             {Array.from({ length: 4 }).map((_, index) => (
@@ -783,6 +784,7 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('loading');
   const [fatal, setFatal] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   function applySession(next: SessionView) {
     setSession(next);
@@ -790,6 +792,11 @@ export default function App() {
     else if (next.mustChangePassword) setScreen('change-password');
     else setScreen('main');
   }
+
+  useEffect(() => {
+    if (screen !== 'main' || !session) return;
+    if (!localStorage.getItem('quicktalk_onboarding_v1')) setGuideOpen(true);
+  }, [screen, session]);
 
   useEffect(() => {
     let active = true;
@@ -838,6 +845,18 @@ export default function App() {
             onClose={() => setSettingsOpen(false)}
             onSession={applySession}
             onLogout={logout}
+            onShowGuide={() => {
+              setSettingsOpen(false);
+              setGuideOpen(true);
+            }}
+          />
+        ) : null}
+        {guideOpen ? (
+          <Onboarding
+            onDone={() => {
+              localStorage.setItem('quicktalk_onboarding_v1', '1');
+              setGuideOpen(false);
+            }}
           />
         ) : null}
       </>

@@ -198,18 +198,18 @@ export default function PhraseScreen({
           <span className="net"><i />在线</span>
         </div>
         <div className="topbaracts">
-          <button className="textbtn" onClick={onOpenSettings}>设置</button>
+          <button className="textbtn" data-guide="settings" onClick={onOpenSettings}>设置</button>
           <button className="textbtn" onClick={onLogout}>退出</button>
         </div>
       </header>
 
-      <nav className="tabs" aria-label="内容类型">
+      <nav className="tabs" data-guide="tabs" aria-label="内容类型">
         <button onClick={onShowFiles}>素材</button>
-        <button className="active">快捷语</button>
+        <button className="active" data-guide="phrases">快捷语</button>
         <span className="rootpath">{session.root?.path ?? '未配置目录'}</span>
       </nav>
 
-      <div className="searchrow">
+      <div className="searchrow" data-guide="search">
         <input
           className="searchinput"
           placeholder="搜索话术…"
@@ -237,7 +237,7 @@ export default function PhraseScreen({
 
       {notice ? <div className={`inlineerror ${noticeTone === 'ok' ? 'ok' : ''}`}>{notice}</div> : null}
 
-      <main className="content phrasecontent">
+      <main className="content phrasecontent" data-guide="content">
         {loading ? (
           <div className="empty"><p>正在加载话术…</p></div>
         ) : phrases.length === 0 ? (

@@ -1509,3 +1509,91 @@ html.ball-mode body {
   cursor: grabbing;
   transform: scale(0.96);
 }
+
+.tour-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: transparent;
+}
+
+.tour-spotlight {
+  position: absolute;
+  border: 2px solid var(--qt-primary);
+  border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.55);
+  pointer-events: none;
+  transition: all 220ms ease;
+}
+
+.tour-card {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  padding: 16px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 24px 60px -24px rgba(15, 23, 42, 0.65);
+  z-index: 1;
+}
+
+.tour-card.centered {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.tour-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--qt-text-disabled);
+  font-size: 10.5px;
+}
+
+.tour-meta button {
+  border: 0;
+  background: none;
+  color: var(--qt-text-tertiary);
+  font-size: 10.5px;
+}
+
+.tour-card h3 {
+  margin: 8px 0 6px;
+  font-size: 16px;
+}
+
+.tour-card p {
+  margin: 0;
+  color: var(--qt-text-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.tour-dots {
+  display: flex;
+  gap: 5px;
+  margin: 14px 0;
+}
+
+.tour-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--qt-border-strong);
+}
+
+.tour-dots i.on {
+  width: 16px;
+  border-radius: 3px;
+  background: var(--qt-primary);
+}
+
+.tour-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.tour-actions .copybtn {
+  height: 32px;
+}
