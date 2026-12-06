@@ -1,6 +1,6 @@
 # QuickTalk 部署
 
-网关与管理后台的 Docker + Caddy 部署文件。当前已在本地 Docker 验证镜像构建、管理员静态页与 API 反代；尚未部署到 NAS。
+网关与管理后台的 Docker + Caddy 部署文件。2026-12-06 已在飞牛 NAS `192.168.1.37` 实机跑通 HTTPS 健康检查、管理后台静态页与登录接口；当前 NAS 实际项目与仓库标准配置尚未完全合并，见文末「NAS 实机现状」。
 
 ## 文件
 
@@ -8,6 +8,14 @@
 deploy/
 ├── docker-compose.yml
 ├── .env.example
+├── windows/
+│   ├── setup-hosts.cmd
+│   ├── setup-hosts.ps1
+│   └── README.md
+├── macos/
+│   ├── setup-hosts.command
+│   ├── setup-hosts.sh
+│   └── README.md
 └── caddy/
     ├── Caddyfile
     └── Dockerfile
@@ -56,7 +64,7 @@ docker compose -f deploy/docker-compose.yml up -d
 
 - Caddy：`https://quicktalk.qianshu.ltd:8443/admin/`
 - API：`/api/v1/*` 反代到 `quicktalk-gateway:8787`。
-- 管理后台静态文件已打进 Caddy 镜像；更新后台需重新构建 Caddy 镜像。
+- 管理后台静态文件已打进网关镜像 `/app/public/admin`，由网关提供 `/admin/`；Caddy 只做 TLS 与反代，更新后台需重新构建网关镜像。
 
 ## 种子
 
@@ -86,10 +94,49 @@ docker build -f deploy/caddy/Dockerfile -t quicktalk-caddy:test .
 本机已验证：
 
 - 网关镜像启动、迁移、健康检查、登录成功。
-- Caddy 镜像 `/admin/` 返回 200，`/api/v1/auth/login` 反代 200，静态资源 200。
+- Caddy 镜像反代 `/health` 与 `/api/v1/auth/login` 成功；管理后台静态页由网关提供，`/admin/`、SPA 子路由和静态资源均返回 200。
+
+## Windows 客户端 hosts
+
+没有域控、不能用 GPO 时，使用 `deploy/windows/` 下的一次性脚本：
+
+```text
+双击 setup-hosts.cmd → 选择 1
+```
+
+脚本会备份、幂等写入 `192.168.1.37 quicktalk.qianshu.ltd`、刷新 DNS 缓存，并检查 hosts、DNS 和 `192.168.1.37:8443` 的 TCP 连接。重启后不需要重新运行；NAS IP 变化或电脑重装后重新运行。详细说明见 `deploy/windows/README.md`。
+
+## macOS 客户端 hosts
+
+没有 MDM 时使用 `deploy/macos/`：
+
+```text
+双击 setup-hosts.command → 选择 1 → 输入 sudo 密码
+```
+
+脚本会备份到 `/Library/Application Support/QuickTalk/backups/`，修改 `/etc/hosts`，刷新 DNS 缓存，并检查 hosts、DNS 和 TCP。详细说明见 `deploy/macos/README.md`。
+
+## NAS 实机现状
+
+2026-12-06 在飞牛 NAS 上通过 Docker UI 创建项目 `quicktalk-app4`：
+
+- Compose 文件：`/vol1/1000/QuickTalkApp4/docker-compose.yml`
+- 网关镜像：`quicktalk-app4-gateway`；容器：`quicktalk-gateway`、`quicktalk-caddy`
+- 网络：`quicktalk-app4_default`；端口：`192.168.1.37:8443`
+- 数据卷仍为 `/vol1/1000/QuickTalk/{data,cache,users}`
+- 验证结果：`https://quicktalk.qianshu.ltd:8443/health` 返回 ok；`/admin/` 与静态资源 200；种子管理员登录成功并返回 `must_change_password=true`（改密前管理接口返回 `PASSWORD_CHANGE_REQUIRED`）。
+
+NAS 远程构建注意：
+
+- Docker 远程 tar 构建上下文 + `dockerfile: 子路径` 会错误请求 `http://…/Dockerfile`，必须用 `build.dockerfile_inline`。
+- Docker Hub 不可直连，基础镜像使用 `docker.m.daocloud.io/library/node:24-bookworm-slim`；node-gyp 头文件用 `npm_config_disturl=https://npmmirror.com/mirrors/node`；npm 11.21 的 allowScripts 门禁需 `npm ci --dangerously-allow-all-scripts`；apt 建议换 `mirrors.aliyun.com`。
+- 构建包由 Mac 临时 HTTP 服务提供，构建完成后已停止；后续重新构建需重新启动该服务或改用 NAS 本地源码目录。
+- Mac 当前把 `quicktalk.qianshu.ltd` 解析到公网/代理地址（198.18.0.243），长期使用仍需在 hosts 中把该域名指向 `192.168.1.37`。
+- 已用本地 HTTP→NAS HTTPS 回环代理完成桌面端跨机验证：`admin2/123456` 登录成功并进入强制改密页（未改密）；NAS 上因此登记了 1 台 macOS 测试设备。
+- 四个失败项目 `quicktalk`、`quicktalk-app`、`quicktalk-app2`、`quicktalk-app3` 已删除；列表只剩运行中的 `quicktalk-app4` 和已停止的旧项目 `quicktalk-caddy`，旧项目容器已改名 `quicktalk-caddy-legacy`，不要误启动。
 
 ## 注意
 
-- 网关镜像运行时保留 `python3/make/g++` 用于 `better-sqlite3` 原生模块安装；镜像较大，后续可改为多阶段复制已编译模块。
+- 网关镜像运行时保留 `python3/make/g++` 用于 `better-sqlite3` 原生模块安装；NAS 实际构建已改为只装编译依赖并在运行层复制 `npm prune --omit=dev` 后的 `node_modules`，可继续沿用。
 - 管理后台登录仍复用设备会话（`platform=web`），管理员账号最多 2 台设备。
-- 正式上线前需验证 Caddy 证书挂载、NAS 目录权限、备份与恢复。
+- 正式上线前仍需验证备份与恢复、NAS 目录权限和长时间运行稳定性。
