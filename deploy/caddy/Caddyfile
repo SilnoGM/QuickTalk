@@ -6,21 +6,7 @@ https://quicktalk.qianshu.ltd:8443 {
 	tls /certs/fullchain.pem /certs/privkey.pem
 	encode zstd gzip
 
-	handle /api/* {
-		reverse_proxy quicktalk-gateway:8787
-	}
-
-	handle_path /admin/* {
-		root * /srv/admin
-		try_files {path} /index.html
-		file_server
-
-		@immutable path /assets/*
-		header @immutable Cache-Control "public, max-age=31536000, immutable"
-	}
-
-	redir /admin /admin/ 308
-	redir / /admin/ 308
+	reverse_proxy quicktalk-gateway:8787
 
 	header {
 		X-Content-Type-Options nosniff

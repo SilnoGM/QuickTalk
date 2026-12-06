@@ -1,4 +1,7 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import Fastify, { type FastifyServerOptions } from 'fastify';
+import fastifyStatic from '@fastify/static';
 import multipart from '@fastify/multipart';
 import type { AppConfig } from './config.js';
 import type { AppDb } from './db/types.js';
@@ -34,6 +37,22 @@ export function buildApp({ config, db, logger = false }: BuildAppOptions) {
       fields: 10
     }
   });
+
+  const adminDist = config.adminDistPath ? path.resolve(config.adminDistPath) : null;
+  if (adminDist && existsSync(path.join(adminDist, 'index.html'))) {
+    app.register(fastifyStatic, {
+      root: adminDist,
+      prefix: '/admin/',
+      wildcard: false
+    });
+    app.get('/admin', async (_request, reply) => reply.redirect('/admin/'));
+    app.setNotFoundHandler((request, reply) => {
+      if (request.method === 'GET' && request.url.startsWith('/admin')) {
+        return reply.sendFile('index.html');
+      }
+      return reply.status(404).send({ code: 'NOT_FOUND', message: '接口不存在' });
+    });
+  }
 
   app.register(
     async (instance) => {
