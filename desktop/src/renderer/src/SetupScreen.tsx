@@ -50,7 +50,7 @@ export default function SetupScreen({
   const current = steps[step] ?? steps[0];
 
   useEffect(() => {
-    if (current !== 'accessibility' || !accessibility.required || accessibility.trusted) {
+    if (current !== 'accessibility' || !accessibility.required) {
       return undefined;
     }
     let active = true;
@@ -64,7 +64,7 @@ export default function SetupScreen({
       active = false;
       window.clearInterval(timer);
     };
-  }, [current, accessibility.required, accessibility.trusted]);
+  }, [current, accessibility.required]);
 
   async function runHosts() {
     const portNumber = Number(port);
@@ -316,19 +316,19 @@ export default function SetupScreen({
                 </span>
               </div>
             </div>
-            {!accessibility.trusted ? (
-              <div className="setupactions">
+            <div className="setupactions">
+              {!accessibility.trusted ? (
                 <button className="btn pri" disabled={accessibilityBusy} onClick={() => void requestAccessibility()}>
                   {accessibilityBusy ? '正在请求…' : '去授权'}
                 </button>
-                <button className="btn" onClick={() => void window.quicktalk.openAccessibilitySettings()}>
-                  打开系统设置
-                </button>
-                <button className="btn" disabled={accessibilityBusy} onClick={() => void refreshAccessibility()}>
-                  重新检查
-                </button>
-              </div>
-            ) : null}
+              ) : null}
+              <button className="btn" onClick={() => void window.quicktalk.openAccessibilitySettings()}>
+                打开系统设置
+              </button>
+              <button className="btn" disabled={accessibilityBusy} onClick={() => void refreshAccessibility()}>
+                重新检查
+              </button>
+            </div>
             {!accessibility.trusted ? (
               <p className="setuphint">
                 在“系统设置 → 隐私与安全性 → 辅助功能”中勾选 QuickTalk。若已勾选仍显示未授权，请重启应用后重试。
