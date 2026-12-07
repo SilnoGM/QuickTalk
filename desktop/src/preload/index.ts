@@ -1,5 +1,27 @@
-import { contextBridge, ipcRenderer } from 'electron';
-import type { QuickTalkApi } from '../shared/types.js';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import type { QuickTalkApi, UploadProgress } from '../shared/types.js';
+
+// 拖拽上传时 File.path 已被 Electron 45 移除，只能在预加载脚本里用 webUtils 取真实路径。
+// 这里先捕获 drop 的路径，渲染层随后调用 uploadDropped 时再交给主进程。
+let droppedPaths: string[] = [];
+let droppedAt = 0;
+window.addEventListener(
+  'drop',
+  (event) => {
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    droppedPaths = files
+      .map((file) => {
+        try {
+          return webUtils.getPathForFile(file);
+        } catch {
+          return '';
+        }
+      })
+      .filter(Boolean);
+    droppedAt = Date.now();
+  },
+  true
+);
 
 const api: QuickTalkApi = {
   getSession: () => ipcRenderer.invoke('session:get'),
@@ -9,6 +31,26 @@ const api: QuickTalkApi = {
   listFiles: (path, query) => ipcRenderer.invoke('files:list', path, query),
   getThumbnail: (fileId, version) => ipcRenderer.invoke('files:thumb', fileId, version),
   uploadFile: (directory) => ipcRenderer.invoke('files:upload', directory),
+  uploadBatch: (directory) => ipcRenderer.invoke('files:upload-batch', directory),
+  uploadDropped: (directory) => {
+    const paths = Date.now() - droppedAt < 15_000 ? droppedPaths : [];
+    droppedPaths = [];
+    droppedAt = 0;
+    if (paths.length === 0) {
+      return Promise.resolve({
+        ok: false as const,
+        error: { code: 'NO_DROPPED_FILES', message: '没有读取到拖入的文件' }
+      });
+    }
+    return ipcRenderer.invoke('files:upload-dropped', directory, paths);
+  },
+  retryUpload: (batchId) => ipcRenderer.invoke('files:upload-retry', batchId),
+  cancelUpload: (batchId) => ipcRenderer.invoke('files:upload-cancel', batchId),
+  onUploadProgress: (listener) => {
+    const handler = (_event: unknown, progress: UploadProgress) => listener(progress);
+    ipcRenderer.on('files:upload-progress', handler);
+    return () => ipcRenderer.removeListener('files:upload-progress', handler);
+  },
   getPreview: (fileId, version) => ipcRenderer.invoke('files:preview', fileId, version),
   copyImage: (fileId) => ipcRenderer.invoke('files:copy-image', fileId),
   takeImage: (fileId) => ipcRenderer.invoke('files:take-image', fileId),

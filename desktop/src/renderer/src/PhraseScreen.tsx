@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Phrase, PhraseFolder, SessionView } from '../../shared/types';
+import { usePrompt } from './PromptDialog';
+import { Icon } from './Icons';
+import PhraseFolderTree from './PhraseFolderTree';
 
 function Mark() {
   return (
@@ -37,11 +40,14 @@ export default function PhraseScreen({
   onShowFiles: () => void;
   onOpenSettings: () => void;
 }) {
+  const prompt = usePrompt();
   const [phrases, setPhrases] = useState<Phrase[]>([]);
   const [folders, setFolders] = useState<PhraseFolder[]>([]);
   const [total, setTotal] = useState(0);
   const [query, setQuery] = useState('');
   const [folderId, setFolderId] = useState('');
+  const [treeOpen, setTreeOpen] = useState(false);
+  const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNoticeText] = useState('');
   const [noticeTone, setNoticeTone] = useState<'ok' | 'error'>('error');
@@ -50,10 +56,13 @@ export default function PhraseScreen({
     setNoticeText(text);
   };
   const [selected, setSelected] = useState<Phrase | null>(null);
+  const [phraseMenu, setPhraseMenu] = useState<{ phrase: Phrase; x: number; y: number } | null>(null);
   const [cardMessage, setCardMessage] = useState('');
   const [editor, setEditor] = useState<EditorState | null>(null);
+  const [tagDraft, setTagDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const activeFolder = folders.find((folder) => folder.id === folderId);
 
   useEffect(() => {
     void window.quicktalk.listPhraseFolders().then((result) => {
@@ -66,7 +75,7 @@ export default function PhraseScreen({
     const timer = setTimeout(() => {
       setLoading(true);
       void window.quicktalk
-        .listPhrases({ q: query.trim() || undefined, folderId: folderId || undefined })
+        .listPhrases({ q: query.trim() || undefined, folderId: folderId || undefined, favorite: favoriteOnly || undefined })
         .then((result) => {
           if (!active) return;
           setLoading(false);
@@ -82,7 +91,7 @@ export default function PhraseScreen({
       active = false;
       clearTimeout(timer);
     };
-  }, [query, folderId, reloadKey]);
+  }, [query, folderId, favoriteOnly, reloadKey]);
 
   async function ensureFolders() {
     const result = await window.quicktalk.listPhraseFolders();
@@ -90,7 +99,7 @@ export default function PhraseScreen({
   }
 
   async function addFolder() {
-    const name = window.prompt('新建话术文件夹');
+    const name = await prompt({ title: '新建话术文件夹', placeholder: '输入文件夹名称' });
     if (!name?.trim()) return;
     const result = await window.quicktalk.createPhraseFolder(name.trim());
     if (!result.ok) {
@@ -136,6 +145,7 @@ export default function PhraseScreen({
 
   function openEditor(phrase?: Phrase) {
     setSelected(null);
+    setTagDraft('');
     setEditor({
       id: phrase?.id,
       title: phrase?.title ?? '',
@@ -144,6 +154,23 @@ export default function PhraseScreen({
       tags: phrase?.tags.join('，') ?? '',
       favorite: phrase?.is_favorite ?? false
     });
+  }
+
+  function addTag() {
+    if (!editor) return;
+    const value = tagDraft.trim().replace(/^#/, '');
+    if (!value) return;
+    const current = editor.tags.split(/[,，\s]+/).map((tag) => tag.trim()).filter(Boolean);
+    if (!current.includes(value)) {
+      setEditor({ ...editor, tags: [...current, value].join('，') });
+    }
+    setTagDraft('');
+  }
+
+  function removeTag(tag: string) {
+    if (!editor) return;
+    const current = editor.tags.split(/[,，\s]+/).map((item) => item.trim()).filter(Boolean);
+    setEditor({ ...editor, tags: current.filter((item) => item !== tag).join('，') });
   }
 
   async function saveEditor() {
@@ -191,48 +218,82 @@ export default function PhraseScreen({
 
   return (
     <div className="main">
-      <header className="topbar">
-        <div className="brandline">
+      <header className="titlebar">
+        <div className="brand">
           <Mark />
           <span>QuickTalk-千树聊单助手</span>
-          <span className="net"><i />在线</span>
+          <span className="net online"><i />在线</span>
         </div>
-        <div className="topbaracts">
-          <button className="textbtn" data-guide="settings" onClick={onOpenSettings}>设置</button>
-          <button className="textbtn" onClick={onLogout}>退出</button>
-        </div>
+        <span className="wspacer" />
+        <button className="wbtn" title="设置" data-guide="settings" onClick={onOpenSettings}>
+          <Icon name="sliders" />
+        </button>
+        <button className="wbtn" title="关闭" onClick={() => window.close()}>
+          <Icon name="close" />
+        </button>
       </header>
 
       <nav className="tabs" data-guide="tabs" aria-label="内容类型">
-        <button onClick={onShowFiles}>素材</button>
-        <button className="active" data-guide="phrases">快捷语</button>
-        <span className="rootpath">{session.root?.path ?? '未配置目录'}</span>
+        <button className="tab" onClick={onShowFiles}>素材</button>
+        <button className="tab on" data-guide="phrases">快捷语</button>
       </nav>
 
       <div className="searchrow" data-guide="search">
-        <input
-          className="searchinput"
-          placeholder="搜索话术…"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <button className="toolbtn uploadbtn" onClick={() => openEditor()}>新建</button>
+        <label className="search">
+          <Icon name="search" />
+          <input
+            className="searchinput"
+            placeholder="搜索话术…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+        <button
+          className={`tool ${treeOpen ? 'on' : ''}`}
+          title="目录"
+          aria-expanded={treeOpen}
+          onClick={() => setTreeOpen((value) => !value)}
+        >
+          <Icon name="folder" />
+        </button>
+        {treeOpen ? (
+          <PhraseFolderTree
+            folders={folders}
+            activeFolderId={folderId}
+            onSelect={setFolderId}
+            onClose={() => setTreeOpen(false)}
+            onCreateFolder={() => void addFolder()}
+          />
+        ) : null}
       </div>
 
-      <div className="chipsrow">
-        <button className={`chip ${folderId === '' ? 'on' : ''}`} onClick={() => setFolderId('')}>
+      <div className="crumb">
+        <button onClick={() => setFolderId('')}>全部</button>
+        {activeFolder ? (
+          <span>
+            <i>›</i>
+            <span className="cur">{activeFolder.name}</span>
+          </span>
+        ) : null}
+      </div>
+
+      <div className="chips">
+        <button className={`chip ${folderId === '' && !favoriteOnly ? 'on' : ''}`} onClick={() => { setFolderId(''); setFavoriteOnly(false); }}>
           全部
         </button>
         {folders.map((folder) => (
           <button
             className={`chip ${folderId === folder.id ? 'on' : ''}`}
             key={folder.id}
-            onClick={() => setFolderId(folder.id)}
+            onClick={() => { setFolderId(folder.id); setFavoriteOnly(false); }}
           >
             {folder.name}
           </button>
         ))}
-        <button className="chipadd" onClick={addFolder}>+ 文件夹</button>
+        <button className={`chip ${favoriteOnly ? 'on' : ''}`} onClick={() => setFavoriteOnly((value) => !value)}>
+          <Icon name="star" />
+          只看收藏
+        </button>
       </div>
 
       {notice ? <div className={`inlineerror ${noticeTone === 'ok' ? 'ok' : ''}`}>{notice}</div> : null}
@@ -249,7 +310,14 @@ export default function PhraseScreen({
         ) : (
           <div className="phraselist">
             {phrases.map((phrase) => (
-              <div className="phraserow" key={phrase.id} onClick={() => { setSelected(phrase); setCardMessage(''); }}>
+              <div className="phraserow" key={phrase.id} onClick={() => { setSelected(phrase); setCardMessage(''); }} onContextMenu={(event) => {
+                event.preventDefault();
+                setPhraseMenu({
+                  phrase,
+                  x: Math.min(event.clientX, window.innerWidth - 180),
+                  y: Math.min(event.clientY, window.innerHeight - 180)
+                });
+              }}>
                 <div className="phrasegrow">
                   <div className="phrasetitle">
                     {phrase.is_favorite ? <span className="star">★</span> : null}
@@ -258,7 +326,6 @@ export default function PhraseScreen({
                   <p className="phrasesummary">{phrase.content.replace(/\s+/g, ' ')}</p>
                   <div className="ptags">
                     {phrase.tags.map((tag) => <span className="ptag" key={tag}>{tag}</span>)}
-                    <span className="usecount">用过 {phrase.use_count} 次</span>
                   </div>
                 </div>
                 <button
@@ -277,105 +344,137 @@ export default function PhraseScreen({
       </main>
 
       <footer className="actionbar">
-        <span>共 {total} 条话术 · 取用会恢复上次聊天窗口</span>
-        <span className="selected">保存时自动转繁</span>
+        <button className="btn" onClick={() => openEditor()}>
+          <Icon name="plus" />
+          新建话术
+        </button>
+        <span className="cnt">共 {total} 条</span>
       </footer>
 
       {selected ? (
-        <div className="modaloverlay" onClick={() => setSelected(null)}>
-          <div className="phrasecard" onClick={(event) => event.stopPropagation()}>
-            <div className="previewhead">
-              <b>{selected.title}</b>
-              <button className="previewclose" onClick={() => setSelected(null)} aria-label="关闭">×</button>
-            </div>
-            <div className="phrasebody">
-              <p>{selected.content}</p>
-              <div className="ptags">
-                {selected.tags.map((tag) => <span className="ptag" key={tag}>{tag}</span>)}
-                {selected.folder_name ? <span className="usecount">{selected.folder_name}</span> : null}
-                <span className="usecount">用过 {selected.use_count} 次</span>
-              </div>
-              {cardMessage ? <div className="cardmessage">{cardMessage}</div> : null}
-            </div>
-            <div className="phraseactions">
+        <div className="scrim" onClick={() => setSelected(null)}>
+          <div className="card phrasecard" onClick={(event) => event.stopPropagation()}>
+            <div className="cardhead">
               <div>
-                <button className="textbtn" onClick={() => openEditor(selected)}>编辑</button>
-                <button className="textbtn danger" onClick={() => deletePhrase(selected)}>删除</button>
+                <h4>{selected.title}</h4>
+                <div className="cardmeta">
+                  {selected.folder_name || '未分类'} · 使用 {selected.use_count} 次
+                </div>
               </div>
-              <div className="previewactions">
-                <button className="secondary small" onClick={() => copyPhrase(selected)}>仅复制</button>
-                <button className="copybtn" onClick={() => takePhrase(selected)}>取用</button>
-                <button className="secondary small" onClick={() => toggleFavorite(selected)}>
-                  {selected.is_favorite ? '取消收藏' : '收藏'}
-                </button>
-              </div>
+              <button className="cardclose" onClick={() => setSelected(null)} aria-label="关闭">
+                <Icon name="close" />
+              </button>
             </div>
+            <div className="cardbody">{selected.content}</div>
+            <div className="cardtags">
+              {selected.tags.map((tag) => <span className="ptag" key={tag}>#{tag}</span>)}
+            </div>
+            <div className="cardactions">
+              <button className="btn pri" onClick={() => takePhrase(selected)}>取用</button>
+              <button className="btn" onClick={() => copyPhrase(selected)}>仅复制</button>
+              <button className="btn ghost" onClick={() => openEditor(selected)}>编辑</button>
+              <button className="ibtn" style={{ marginLeft: 'auto' }} onClick={() => toggleFavorite(selected)} title={selected.is_favorite ? '取消收藏' : '收藏'}>
+                <Icon name="star" />
+              </button>
+            </div>
+            {cardMessage ? <div className="cardmessage">{cardMessage}</div> : null}
+          </div>
+        </div>
+      ) : null}
+
+      {phraseMenu ? (
+        <div className="ctxoverlay" onClick={() => setPhraseMenu(null)} onContextMenu={(event) => event.preventDefault()}>
+          <div className="menu" style={{ left: phraseMenu.x, top: phraseMenu.y }} onClick={(event) => event.stopPropagation()}>
+            <button className="mitem" onClick={() => { void copyPhrase(phraseMenu.phrase); setPhraseMenu(null); }}>
+              <Icon name="copy" />
+              仅复制
+            </button>
+            <button className="mitem" onClick={() => { openEditor(phraseMenu.phrase); setPhraseMenu(null); }}>
+              <Icon name="edit" />
+              编辑
+            </button>
+            <button className="mitem" onClick={() => { void toggleFavorite(phraseMenu.phrase); setPhraseMenu(null); }}>
+              <Icon name="star" />
+              {phraseMenu.phrase.is_favorite ? '取消收藏' : '收藏'}
+            </button>
+            <div className="msep" />
+            <button className="mitem danger" onClick={() => { void deletePhrase(phraseMenu.phrase); setPhraseMenu(null); }}>
+              <Icon name="trash" />
+              删除
+            </button>
           </div>
         </div>
       ) : null}
 
       {editor ? (
-        <div className="modaloverlay" onClick={() => setEditor(null)}>
-          <div className="editcard" onClick={(event) => event.stopPropagation()}>
-            <div className="previewhead">
-              <b>{editor.id ? '编辑话术' : '新建话术'}</b>
-              <button className="previewclose" onClick={() => setEditor(null)} aria-label="关闭">×</button>
-            </div>
-            <div className="editbody">
-              <label className="field">
-                <span>标题</span>
+        <div className="editpage">
+          <header className="editheader">
+            <button className="backbtn" onClick={() => setEditor(null)} aria-label="返回">
+              <Icon name="chevron" />
+            </button>
+            <b>{editor.id ? '编辑话术' : '新建话术'}</b>
+            <button className="copybtn" onClick={saveEditor} disabled={saving}>
+              {saving ? '保存中…' : '保存'}
+            </button>
+            <button className="wbtn" onClick={() => setEditor(null)} aria-label="关闭">
+              <Icon name="close" />
+            </button>
+          </header>
+          <div className="editpagebody">
+            <label className="field">
+              <span>标题</span>
+              <input
+                value={editor.title}
+                onChange={(event) => setEditor({ ...editor, title: event.target.value })}
+                maxLength={80}
+                autoFocus
+              />
+            </label>
+            <label className="field">
+              <span>正文</span>
+              <textarea
+                value={editor.content}
+                onChange={(event) => setEditor({ ...editor, content: event.target.value })}
+                rows={8}
+                maxLength={5000}
+              />
+            </label>
+            <p className="edithint">保存后自动转为繁体（台湾）</p>
+            <label className="field">
+              <span>文件夹</span>
+              <select
+                value={editor.folderId}
+                onChange={(event) => setEditor({ ...editor, folderId: event.target.value })}
+              >
+                <option value="">未分类</option>
+                {folders.map((folder) => (
+                  <option value={folder.id} key={folder.id}>{folder.name}</option>
+                ))}
+              </select>
+            </label>
+            <div className="field">
+              <span>标签</span>
+              <div className="taglist">
+                {editor.tags.split(/[,，\s]+/).map((tag) => tag.trim()).filter(Boolean).map((tag) => (
+                  <span className="edittag" key={tag}>
+                    #{tag}
+                    <button type="button" onClick={() => removeTag(tag)} aria-label={`移除标签 ${tag}`}>×</button>
+                  </span>
+                ))}
                 <input
-                  value={editor.title}
-                  onChange={(event) => setEditor({ ...editor, title: event.target.value })}
-                  maxLength={80}
-                  autoFocus
+                  className="tagadd"
+                  value={tagDraft}
+                  onChange={(event) => setTagDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ',' || event.key === '，') {
+                      event.preventDefault();
+                      addTag();
+                    }
+                  }}
+                  onBlur={addTag}
+                  placeholder="+ 添加标签"
                 />
-              </label>
-              <label className="field">
-                <span>正文</span>
-                <textarea
-                  value={editor.content}
-                  onChange={(event) => setEditor({ ...editor, content: event.target.value })}
-                  rows={5}
-                  maxLength={5000}
-                />
-              </label>
-              <div className="editrow">
-                <label className="field">
-                  <span>文件夹</span>
-                  <select
-                    value={editor.folderId}
-                    onChange={(event) => setEditor({ ...editor, folderId: event.target.value })}
-                  >
-                    <option value="">未分类</option>
-                    {folders.map((folder) => (
-                      <option value={folder.id} key={folder.id}>{folder.name}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="field">
-                  <span>标签</span>
-                  <input
-                    value={editor.tags}
-                    onChange={(event) => setEditor({ ...editor, tags: event.target.value })}
-                    placeholder="用逗号分隔"
-                  />
-                </label>
               </div>
-              <label className="checkrow">
-                <input
-                  type="checkbox"
-                  checked={editor.favorite}
-                  onChange={(event) => setEditor({ ...editor, favorite: event.target.checked })}
-                />
-                收藏
-              </label>
-            </div>
-            <div className="phraseactions">
-              <button className="textbtn" onClick={() => setEditor(null)}>取消</button>
-              <button className="copybtn" onClick={saveEditor} disabled={saving}>
-                {saving ? '保存中…' : '保存'}
-              </button>
             </div>
           </div>
         </div>

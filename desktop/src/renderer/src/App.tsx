@@ -1,20 +1,38 @@
-import { useEffect, useState } from 'react';
-import type { BrowseData, FileEntry, SessionView } from '../../shared/types';
+import { useEffect, useRef, useState } from 'react';
+import type { DragEvent } from 'react';
+import type {
+  ApiResult,
+  BrowseData,
+  FileEntry,
+  SessionView,
+  UploadBatchResult
+} from '../../shared/types';
 import PhraseScreen from './PhraseScreen';
 import SettingsScreen from './SettingsScreen';
 import Onboarding from './Onboarding';
+import { PromptProvider, usePrompt } from './PromptDialog';
+import FolderTree from './FolderTree';
+import { Icon } from './Icons';
 
 type Screen = 'loading' | 'login' | 'change-password' | 'main';
 
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`;
 }
 
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
 }
+
+type UploadRow = {
+  name: string;
+  status: 'waiting' | 'uploading' | 'done' | 'error';
+  error?: string;
+  retryable?: boolean;
+};
 
 function Mark() {
   return (
@@ -75,7 +93,7 @@ function FileIcon({ kind }: { kind: FileEntry['kind'] }) {
   );
 }
 
-function FileThumb({ file }: { file: FileEntry }) {
+function FileThumb({ file, compact = false }: { file: FileEntry; compact?: boolean }) {
   const [src, setSrc] = useState<string | null>(null);
 
   useEffect(() => {
@@ -91,13 +109,13 @@ function FileThumb({ file }: { file: FileEntry }) {
 
   if (file.kind === 'image' && src) {
     return (
-      <span className="thumb image">
+      <span className={`thumb image ${compact ? 'compact' : ''}`}>
         <img src={src} alt="" />
       </span>
     );
   }
   return (
-    <span className={`thumb ${file.kind}`}>
+    <span className={`thumb ${file.kind} ${compact ? 'compact' : ''}`}>
       <FileIcon kind={file.kind} />
     </span>
   );
@@ -126,7 +144,7 @@ function LoginScreen({ onSuccess }: { onSuccess: (session: SessionView) => void 
         <span>QuickTalk-千树聊单助手</span>
       </div>
       <form className="authbody" onSubmit={submit}>
-        <h1>登录</h1>
+        <h2>登录</h2>
         <p className="authsub">使用管理员分配的账号登录。首次登录密码为 123456。</p>
         <label className="field">
           <span>用户名</span>
@@ -196,11 +214,14 @@ function ChangePasswordScreen({
   return (
     <div className="subpage">
       <header className="subhead">
-        <span>修改密码</span>
-        <button className="textbtn" onClick={onLogout}>退出登录</button>
+        <span className="subtitle">修改密码</span>
+        <span className="wspacer" />
+        <button className="btn pri" type="submit" form="change-password-form" disabled={busy}>
+          {busy ? '保存中…' : '保存'}
+        </button>
       </header>
-      <form className="subbody" onSubmit={submit}>
-        <div className="banner">首次登录，请先修改初始密码 123456；修改后才能进入主面板</div>
+      <form className="subbody" id="change-password-form" onSubmit={submit}>
+        <div className="authbanner">首次登录，请先修改初始密码 123456；修改后才能进入主面板</div>
         <label className="field">
           <span>当前密码</span>
           <input
@@ -234,10 +255,7 @@ function ChangePasswordScreen({
           />
         </label>
         {error ? <p className="formerror" role="alert">{error}</p> : null}
-        <button className="primary" type="submit" disabled={busy}>
-          {busy ? '保存中…' : '保存'}
-        </button>
-        <div className="note">修改成功后，其他设备上的登录会被撤销，需要使用新密码重新登录。</div>
+        <div className="authnote">修改成功后，其他设备上的登录会被撤销，需要使用新密码重新登录。</div>
       </form>
     </div>
   );
@@ -246,12 +264,17 @@ function ChangePasswordScreen({
 function Breadcrumbs({ path, onNavigate }: { path: string; onNavigate: (path: string) => void }) {
   const segments = path.split('/').filter(Boolean);
   return (
-    <div className="crumbs">
-      <button onClick={() => onNavigate('')}>全部</button>
+    <div className="crumb">
+      <button className={segments.length === 0 ? 'cur' : ''} onClick={() => onNavigate('')}>全部</button>
       {segments.map((segment, index) => (
         <span key={`${segment}-${index}`}>
           <i>›</i>
-          <button onClick={() => onNavigate(segments.slice(0, index + 1).join('/'))}>{segment}</button>
+          <button
+            className={index === segments.length - 1 ? 'cur' : ''}
+            onClick={() => onNavigate(segments.slice(0, index + 1).join('/'))}
+          >
+            {segment}
+          </button>
         </span>
       ))}
     </div>
@@ -267,6 +290,7 @@ function MainScreen({
   onLogout: () => void;
   onOpenSettings: () => void;
 }) {
+  const prompt = usePrompt();
   const [path, setPath] = useState('');
   const [data, setData] = useState<BrowseData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -278,8 +302,20 @@ function MainScreen({
     setNoticeText(text);
   };
   const [uploading, setUploading] = useState(false);
+  const [cancellingUpload, setCancellingUpload] = useState(false);
+  const [uploadRows, setUploadRows] = useState<UploadRow[]>([]);
+  const [uploadBatchId, setUploadBatchId] = useState<string | null>(null);
+  const [dragActive, setDragActive] = useState(false);
+  const dragDepth = useRef(0);
   const [menu, setMenu] = useState<{ file: FileEntry; x: number; y: number } | null>(null);
   const [showPhrases, setShowPhrases] = useState(false);
+  const [treeOpen, setTreeOpen] = useState(false);
+  const [view, setView] = useState<'grid' | 'list'>(() =>
+    localStorage.getItem('quicktalk_file_view') === 'list' ? 'list' : 'grid'
+  );
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [kindFilter, setKindFilter] = useState<'all' | 'image' | 'video' | 'document'>('all');
+  const [sortBy, setSortBy] = useState<'mtime' | 'name'>('mtime');
   const [query, setQuery] = useState('');
   const [folderMenu, setFolderMenu] = useState<{ folder: { name: string; path: string }; x: number; y: number } | null>(null);
   const [preview, setPreview] = useState<{
@@ -299,6 +335,9 @@ function MainScreen({
   const [previewMessage, setPreviewMessage] = useState('');
   const [pasteTarget, setPasteTarget] = useState<{ name: string } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [offline, setOffline] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [anchorId, setAnchorId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -310,10 +349,12 @@ function MainScreen({
         setLoading(false);
         if (result.ok) {
           setData(result.data);
+          setOffline(false);
         } else if (result.error.code === 'AUTH_REQUIRED' || result.error.code === 'DEVICE_REVOKED') {
           onLogout();
         } else {
           setError(result.error.message);
+          setOffline(result.error.code === 'NETWORK_ERROR');
         }
       });
     }, 220);
@@ -323,18 +364,310 @@ function MainScreen({
     };
   }, [path, query, reloadKey, onLogout]);
 
-  const isEmpty = data && data.folders.length === 0 && data.files.length === 0;
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'd') {
+        event.preventDefault();
+        setTreeOpen((value) => !value);
+      }
+    };
+    window.addEventListener('keydown', keydown);
+    return () => window.removeEventListener('keydown', keydown);
+  }, []);
 
-  async function uploadFile() {
+  useEffect(() => {
+    return window.quicktalk.onUploadProgress((progress) => {
+      if (progress.phase === 'start') {
+        setUploadBatchId(progress.batchId);
+        setUploadRows(
+          progress.items.map((name) => ({ name, status: 'waiting' as const }))
+        );
+        return;
+      }
+      if (progress.phase === 'item') {
+        setUploadRows((rows) => {
+          const next = rows.slice();
+          while (next.length < progress.total) {
+            next.push({ name: '', status: 'waiting' });
+          }
+          next[progress.index] = {
+            name: progress.name,
+            status: progress.status,
+            error: progress.error,
+            retryable: progress.retryable
+          };
+          return next;
+        });
+        return;
+      }
+      setCancellingUpload(false);
+    });
+  }, []);
+
+  useEffect(() => {
+    const resetDrag = () => {
+      dragDepth.current = 0;
+      setDragActive(false);
+    };
+    window.addEventListener('dragend', resetDrag);
+    window.addEventListener('drop', resetDrag);
+    return () => {
+      window.removeEventListener('dragend', resetDrag);
+      window.removeEventListener('drop', resetDrag);
+    };
+  }, []);
+
+  const visibleFiles = (data?.files ?? [])
+    .filter((file) => kindFilter === 'all' || file.kind === kindFilter)
+    .sort((left, right) => {
+      if (sortBy === 'name') return left.name.localeCompare(right.name, 'zh-CN');
+      return new Date(right.mtime).getTime() - new Date(left.mtime).getTime();
+    });
+  const isEmpty = data && visibleFiles.length === 0;
+  const netState = offline ? 'offline' : loading && !data ? 'connecting' : 'online';
+  const netLabel = netState === 'offline' ? '离线' : netState === 'connecting' ? '连接中' : '在线';
+  const selectedFiles = visibleFiles.filter((file) => selectedIds.has(file.id));
+  const activeUploadIndex = uploadRows.findIndex((row) => row.status === 'uploading');
+  const finishedUploads = uploadRows.filter(
+    (row) => row.status === 'done' || row.status === 'error'
+  ).length;
+  const failedUploads = uploadRows.filter((row) => row.status === 'error').length;
+  const cancelledUploads = uploadRows.filter(
+    (row) => row.status === 'error' && row.error === '已取消'
+  ).length;
+  const uploadTitle = uploading
+    ? `正在上传 ${activeUploadIndex >= 0 ? activeUploadIndex + 1 : finishedUploads}/${uploadRows.length}`
+    : cancelledUploads > 0
+      ? '已取消上传'
+      : failedUploads > 0
+        ? `上传完成，${failedUploads} 个失败`
+        : '上传完成';
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+    setAnchorId(null);
+  }, [path, query, kindFilter, sortBy]);
+
+  function toggleSelect(fileId: string, additive: boolean) {
+    setSelectedIds((current) => {
+      const next = new Set(additive ? current : new Set<string>());
+      if (additive && current.has(fileId)) next.delete(fileId);
+      else next.add(fileId);
+      return next;
+    });
+    setAnchorId(fileId);
+  }
+
+  function handleFileClick(event: React.MouseEvent, file: FileEntry) {
+    if (event.metaKey || event.ctrlKey) {
+      event.preventDefault();
+      toggleSelect(file.id, true);
+      return;
+    }
+    if (event.shiftKey && anchorId) {
+      event.preventDefault();
+      const start = visibleFiles.findIndex((item) => item.id === anchorId);
+      const end = visibleFiles.findIndex((item) => item.id === file.id);
+      if (start >= 0 && end >= 0) {
+        const [from, to] = start < end ? [start, end] : [end, start];
+        setSelectedIds(new Set(visibleFiles.slice(from, to + 1).map((item) => item.id)));
+      }
+      return;
+    }
+    openPreview(file);
+  }
+
+  async function takeSelected() {
+    const images = selectedFiles.filter((file) => file.kind === 'image');
+    if (images.length === 0) {
+      setNotice('当前版本仅支持图片取用');
+      return;
+    }
+    if (images.length > 1 && !window.confirm(`将依次取用 ${images.length} 张图片，可能只保留最后一次粘贴结果，继续？`)) {
+      return;
+    }
+    setTaking(true);
     setNotice('');
-    setUploading(true);
-    const result = await window.quicktalk.uploadFile(path);
-    setUploading(false);
+    let pasted = true;
+    for (const file of images) {
+      const result = await window.quicktalk.takeImage(file.id);
+      if (!result.ok) {
+        setNotice(result.error.message);
+        pasted = false;
+        break;
+      }
+      if (!result.data.pasted) {
+        pasted = false;
+        setNotice(result.data.message || '已复制，请手动粘贴');
+        break;
+      }
+    }
+    setTaking(false);
+    if (pasted) setNotice(images.length > 1 ? `已取用 ${images.length} 张图片` : '已粘贴到聊天窗口', 'ok');
+  }
+
+  async function copySelected() {
+    const images = selectedFiles.filter((file) => file.kind === 'image');
+    if (images.length === 0) {
+      setNotice('当前版本仅支持图片复制');
+      return;
+    }
+    setCopying(true);
+    setNotice('');
+    for (const file of images) {
+      const result = await window.quicktalk.copyImage(file.id);
+      if (!result.ok) {
+        setNotice(result.error.message);
+        setCopying(false);
+        return;
+      }
+    }
+    setCopying(false);
+    setNotice(images.length > 1 ? `已复制 ${images.length} 张图片` : '已复制，请手动粘贴', 'ok');
+  }
+
+  async function deleteSelected() {
+    if (selectedFiles.length === 0) return;
+    if (!window.confirm(`删除选中的 ${selectedFiles.length} 个文件？文件会移入回收目录。`)) return;
+    for (const file of selectedFiles) {
+      const result = await window.quicktalk.deleteFile(file.id);
+      if (!result.ok) {
+        setNotice(result.error.message);
+        return;
+      }
+    }
+    setNotice(`已删除 ${selectedFiles.length} 个文件`, 'ok');
+    setSelectedIds(new Set());
+    setAnchorId(null);
+    setReloadKey((value) => value + 1);
+  }
+
+  function toggleView() {
+    setView((current) => {
+      const next = current === 'grid' ? 'list' : 'grid';
+      localStorage.setItem('quicktalk_file_view', next);
+      return next;
+    });
+  }
+
+  function applyUploadResult(result: ApiResult<UploadBatchResult>) {
     if (!result.ok) {
+      if (result.error.code === 'AUTH_REQUIRED' || result.error.code === 'DEVICE_REVOKED') {
+        onLogout();
+        return;
+      }
       setNotice(result.error.message);
       return;
     }
-    if (!result.data.cancelled) setReloadKey((value) => value + 1);
+    if (result.data.cancelled) return;
+    const results = result.data.results ?? [];
+    const done = results.filter((item) => item.ok).length;
+    const failed = results.length - done;
+    if (failed > 0) {
+      setNotice(`${failed} 个文件上传失败，可在上传卡片中重试`);
+    } else if (done > 0) {
+      setNotice(`已上传 ${done} 个文件`, 'ok');
+    }
+    if (done > 0) setReloadKey((value) => value + 1);
+  }
+
+  function resetUploadCard() {
+    setUploadRows([]);
+    setUploadBatchId(null);
+    setCancellingUpload(false);
+  }
+
+  async function uploadFile() {
+    if (uploading) return;
+    setNotice('');
+    resetUploadCard();
+    setUploading(true);
+    try {
+      applyUploadResult(await window.quicktalk.uploadBatch(path));
+    } catch {
+      setNotice('上传失败，请重试');
+    } finally {
+      setUploading(false);
+      setCancellingUpload(false);
+    }
+  }
+
+  async function uploadDropped() {
+    if (uploading) {
+      setNotice('请等待当前上传完成');
+      return;
+    }
+    if (offline) {
+      setNotice('网关离线，暂时无法上传');
+      return;
+    }
+    setNotice('');
+    resetUploadCard();
+    setUploading(true);
+    try {
+      applyUploadResult(await window.quicktalk.uploadDropped(path));
+    } catch {
+      setNotice('上传失败，请重试');
+    } finally {
+      setUploading(false);
+      setCancellingUpload(false);
+    }
+  }
+
+  async function retryUpload() {
+    if (!uploadBatchId || uploading) return;
+    setUploading(true);
+    try {
+      applyUploadResult(await window.quicktalk.retryUpload(uploadBatchId));
+    } catch {
+      setNotice('重试失败，请检查网络后再试');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function cancelUpload() {
+    if (!uploadBatchId || cancellingUpload) return;
+    setCancellingUpload(true);
+    const result = await window.quicktalk.cancelUpload(uploadBatchId);
+    if (!result.ok) {
+      setCancellingUpload(false);
+      setNotice(result.error.message);
+    }
+  }
+
+  function closeUploadCard() {
+    if (!uploading) resetUploadCard();
+  }
+
+  function hasFileDrag(event: DragEvent<HTMLDivElement>) {
+    return Array.from(event.dataTransfer.types).includes('Files');
+  }
+
+  function handleDragEnter(event: DragEvent<HTMLDivElement>) {
+    if (!hasFileDrag(event)) return;
+    event.preventDefault();
+    dragDepth.current += 1;
+    setDragActive(true);
+  }
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    if (!hasFileDrag(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  }
+
+  function handleDragLeave() {
+    // dragleave 的 dataTransfer.types 在部分平台为空，不能再用它判断。
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setDragActive(false);
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    dragDepth.current = 0;
+    setDragActive(false);
+    if (hasFileDrag(event)) void uploadDropped();
   }
 
   async function openPreview(file: FileEntry) {
@@ -384,7 +717,7 @@ function MainScreen({
 
   async function renameFile(file: FileEntry) {
     setMenu(null);
-    const name = window.prompt('重命名文件', file.name);
+    const name = await prompt({ title: '重命名文件', initialValue: file.name, placeholder: '输入文件名' });
     if (!name?.trim() || name.trim() === file.name) return;
     const result = await window.quicktalk.updateFile(file.id, { name: name.trim() });
     if (!result.ok) {
@@ -447,7 +780,7 @@ function MainScreen({
   }
 
   async function createFolder() {
-    const name = window.prompt('新建文件夹');
+    const name = await prompt({ title: '新建文件夹', placeholder: '输入文件夹名称' });
     if (!name?.trim()) return;
     const result = await window.quicktalk.createFolder(path, name.trim());
     if (!result.ok) {
@@ -460,7 +793,7 @@ function MainScreen({
 
   async function renameFolder(folder: { name: string; path: string }) {
     setFolderMenu(null);
-    const name = window.prompt('重命名文件夹', folder.name);
+    const name = await prompt({ title: '重命名文件夹', initialValue: folder.name, placeholder: '输入文件夹名称' });
     if (!name?.trim() || name.trim() === folder.name) return;
     const result = await window.quicktalk.renameFolder(folder.path, name.trim());
     if (!result.ok) {
@@ -533,100 +866,201 @@ function MainScreen({
   }
 
   return (
-    <div className="main">
-      <header className="topbar">
-        <div className="brandline">
+    <div
+      className={`main ${dragActive ? 'dragging' : ''}`}
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      <header className="titlebar">
+        <div className="brand">
           <Mark />
           <span>QuickTalk-千树聊单助手</span>
-          <span className="net"><i />在线</span>
+          <span className={`net ${netState}`}><i />{netLabel}</span>
         </div>
-        <div className="topbaracts">
-          <button className="textbtn" data-guide="settings" onClick={onOpenSettings}>设置</button>
-          <button className="textbtn" onClick={onLogout}>退出</button>
-        </div>
+        <span className="wspacer" />
+        <button className="wbtn" title="设置" data-guide="settings" onClick={onOpenSettings}>
+          <Icon name="sliders" />
+        </button>
+        <button className="wbtn" title="关闭" onClick={() => window.close()}>
+          <Icon name="close" />
+        </button>
       </header>
 
+      {offline ? (
+        <div className="banner">
+          <Icon name="cloud-off" />
+          网关离线，仅显示缓存内容
+          <button className="retry" onClick={() => setReloadKey((value) => value + 1)}>重试</button>
+        </div>
+      ) : null}
+
       <nav className="tabs" data-guide="tabs" aria-label="内容类型">
-        <button className="active">素材</button>
-        <button data-guide="phrases" onClick={() => setShowPhrases(true)}>快捷语</button>
-        <span className="rootpath">{session.root?.path ?? '未配置目录'}</span>
+        <button className="tab on">素材</button>
+        <button className="tab" data-guide="phrases" onClick={() => { setTreeOpen(false); setShowPhrases(true); }}>快捷语</button>
       </nav>
 
       <div className="searchrow" data-guide="search">
-        <input
-          className="searchinput"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="搜索当前文件夹…"
-        />
-        <button className="toolbtn uploadbtn" data-guide="upload" onClick={uploadFile} disabled={uploading}>
-          {uploading ? '上传中…' : '上传'}
+        <label className="search">
+          <Icon name="search" />
+          <input
+            className="searchinput"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="搜索素材、标签…"
+          />
+        </label>
+        <button
+          className={`tool ${treeOpen ? 'on' : ''}`}
+          title="目录"
+          aria-expanded={treeOpen}
+          onClick={() => setTreeOpen((value) => !value)}
+        >
+          <Icon name="folder" />
         </button>
-        <span className="toolbtn">目录</span>
+        <button className="tool" title="切换视图" onClick={toggleView}>
+          <Icon name={view === 'grid' ? 'list' : 'grid'} />
+        </button>
+        {treeOpen ? (
+          <FolderTree
+            onClose={() => setTreeOpen(false)}
+            onNavigate={(next) => {
+              setPath(next);
+              setQuery('');
+            }}
+            onAuthError={onLogout}
+            currentPath={path}
+            onCreateFolder={createFolder}
+          />
+        ) : null}
       </div>
       {notice ? <div className={`inlineerror ${noticeTone === 'ok' ? 'ok' : ''}`}>{notice}</div> : null}
 
       <Breadcrumbs path={path} onNavigate={(next) => { setPath(next); setQuery(''); }} />
 
+      <div className="chips">
+        <button className="chip on">全部</button>
+        {data?.folders.map((folder) => (
+          <button
+            className="chip"
+            key={folder.path}
+            onClick={() => { setPath(folder.path); setQuery(''); }}
+          >
+            {folder.name}
+          </button>
+        ))}
+        <button
+          className={`tool sm ${kindFilter !== 'all' || sortBy !== 'mtime' ? 'on' : ''}`}
+          title="筛选"
+          onClick={() => setFilterOpen(true)}
+        >
+          <Icon name="filter" />
+        </button>
+      </div>
+
+      {filterOpen ? (
+        <div className="filterbackdrop" onMouseDown={() => setFilterOpen(false)}>
+          <div className="filterpop" onMouseDown={(event) => event.stopPropagation()}>
+            <h6>文件类型</h6>
+            <div className="fchips">
+              {([
+                ['all', '全部'],
+                ['image', '图片'],
+                ['video', '视频'],
+                ['document', '文档']
+              ] as const).map(([value, label]) => (
+                <button
+                  className={`chip ${kindFilter === value ? 'on' : ''}`}
+                  key={value}
+                  onClick={() => setKindFilter(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <h6>排序</h6>
+            <button className="frow" onClick={() => setSortBy('mtime')}>
+              <span className={`radio ${sortBy === 'mtime' ? 'on' : ''}`} />
+              修改时间
+            </button>
+            <button className="frow" onClick={() => setSortBy('name')}>
+              <span className={`radio ${sortBy === 'name' ? 'on' : ''}`} />
+              名称
+            </button>
+            <div className="ffoot">
+              <button
+                className="btn ghost"
+                onClick={() => { setKindFilter('all'); setSortBy('mtime'); }}
+              >
+                重置
+              </button>
+              <button className="btn pri" onClick={() => setFilterOpen(false)}>应用</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       <main className="content" data-guide="content">
         {loading ? (
-          <div className="skeleton-grid">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div className="skeleton-card" key={index}>
-                <span />
-                <i />
-                <b />
-              </div>
-            ))}
-          </div>
-        ) : error ? (
+          <>
+            <div className="skeleton-grid">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <div className="skeleton-card" key={index}>
+                  <span />
+                  <i />
+                  <b />
+                </div>
+              ))}
+            </div>
+            <div className="skhint"><span className="spin" />正在连接 NAS…</div>
+          </>
+        ) : error && !offline ? (
           <div className="empty">
             <b>读取失败</b>
             <p>{error}</p>
             <button className="secondary" onClick={() => setReloadKey((value) => value + 1)}>重试</button>
           </div>
+        ) : !data ? (
+          <div className="empty">
+            <span className="emptymark"><Mark /></span>
+            <h4>{offline ? '网关离线' : '正在准备素材'}</h4>
+            <p>{offline ? '恢复网络连接后，把商品图、视频拖进来，或点击上传。' : '稍后再试，或点击重试。'}</p>
+            <div className="emptyacts">
+              <button className="btn pri" disabled={offline} onClick={uploadFile}>上传素材</button>
+              <button className="btn" disabled={offline} onClick={() => void createFolder()}>新建文件夹</button>
+            </div>
+          </div>
         ) : isEmpty ? (
           <div className="empty">
-            <b>{query.trim() ? '没有找到匹配的素材' : '这个文件夹还没有素材'}</b>
-            <p>{query.trim() ? '换个关键词，或清除搜索后再试。' : '把商品图、视频拖进来，或点击上传。'}</p>
+            <span className="emptymark"><Mark /></span>
+            <h4>{query.trim() || kindFilter !== 'all' ? '没有找到匹配的素材' : '这个文件夹还没有素材'}</h4>
+            <p>
+              {query.trim() || kindFilter !== 'all'
+                ? '换个关键词或筛选条件后再试。'
+                : offline
+                  ? '恢复网络连接后，把商品图、视频拖进来，或点击上传。'
+                  : '把商品图、视频拖进来，或点击上传。'}
+            </p>
+            {query.trim() || kindFilter !== 'all' ? (
+              <button className="btn" onClick={() => { setQuery(''); setKindFilter('all'); }}>清除搜索与筛选</button>
+            ) : (
+              <div className="emptyacts">
+                <button className="btn pri" disabled={offline} onClick={uploadFile}>上传素材</button>
+                <button className="btn" disabled={offline} onClick={() => void createFolder()}>新建文件夹</button>
+              </div>
+            )}
           </div>
         ) : (
           <>
-            {data && data.folders.length > 0 ? (
-              <section>
-                <h2 className="sectionhead">文件夹</h2>
-                <div className="folderlist">
-                  {data.folders.map((folder) => (
-                    <button
-                      className="folderrow"
-                      key={folder.path}
-                      onClick={() => { setPath(folder.path); setQuery(''); }}
-                      onContextMenu={(event) => {
-                        event.preventDefault();
-                        setFolderMenu({
-                          folder,
-                          x: Math.min(event.clientX, window.innerWidth - 132),
-                          y: Math.min(event.clientY, window.innerHeight - 100)
-                        });
-                      }}
-                    >
-                      <span className="foldermini"><FolderIcon /></span>
-                      <span className="foldername">{folder.name}</span>
-                      <span className="chev">›</span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            ) : null}
-            {data && data.files.length > 0 ? (
-              <section>
-                <h2 className="sectionhead">素材</h2>
+            {visibleFiles.length > 0 ? (
+              view === 'grid' ? (
                 <div className="grid">
-                  {data.files.map((file) => (
-                    <div
-                      className={file.kind === 'image' ? 'entry clickable' : 'entry'}
+                  {visibleFiles.map((file) => (
+                    <figure
+                      className={`thumbcard ${selectedIds.has(file.id) ? 'selected' : ''}`}
                       key={file.id}
-                      onClick={() => openPreview(file)}
+                      onClick={(event) => handleFileClick(event, file)}
                       onContextMenu={(event) => {
                         event.preventDefault();
                         setMenu({
@@ -637,24 +1071,130 @@ function MainScreen({
                       }}
                     >
                       <FileThumb file={file} />
-                      <b title={file.name}>{file.name}</b>
-                      <small>{formatBytes(file.size_bytes)} · {formatDate(file.mtime)}</small>
+                      {selectedIds.has(file.id) ? (
+                        <span className="thumbcheck"><Icon name="check" /></span>
+                      ) : null}
+                      <figcaption title={file.name}>{file.name}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+              ) : (
+                <div className="list">
+                  {visibleFiles.map((file) => (
+                    <div
+                      className={`lrow ${selectedIds.has(file.id) ? 'sel' : ''}`}
+                      key={file.id}
+                      onClick={(event) => handleFileClick(event, file)}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        setMenu({
+                          file,
+                          x: Math.min(event.clientX, window.innerWidth - 132),
+                          y: Math.min(event.clientY, window.innerHeight - 140)
+                        });
+                      }}
+                    >
+                      <FileThumb file={file} compact />
+                      <div className="lmain">
+                        <div className="lname">{file.name}</div>
+                        <div className="lmeta">{formatBytes(file.size_bytes)} · {formatDate(file.mtime)}</div>
+                      </div>
+                      {selectedIds.has(file.id) ? (
+                        <span className="lcheck"><Icon name="check" /></span>
+                      ) : null}
                     </div>
                   ))}
                 </div>
-              </section>
+              )
             ) : null}
           </>
         )}
       </main>
 
       <footer className="actionbar">
-        <span>{query.trim() ? `搜索「${query.trim()}」` : '上传、预览、取用已接入 · 失败自动复制'}</span>
-        <span className="actionright">
-          <button className="textbtn" onClick={createFolder}>+ 新建文件夹</button>
-          <span className="selected">已选 0 项</span>
-        </span>
+        {selectedFiles.length > 0 ? (
+          <>
+            <button className="btn pri" onClick={takeSelected} disabled={taking || copying}>
+              {taking ? '取用中…' : selectedFiles.length > 1 ? '批量取用' : '取用'}
+            </button>
+            <button className="btn" onClick={copySelected} disabled={taking || copying}>
+              {copying ? '复制中…' : '仅复制'}
+            </button>
+            {selectedFiles.length > 1 ? (
+              <button className="btn danger" onClick={deleteSelected}>删除</button>
+            ) : null}
+            <span className="cnt">已选 {selectedFiles.length} 项</span>
+          </>
+        ) : (
+          <>
+            <span className="barhint">{query.trim() ? `搜索「${query.trim()}」` : '拖入文件即可上传'}</span>
+            <button className="btn" data-guide="upload" onClick={uploadFile} disabled={uploading || offline}>
+              {uploading ? '上传中…' : '上传'}
+            </button>
+            <button className="ibtn" title="目录" onClick={() => setTreeOpen(true)} disabled={offline}>
+              <Icon name="folder" />
+            </button>
+          </>
+        )}
       </footer>
+
+      {dragActive ? (
+        <div className="dropzone">
+          <span className="dzicon"><Icon name="upload" /></span>
+          <b>松开即可上传</b>
+          <span>支持图片、视频与办公文档；不支持文件夹</span>
+        </div>
+      ) : null}
+
+      {uploadRows.length > 0 ? (
+        <div className="uploadcard" role="status" aria-live="polite">
+          <div className="uhead">
+            <b>{uploadTitle}</b>
+            <span className="space">
+              {session.root ? `配额 ${formatBytes(session.root.quota_bytes)}` : ''}
+            </span>
+            <button
+              className="ux"
+              title={uploading ? '取消上传' : '关闭'}
+              onClick={uploading ? cancelUpload : closeUploadCard}
+              disabled={cancellingUpload}
+            >
+              {uploading ? (cancellingUpload ? '取消中' : '取消') : '×'}
+            </button>
+          </div>
+          {uploadRows.map((row, index) => (
+            <div className={`urow ${row.status}`} key={`${index}-${row.name}`}>
+              <Icon name="file" />
+              <div className="umain">
+                <div className="uname">{row.name || '等待上传'}</div>
+                {row.status === 'error' ? (
+                  <div className="uerr">{row.error ?? '上传失败'}</div>
+                ) : (
+                  <div className="ubar">
+                    <i
+                      className={row.status === 'uploading' ? 'indet' : ''}
+                      style={{ width: row.status === 'done' ? '100%' : '0%' }}
+                    />
+                  </div>
+                )}
+              </div>
+              {row.status === 'done' ? (
+                <span className="uok">✓</span>
+              ) : row.status === 'uploading' ? (
+                <span className="upct">上传中</span>
+              ) : row.status === 'error' ? (
+                row.retryable ? (
+                  <button className="btn sm ghost" onClick={retryUpload} disabled={uploading}>
+                    重试
+                  </button>
+                ) : null
+              ) : (
+                <span className="upct">等待</span>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       {menu ? (
         <div className="ctxoverlay" onClick={() => setMenu(null)} onContextMenu={(event) => event.preventDefault()}>
@@ -719,59 +1259,51 @@ function MainScreen({
       ) : null}
 
       {preview ? (
-        <div
-          className="previewoverlay"
-          onClick={() => {
-            setPreview(null);
-                  }}
-        >
-          <div className="previewcard" onClick={(event) => event.stopPropagation()}>
-            <div className="previewhead">
-              <b>{preview.file.name}</b>
+        <div className="scrim" onClick={() => { setPreview(null); setPreviewMessage(''); }}>
+          <div className="card previewmodal" onClick={(event) => event.stopPropagation()}>
+            <div className="pvimg">
+              {preview.loading ? (
+                <span className="pvhint">正在加载预览…</span>
+              ) : preview.src ? (
+                <img className="pvimage" src={preview.src} alt={preview.file.name} />
+              ) : (
+                <span className="pvhint">{preview.error || '无法预览'}</span>
+              )}
               <button
-                className="previewclose"
-                onClick={() => {
-                  setPreview(null);
-                                setPreviewMessage('');
-                }}
+                className="pvclose"
+                onClick={() => { setPreview(null); setPreviewMessage(''); }}
                 aria-label="关闭预览"
               >
-                ×
+                <Icon name="close" />
               </button>
             </div>
-            <div className="previewbody">
-              {preview.loading ? (
-                <span>正在加载预览…</span>
-              ) : preview.src ? (
-                <img src={preview.src} alt={preview.file.name} />
-              ) : (
-                <span>{preview.error || '无法预览'}</span>
-              )}
-            </div>
-            <div className="previewfoot">
-              <span>
-                {previewMessage ||
-                  (pasteTarget
-                    ? `目标：${pasteTarget.name}；取用会恢复该窗口并粘贴`
-                    : '未记录聊天窗口：先点一下聊天窗口，再回来取用')}
+            <div className="pvinfo">
+              <span className="pvname">{preview.file.name}</span>
+              <span className="pvmeta">
+                {preview.file.ext.toUpperCase()} · {formatBytes(preview.file.size_bytes)}
               </span>
-              <div className="previewactions">
-                <button
-                  className="secondary small"
-                  onClick={() => copyPreviewImage(preview.file)}
-                  disabled={!preview.src || copying || taking}
-                >
-                  {copying ? '复制中…' : '仅复制'}
-                </button>
-                <button
-                  className="copybtn"
-                  onClick={() => takePreviewImage(preview.file)}
-                  disabled={!preview.src || copying || taking}
-                >
-                  {taking ? '取用中…' : '取用'}
-                </button>
-              </div>
             </div>
+            <div className="pvacts">
+              <button
+                className="btn pri"
+                onClick={() => takePreviewImage(preview.file)}
+                disabled={!preview.src || copying || taking}
+              >
+                {taking ? '取用中…' : '取用'}
+              </button>
+              <button
+                className="btn"
+                onClick={() => copyPreviewImage(preview.file)}
+                disabled={!preview.src || copying || taking}
+              >
+                {copying ? '复制中…' : '仅复制'}
+              </button>
+            </div>
+            {previewMessage || pasteTarget ? (
+              <div className="cardmessage">
+                {previewMessage || `目标：${pasteTarget?.name}；取用会恢复该窗口并粘贴`}
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -838,7 +1370,9 @@ export default function App() {
   if (screen === 'main' && session) {
     return (
       <>
-        <MainScreen session={session} onLogout={logout} onOpenSettings={() => setSettingsOpen(true)} />
+        <PromptProvider>
+          <MainScreen session={session} onLogout={logout} onOpenSettings={() => setSettingsOpen(true)} />
+        </PromptProvider>
         {settingsOpen ? (
           <SettingsScreen
             session={session}

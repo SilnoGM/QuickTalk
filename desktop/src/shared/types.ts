@@ -54,6 +54,46 @@ export type UploadResult = {
   uploaded?: FileEntry;
 };
 
+export type UploadBatchItem = {
+  name: string;
+  ok: boolean;
+  file?: FileEntry;
+  error?: string;
+  retryable?: boolean;
+};
+
+export type UploadBatchResult = {
+  cancelled: boolean;
+  batchId?: string;
+  results?: UploadBatchItem[];
+};
+
+export type UploadProgress =
+  | {
+      batchId: string;
+      phase: 'start';
+      total: number;
+      items: string[];
+    }
+  | {
+      batchId: string;
+      phase: 'item';
+      total: number;
+      index: number;
+      name: string;
+      status: 'uploading' | 'done' | 'error';
+      error?: string;
+      retryable?: boolean;
+    }
+  | {
+      batchId: string;
+      phase: 'end';
+      total: number;
+      done: number;
+      failed: number;
+      cancelled: boolean;
+    };
+
 export type LoginInput = {
   username: string;
   password: string;
@@ -106,6 +146,11 @@ export type QuickTalkApi = {
   listFiles: (path: string, query?: string) => Promise<ApiResult<BrowseData>>;
   getThumbnail: (fileId: string, version: string) => Promise<ApiResult<string>>;
   uploadFile: (directory: string) => Promise<ApiResult<UploadResult>>;
+  uploadBatch: (directory: string) => Promise<ApiResult<UploadBatchResult>>;
+  uploadDropped: (directory: string) => Promise<ApiResult<UploadBatchResult>>;
+  retryUpload: (batchId: string) => Promise<ApiResult<UploadBatchResult>>;
+  cancelUpload: (batchId: string) => Promise<ApiResult<{ cancelled: boolean }>>;
+  onUploadProgress: (listener: (progress: UploadProgress) => void) => () => void;
   getPreview: (fileId: string, version: string) => Promise<ApiResult<string>>;
   copyImage: (fileId: string) => Promise<ApiResult<{ copied: true }>>;
   takeImage: (fileId: string) => Promise<

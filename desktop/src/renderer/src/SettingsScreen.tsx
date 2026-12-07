@@ -1,21 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SessionView } from '../../shared/types';
-
-function Mark() {
-  return (
-    <span className="mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24">
-        <path
-          d="M5.2 5.6h9.2a2.4 2.4 0 0 1 2.4 2.4v4.2a2.4 2.4 0 0 1-2.4 2.4H9.8l-3.4 2.6v-2.6H5.2a2.4 2.4 0 0 1-2.4-2.4V8a2.4 2.4 0 0 1 2.4-2.4Z"
-          fill="#fff"
-        />
-        <circle cx="7.8" cy="10.2" r="1" fill="#2563EB" />
-        <circle cx="10.5" cy="10.2" r="1" fill="#2563EB" />
-        <circle cx="13.2" cy="10.2" r="1" fill="#2563EB" />
-      </svg>
-    </span>
-  );
-}
+import { Icon } from './Icons';
 
 export default function SettingsScreen({
   session,
@@ -88,18 +73,16 @@ export default function SettingsScreen({
   return (
     <div className="settingsscreen">
       <div className="subhead">
-        <button className="backbtn" onClick={onClose} aria-label="返回">‹</button>
-        <span>设置</span>
+        <button className="backbtn" onClick={onClose} aria-label="返回">
+          <Icon name="chevron" />
+        </button>
+        <span className="subtitle">设置</span>
+        <span className="wspacer" />
+        <button className="wbtn" onClick={onClose} aria-label="关闭">
+          <Icon name="close" />
+        </button>
       </div>
       <div className="settingsbody">
-        <div className="brandcard">
-          <Mark />
-          <div>
-            <b>QuickTalk-千树聊单助手</b>
-            <p>办公室局域网 · v{version}</p>
-          </div>
-        </div>
-
         {notice ? <div className="inlineerror ok">{notice}</div> : null}
 
         <h5>通用</h5>
@@ -139,6 +122,12 @@ export default function SettingsScreen({
             <div className="grow">打开 / 收起面板</div>
             <kbd>Alt</kbd>
             <kbd>Space</kbd>
+          </div>
+          <div className="setrow">
+            <div className="grow">打开目录树</div>
+            <kbd>Ctrl</kbd>
+            <kbd>Shift</kbd>
+            <kbd>D</kbd>
           </div>
         </div>
 

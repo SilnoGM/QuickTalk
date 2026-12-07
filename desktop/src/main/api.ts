@@ -14,6 +14,9 @@ import type {
   PhraseFolder,
   PhraseInput,
   SessionView,
+  UploadBatchItem,
+  UploadBatchResult,
+  UploadProgress,
   User,
   UserRoot
 } from '../shared/types.js';
@@ -259,7 +262,11 @@ async function authorizedBinary(route: string) {
   }
 }
 
-async function uploadToGateway(filePath: string, directory: string): Promise<FileEntry> {
+async function uploadToGateway(
+  filePath: string,
+  directory: string,
+  signal?: AbortSignal
+): Promise<FileEntry> {
   const url = new URL(
     `/api/v1/files/upload?path=${encodeURIComponent(directory)}`,
     gatewayUrl
@@ -277,6 +284,23 @@ async function uploadToGateway(filePath: string, directory: string): Promise<Fil
     throw new GatewayError('UPLOAD_FAILED', '无法读取本地文件', 0);
   }
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5 * 60_000);
+  const abort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener('abort', abort, { once: true });
+  }
+
+  const cleanup = () => {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
+  };
+  const abortError = () =>
+    signal?.aborted
+      ? new GatewayError('UPLOAD_CANCELLED', '已取消上传', 0)
+      : new GatewayError('UPLOAD_TIMEOUT', '上传超时，请重试', 0);
+
   let response: Response;
   try {
     response = await fetch(url, {
@@ -285,33 +309,47 @@ async function uploadToGateway(filePath: string, directory: string): Promise<Fil
       body: form,
       redirect: 'error',
       credentials: 'omit',
-      signal: AbortSignal.timeout(5 * 60_000)
+      signal: controller.signal
     });
   } catch {
+    cleanup();
+    if (controller.signal.aborted) throw abortError();
     throw new GatewayError('NETWORK_ERROR', '上传中断，请检查网络后重试', 0);
   }
 
-  const text = await response.text();
-  let body: unknown = null;
   try {
-    body = text ? JSON.parse(text) : null;
-  } catch {
-    body = null;
+    const text = await response.text();
+    let body: unknown = null;
+    try {
+      body = text ? JSON.parse(text) : null;
+    } catch {
+      body = null;
+    }
+    if (!response.ok) {
+      const error = body as Partial<ApiError> | null;
+      throw new GatewayError(
+        error?.code ?? `HTTP_${response.status}`,
+        error?.message ?? '上传失败',
+        response.status
+      );
+    }
+    return body as FileEntry;
+  } catch (error) {
+    if (controller.signal.aborted) throw abortError();
+    if (error instanceof GatewayError) throw error;
+    throw new GatewayError('NETWORK_ERROR', '上传中断，请检查网络后重试', 0);
+  } finally {
+    cleanup();
   }
-  if (!response.ok) {
-    const error = body as Partial<ApiError> | null;
-    throw new GatewayError(error?.code ?? `HTTP_${response.status}`, error?.message ?? '上传失败', response.status);
-  }
-  return body as FileEntry;
 }
 
-async function authorizedUpload(filePath: string, directory: string) {
+async function authorizedUpload(filePath: string, directory: string, signal?: AbortSignal) {
   if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
   try {
-    return await uploadToGateway(filePath, directory);
+    return await uploadToGateway(filePath, directory, signal);
   } catch (error) {
     if (error instanceof GatewayError && error.status === 401 && (await refreshSession())) {
-      return uploadToGateway(filePath, directory);
+      return uploadToGateway(filePath, directory, signal);
     }
     throw error;
   }
@@ -344,6 +382,160 @@ function fail(error: unknown): ApiResult<never> {
     return { ok: false, error: { code: error.code, message: error.message } };
   }
   return { ok: false, error: { code: 'INTERNAL', message: '客户端内部错误' } };
+}
+
+const uploadExtensions = new Set([
+  'jpg',
+  'jpeg',
+  'png',
+  'gif',
+  'webp',
+  'heic',
+  'heif',
+  'mp4',
+  'mov',
+  'm4v',
+  'webm',
+  'pdf',
+  'doc',
+  'docx',
+  'xls',
+  'xlsx',
+  'ppt',
+  'pptx',
+  'txt',
+  'csv',
+  'md'
+]);
+
+type UploadBatchRecord = {
+  directory: string;
+  controller: AbortController;
+  failed: string[];
+};
+
+const uploadBatches = new Map<string, UploadBatchRecord>();
+
+function uploadDialogFilters() {
+  return [{ name: '素材', extensions: [...uploadExtensions] }];
+}
+
+function sendProgress(send: (progress: UploadProgress) => void, progress: UploadProgress) {
+  try {
+    send(progress);
+  } catch {
+    // 窗口已关闭时忽略进度事件。
+  }
+}
+
+async function runUploadBatch(
+  send: (progress: UploadProgress) => void,
+  directory: string,
+  filePaths: string[]
+): Promise<UploadBatchResult> {
+  const batchId = randomUUID();
+  const controller = new AbortController();
+  const record: UploadBatchRecord = { directory, controller, failed: [] };
+  uploadBatches.set(batchId, record);
+  while (uploadBatches.size > 20) {
+    const oldest = uploadBatches.keys().next().value;
+    if (!oldest) break;
+    uploadBatches.delete(oldest);
+  }
+
+  const names = filePaths.map((filePath) => path.basename(filePath));
+  sendProgress(send, { batchId, phase: 'start', total: filePaths.length, items: names });
+  const results: UploadBatchItem[] = [];
+
+  for (let index = 0; index < filePaths.length; index += 1) {
+    const filePath = filePaths[index]!;
+    const name = names[index]!;
+
+    if (controller.signal.aborted) {
+      results.push({ name, ok: false, error: '已取消' });
+      sendProgress(send, {
+        batchId,
+        phase: 'item',
+        total: filePaths.length,
+        index,
+        name,
+        status: 'error',
+        error: '已取消'
+      });
+      continue;
+    }
+
+    sendProgress(send, {
+      batchId,
+      phase: 'item',
+      total: filePaths.length,
+      index,
+      name,
+      status: 'uploading'
+    });
+
+    try {
+      if (!path.isAbsolute(filePath)) {
+        throw new GatewayError('INVALID_FILE', '文件路径不合法', 400);
+      }
+      const stat = await fs.stat(filePath);
+      if (!stat.isFile()) {
+        throw new GatewayError('UNSUPPORTED_FILE', '不支持上传文件夹', 415);
+      }
+      if (!uploadExtensions.has(path.extname(filePath).slice(1).toLowerCase())) {
+        throw new GatewayError('UNSUPPORTED_TYPE', '不支持的文件类型', 415);
+      }
+      const file = await authorizedUpload(filePath, directory, controller.signal);
+      results.push({ name, ok: true, file });
+      sendProgress(send, {
+        batchId,
+        phase: 'item',
+        total: filePaths.length,
+        index,
+        name,
+        status: 'done'
+      });
+    } catch (error) {
+      const cancelled =
+        controller.signal.aborted ||
+        (error instanceof GatewayError && error.code === 'UPLOAD_CANCELLED');
+      const message = cancelled
+        ? '已取消'
+        : error instanceof GatewayError
+          ? error.message
+          : '上传失败';
+      const retryable =
+        !cancelled &&
+        (!(error instanceof GatewayError) || error.status === 0 || error.status >= 500);
+      results.push({ name, ok: false, error: message, retryable });
+      if (retryable) record.failed.push(filePath);
+      sendProgress(send, {
+        batchId,
+        phase: 'item',
+        total: filePaths.length,
+        index,
+        name,
+        status: 'error',
+        error: message,
+        retryable
+      });
+    }
+  }
+
+  const done = results.filter((item) => item.ok).length;
+  sendProgress(send, {
+    batchId,
+    phase: 'end',
+    total: results.length,
+    done,
+    failed: results.length - done,
+    cancelled: controller.signal.aborted
+  });
+  return { cancelled: controller.signal.aborted, batchId, results };
+}
+
+function progressSender(event: Electron.IpcMainInvokeEvent) {
+  return (progress: UploadProgress) => event.sender.send('files:upload-progress', progress);
 }
 
 export async function restoreSession() {
@@ -777,6 +969,80 @@ export function registerIpcHandlers() {
       }
       const uploaded = await authorizedUpload(picked.filePaths[0], directory);
       return ok({ cancelled: false, uploaded });
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('files:upload-batch', async (event, directory: string) => {
+    try {
+      if (typeof directory !== 'string' || directory.length > 1024) {
+        throw new GatewayError('INVALID_PATH', '目标目录不合法', 400);
+      }
+      setCaptureSuppressed(true);
+      let picked;
+      try {
+        picked = await dialog.showOpenDialog({
+          properties: ['openFile', 'multiSelections'],
+          filters: uploadDialogFilters()
+        });
+      } finally {
+        setCaptureSuppressed(false);
+      }
+      if (picked.canceled || picked.filePaths.length === 0) {
+        return ok({ cancelled: true });
+      }
+      return ok(await runUploadBatch(progressSender(event), directory, picked.filePaths));
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle(
+    'files:upload-dropped',
+    async (event, directory: string, filePaths: string[]) => {
+      try {
+        if (typeof directory !== 'string' || directory.length > 1024) {
+          throw new GatewayError('INVALID_PATH', '目标目录不合法', 400);
+        }
+        if (
+          !Array.isArray(filePaths) ||
+          filePaths.length === 0 ||
+          filePaths.length > 50 ||
+          filePaths.some((filePath) => typeof filePath !== 'string' || filePath.length > 4096)
+        ) {
+          throw new GatewayError('INVALID_FILE', '拖入的文件不合法', 400);
+        }
+        return ok(await runUploadBatch(progressSender(event), directory, filePaths));
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  );
+
+  ipcMain.handle('files:upload-cancel', async (_event, batchId: string) => {
+    if (typeof batchId !== 'string' || !batchId) {
+      return fail(new GatewayError('INVALID_BATCH', '上传批次不合法', 400));
+    }
+    const record = uploadBatches.get(batchId);
+    record?.controller.abort();
+    return ok({ cancelled: Boolean(record) });
+  });
+
+  ipcMain.handle('files:upload-retry', async (event, batchId: string) => {
+    try {
+      if (typeof batchId !== 'string' || !batchId) {
+        throw new GatewayError('INVALID_BATCH', '上传批次不合法', 400);
+      }
+      const record = uploadBatches.get(batchId);
+      if (!record) {
+        throw new GatewayError('UPLOAD_BATCH_NOT_FOUND', '上传记录已过期', 404);
+      }
+      const retryPaths = record.failed.slice();
+      if (retryPaths.length === 0) {
+        return ok({ cancelled: false, batchId, results: [] });
+      }
+      return ok(await runUploadBatch(progressSender(event), record.directory, retryPaths));
     } catch (error) {
       return fail(error);
     }
