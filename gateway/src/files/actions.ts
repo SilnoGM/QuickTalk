@@ -185,6 +185,28 @@ export function registerFileActionRoutes(app: FastifyInstance, config: AppConfig
     return reply.status(201).send(fileDto(row!));
   });
 
+  app.post('/files/:id/use', { preHandler: authGuard() }, async (request) => {
+    const params = z.object({ id: z.string().min(1).max(64) }).parse(request.params);
+    const userId = request.auth!.user.id;
+    const updated = db
+      .update(files)
+      .set({
+        useCount: sql`${files.useCount} + 1`,
+        lastUsedAt: new Date().toISOString()
+      })
+      .where(and(eq(files.id, params.id), eq(files.userId, userId), isNull(files.deletedAt)))
+      .run();
+    if (updated.changes === 0) {
+      throw new AppError(404, 'NOT_FOUND', '文件不存在');
+    }
+    const row = db
+      .select()
+      .from(files)
+      .where(and(eq(files.id, params.id), eq(files.userId, userId), isNull(files.deletedAt)))
+      .get();
+    return fileDto(row!);
+  });
+
   app.delete('/files/:id', { preHandler: authGuard() }, async (request, reply) => {
     const params = z.object({ id: z.string().min(1).max(64) }).parse(request.params);
     const userId = request.auth!.user.id;

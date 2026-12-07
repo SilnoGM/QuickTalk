@@ -315,7 +315,7 @@ function MainScreen({
   );
   const [filterOpen, setFilterOpen] = useState(false);
   const [kindFilter, setKindFilter] = useState<'all' | 'image' | 'video' | 'document'>('all');
-  const [sortBy, setSortBy] = useState<'mtime' | 'name'>('mtime');
+  const [sortBy, setSortBy] = useState<'mtime' | 'name' | 'recent' | 'popular'>('mtime');
   const [query, setQuery] = useState('');
   const [folderMenu, setFolderMenu] = useState<{ folder: { name: string; path: string }; x: number; y: number } | null>(null);
   const [preview, setPreview] = useState<{
@@ -422,6 +422,15 @@ function MainScreen({
     .filter((file) => kindFilter === 'all' || file.kind === kindFilter)
     .sort((left, right) => {
       if (sortBy === 'name') return left.name.localeCompare(right.name, 'zh-CN');
+      if (sortBy === 'recent') {
+        const leftUsed = left.last_used_at ? new Date(left.last_used_at).getTime() : 0;
+        const rightUsed = right.last_used_at ? new Date(right.last_used_at).getTime() : 0;
+        if (leftUsed !== rightUsed) return rightUsed - leftUsed;
+      }
+      if (sortBy === 'popular') {
+        const diff = (right.use_count ?? 0) - (left.use_count ?? 0);
+        if (diff !== 0) return diff;
+      }
       return new Date(right.mtime).getTime() - new Date(left.mtime).getTime();
     });
   const isEmpty = data && visibleFiles.length === 0;
@@ -504,6 +513,7 @@ function MainScreen({
       }
     }
     setTaking(false);
+    setReloadKey((value) => value + 1);
     if (pasted) setNotice(images.length > 1 ? `已取用 ${images.length} 张图片` : '已粘贴到聊天窗口', 'ok');
   }
 
@@ -524,6 +534,7 @@ function MainScreen({
       }
     }
     setCopying(false);
+    setReloadKey((value) => value + 1);
     setNotice(images.length > 1 ? `已复制 ${images.length} 张图片` : '已复制，请手动粘贴', 'ok');
   }
 
@@ -702,6 +713,7 @@ function MainScreen({
     setCopying(false);
     if (result.ok) {
       setPreviewMessage('已复制到剪贴板，可手动粘贴');
+      setReloadKey((value) => value + 1);
       return;
     }
     setPreviewMessage(result.error.message);
@@ -716,6 +728,7 @@ function MainScreen({
       setPreviewMessage(result.error.message);
       return;
     }
+    setReloadKey((value) => value + 1);
     setPreviewMessage(
       result.data.pasted
         ? '已粘贴到聊天窗口'
@@ -998,6 +1011,14 @@ function MainScreen({
             <button className="frow" onClick={() => setSortBy('name')}>
               <span className={`radio ${sortBy === 'name' ? 'on' : ''}`} />
               名称
+            </button>
+            <button className="frow" onClick={() => setSortBy('recent')}>
+              <span className={`radio ${sortBy === 'recent' ? 'on' : ''}`} />
+              最近使用
+            </button>
+            <button className="frow" onClick={() => setSortBy('popular')}>
+              <span className={`radio ${sortBy === 'popular' ? 'on' : ''}`} />
+              常用
             </button>
             <div className="ffoot">
               <button

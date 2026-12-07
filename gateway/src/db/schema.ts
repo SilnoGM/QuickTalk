@@ -138,6 +138,8 @@ export const files = sqliteTable(
     width: integer('width'),
     height: integer('height'),
     durationMs: integer('duration_ms'),
+    useCount: integer('use_count').notNull().default(0),
+    lastUsedAt: text('last_used_at'),
     thumbStatus: text('thumb_status', { enum: ['pending', 'ready', 'failed'] })
       .notNull()
       .default('pending'),

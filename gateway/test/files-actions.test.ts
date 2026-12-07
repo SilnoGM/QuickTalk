@@ -106,6 +106,22 @@ describe('file index, thumbnail and actions', () => {
     expect(content.statusCode).toBe(200);
     expect(content.headers['content-type']).toContain('image/jpeg');
 
+    const used = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/v1/files/${file.id}/use`,
+      headers: authHeader(token)
+    });
+    expect(used.statusCode).toBe(200);
+    expect(used.json()).toMatchObject({ use_count: 1 });
+    expect((used.json() as { last_used_at: string }).last_used_at).toBeTruthy();
+
+    const usedAgain = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/v1/files/${file.id}/use`,
+      headers: authHeader(token)
+    });
+    expect(usedAgain.json()).toMatchObject({ use_count: 2 });
+
     const other = await ctx.addUser({ username: 'mallory', root: 'mallory' });
     const otherLogin = await ctx.login({
       username: 'mallory',
@@ -125,6 +141,12 @@ describe('file index, thumbnail and actions', () => {
       headers: authHeader(otherToken)
     });
     expect(forbiddenPreview.statusCode).toBe(404);
+    const forbiddenUse = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/v1/files/${file.id}/use`,
+      headers: authHeader(otherToken)
+    });
+    expect(forbiddenUse.statusCode).toBe(404);
 
     const deleted = await ctx.app.inject({
       method: 'DELETE',

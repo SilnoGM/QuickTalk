@@ -11,6 +11,8 @@ export function fileDto(row: FileRow) {
     mtime: row.mtime,
     width: row.width,
     height: row.height,
+    use_count: row.useCount,
+    last_used_at: row.lastUsedAt,
     thumb_status: row.thumbStatus
   };
 }

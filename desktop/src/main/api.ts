@@ -355,6 +355,14 @@ async function authorizedUpload(filePath: string, directory: string, signal?: Ab
   }
 }
 
+async function recordFileUse(fileId: string) {
+  try {
+    await authorized<FileEntry>(`/api/v1/files/${fileId}/use`, { method: 'POST' });
+  } catch {
+    // 使用统计失败不影响复制或粘贴。
+  }
+}
+
 async function writeImageToClipboard(buffer: Buffer, contentType: string) {
   const type = contentType || 'image/jpeg';
   const bytes = new Uint8Array(buffer.length);
@@ -691,6 +699,7 @@ export function registerIpcHandlers() {
       }
       const image = await authorizedBinary(`/api/v1/files/${fileId}/content`);
       await writeImageToClipboard(image.buffer, image.contentType);
+      await recordFileUse(fileId);
       return ok({ copied: true as const });
     } catch (error) {
       return fail(error);
@@ -722,6 +731,7 @@ export function registerIpcHandlers() {
       const image = await authorizedBinary(`/api/v1/files/${fileId}/content`);
       await writeImageToClipboard(image.buffer, image.contentType);
       const pasted = await restoreAndPaste();
+      await recordFileUse(fileId);
       return ok({
         copied: true as const,
         pasted: pasted.ok,

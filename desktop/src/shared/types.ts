@@ -35,6 +35,8 @@ export type FileEntry = {
   mtime: string;
   width?: number | null;
   height?: number | null;
+  use_count?: number;
+  last_used_at?: string | null;
   thumb_status: 'pending' | 'ready' | 'failed';
 };
 
