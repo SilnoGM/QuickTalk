@@ -163,6 +163,9 @@ function LoginScreen({ onSuccess }: { onSuccess: (session: SessionView) => void 
         </p>
         <p className="authfoot">办公室局域网 · v0.1.0</p>
       </form>
+      <p className="authcopyright">
+        © {new Date().getFullYear()} QuickTalk-千树聊单助手 版权所有
+      </p>
     </div>
   );
 }
