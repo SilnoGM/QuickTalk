@@ -1421,6 +1421,70 @@ export default function App() {
   }, [screen, session]);
 
   useEffect(() => {
+    let activePointer: number | null = null;
+    let dragRegion: Element | null = null;
+    let finishDrag: (() => void) | null = null;
+
+    const findDragRegion = (target: EventTarget | null) => {
+      if (!(target instanceof Element)) return null;
+      if (
+        target.closest(
+          'button, input, textarea, select, a, [role="button"], [data-no-window-drag]'
+        )
+      ) {
+        return null;
+      }
+      return target.closest('.titlebar, .subhead, .authbrand');
+    };
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      const region = findDragRegion(event.target);
+      if (!region) return;
+      if (activePointer !== null) finishDrag?.();
+      activePointer = event.pointerId;
+      dragRegion = region;
+      try {
+        region.setPointerCapture(event.pointerId);
+      } catch {
+        // 指针捕获失败不影响主进程跟随鼠标移动。
+      }
+      void window.quicktalk.windowDragStart().catch(() => undefined);
+
+      const finish = () => {
+        if (activePointer === null) return;
+        const pointerId = activePointer;
+        activePointer = null;
+        if (dragRegion?.hasPointerCapture(pointerId)) {
+          dragRegion.releasePointerCapture(pointerId);
+        }
+        dragRegion = null;
+        finishDrag = null;
+        void window.quicktalk.windowDragEnd().catch(() => undefined);
+        window.removeEventListener('pointerup', finish, true);
+        window.removeEventListener('pointercancel', finish, true);
+        window.removeEventListener('blur', finish);
+      };
+      finishDrag = finish;
+      window.addEventListener('pointerup', finish, true);
+      window.addEventListener('pointercancel', finish, true);
+      window.addEventListener('blur', finish);
+    };
+
+    const onDoubleClick = (event: MouseEvent) => {
+      if (findDragRegion(event.target)) event.preventDefault();
+    };
+
+    document.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('dblclick', onDoubleClick, true);
+    return () => {
+      finishDrag?.();
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('dblclick', onDoubleClick, true);
+    };
+  }, []);
+
+  useEffect(() => {
     let active = true;
     void window.quicktalk.getSession().then((result) => {
       if (!active) return;

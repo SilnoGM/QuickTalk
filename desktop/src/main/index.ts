@@ -21,14 +21,50 @@ let tray: Tray | null = null;
 let ballWindow: BrowserWindow | null = null;
 let quitting = false;
 let ballDragOffset: { offsetX: number; offsetY: number } | null = null;
+let windowDragOffset: { x: number; y: number } | null = null;
+let windowDragTimer: NodeJS.Timeout | null = null;
 const ballSize = 64;
+
+function stopWindowDrag() {
+  if (windowDragTimer) {
+    clearInterval(windowDragTimer);
+    windowDragTimer = null;
+  }
+  windowDragOffset = null;
+}
+
+function startWindowDrag() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  stopWindowDrag();
+  const cursor = screen.getCursorScreenPoint();
+  const bounds = mainWindow.getBounds();
+  windowDragOffset = { x: cursor.x - bounds.x, y: cursor.y - bounds.y };
+  windowDragTimer = setInterval(() => {
+    if (!mainWindow || mainWindow.isDestroyed() || !windowDragOffset) {
+      stopWindowDrag();
+      return;
+    }
+    const point = screen.getCursorScreenPoint();
+    mainWindow.setPosition(
+      Math.round(point.x - windowDragOffset.x),
+      Math.round(point.y - windowDragOffset.y)
+    );
+  }, 16);
+}
 
 function createWindow() {
   const window = new BrowserWindow({
     width: 480,
-    height: 640,
+    height: 720,
+    minWidth: 480,
+    maxWidth: 480,
+    minHeight: 720,
+    maxHeight: 720,
     useContentSize: true,
     resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    movable: process.platform !== 'darwin',
     frame: false,
     show: false,
     title: 'QuickTalk-千树聊单助手',
@@ -43,6 +79,10 @@ function createWindow() {
   });
 
   mainWindow = window;
+  window.setResizable(false);
+  window.setMaximizable(false);
+  window.setFullScreenable(false);
+  if (process.platform === 'darwin') window.setMovable(false);
   window.once('ready-to-show', () => window.show());
   let captureTimer: NodeJS.Timeout | null = null;
   window.on('blur', () => {
@@ -63,7 +103,9 @@ function createWindow() {
   });
   window.on('closed', () => {
     if (captureTimer) clearTimeout(captureTimer);
+    stopWindowDrag();
   });
+  window.on('hide', stopWindowDrag);
   window.on('close', (event) => {
     if (!quitting) {
       event.preventDefault();
@@ -266,6 +308,16 @@ app.whenReady().then(async () => {
     return { ok: true, data: preferenceView() };
   });
 
+  ipcMain.handle('window:drag-start', async () => {
+    startWindowDrag();
+    return { ok: true, data: true as const };
+  });
+
+  ipcMain.handle('window:drag-end', async () => {
+    stopWindowDrag();
+    return { ok: true, data: true as const };
+  });
+
   ipcMain.handle('panel:toggle', async () => {
     if (mainWindow?.isVisible() && mainWindow.isFocused()) {
       mainWindow.hide();
@@ -320,6 +372,7 @@ app.on('before-quit', () => {
 });
 
 app.on('will-quit', () => {
+  stopWindowDrag();
   globalShortcut.unregisterAll();
   ballWindow?.destroy();
   ballWindow = null;

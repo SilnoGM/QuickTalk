@@ -179,6 +179,8 @@ export type QuickTalkApi = {
   >;
   getPasteTarget: () => Promise<ApiResult<{ name: string } | null>>;
   togglePanel: () => Promise<ApiResult<{ visible: boolean }>>;
+  windowDragStart: () => Promise<ApiResult<true>>;
+  windowDragEnd: () => Promise<ApiResult<true>>;
   ballDragStart: (offset: { offsetX: number; offsetY: number }) => Promise<ApiResult<true>>;
   ballDragMove: (point: { screenX: number; screenY: number }) => Promise<ApiResult<true>>;
   ballDragEnd: () => Promise<ApiResult<{ x: number; y: number }>>;
