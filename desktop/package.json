@@ -1,14 +1,16 @@
 {
   "name": "quicktalk-desktop",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "QuickTalk 桌面端最小切片：登录、强制改密、目录浏览",
+  "description": "QuickTalk-千树聊单助手 桌面端",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "dist:mac": "electron-builder --mac --arm64 --publish never",
+    "dist:mac:dir": "electron-builder --mac dir --arm64 --publish never"
   },
   "dependencies": {
     "koffi": "^3.4.0",
@@ -21,6 +23,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "electron": "45.6.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "6.0.0",
     "typescript": "5.9.3",
     "vite": "8.4.1"

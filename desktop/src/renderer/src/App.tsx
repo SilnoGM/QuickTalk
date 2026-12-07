@@ -114,6 +114,17 @@ function LoginScreen({ onSuccess }: { onSuccess: (session: SessionView) => void 
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState('1.0.0');
+
+  useEffect(() => {
+    let active = true;
+    void window.quicktalk.getPreferences().then((result) => {
+      if (active && result.ok) setVersion(result.data.version);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -132,7 +143,7 @@ function LoginScreen({ onSuccess }: { onSuccess: (session: SessionView) => void 
           <Mark />
           <span>QuickTalk-千树聊单助手</span>
         </div>
-        <span className="authversion">办公室局域网 · v0.1.0</span>
+        <span className="authversion">办公室局域网 · v{version}</span>
       </div>
       <form className="authbody" onSubmit={submit}>
         <h2>登录</h2>

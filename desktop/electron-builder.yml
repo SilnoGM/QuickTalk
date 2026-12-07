@@ -1,0 +1,59 @@
+appId: com.qianshu.quicktalk
+productName: QuickTalk-千树聊单助手
+copyright: © 2026 QuickTalk-千树聊单助手
+
+directories:
+  output: dist
+
+files:
+  - out/**/*
+  - package.json
+
+asar: true
+asarUnpack:
+  - node_modules/koffi/**/*
+
+extraResources:
+  - from: resources/helper
+    to: helper
+  - from: resources/tray
+    to: tray
+  - from: ../deploy/macos
+    to: deploy/macos
+  - from: ../deploy/windows
+    to: deploy/windows
+
+npmRebuild: false
+artifactName: QuickTalk-${version}-${arch}.${ext}
+
+mac:
+  category: public.app-category.business
+  icon: resources/icon.icns
+  minimumSystemVersion: "12.0"
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  notarize: false
+  entitlements: resources/entitlements.mac.plist
+  entitlementsInherit: resources/entitlements.mac.plist
+  identity: "GUANGDA LI (MPQKFUQU26)"
+  binaries:
+    - Contents/Resources/helper/macos/QuickTalkPasteHelper
+  target:
+    - target: dmg
+      arch:
+        - arm64
+    - target: zip
+      arch:
+        - arm64
+  extendInfo:
+    NSHumanReadableCopyright: © 2026 QuickTalk-千树聊单助手
+
+dmg:
+  title: QuickTalk ${version}
+  contents:
+    - x: 130
+      y: 220
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications
