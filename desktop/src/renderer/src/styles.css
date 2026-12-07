@@ -3383,6 +3383,20 @@ html.ball-mode body {
   font-weight: 600;
 }
 
+.authhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.authversion {
+  flex: none;
+  color: #94a3b8;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
 .authnote,
 .banner,
 .authbanner {

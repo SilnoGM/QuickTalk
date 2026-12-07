@@ -127,9 +127,12 @@ function LoginScreen({ onSuccess }: { onSuccess: (session: SessionView) => void 
 
   return (
     <div className="auth">
-      <div className="brandline">
-        <Mark />
-        <span>QuickTalk-千树聊单助手</span>
+      <div className="authhead">
+        <div className="brandline">
+          <Mark />
+          <span>QuickTalk-千树聊单助手</span>
+        </div>
+        <span className="authversion">办公室局域网 · v0.1.0</span>
       </div>
       <form className="authbody" onSubmit={submit}>
         <h2>登录</h2>
@@ -161,7 +164,6 @@ function LoginScreen({ onSuccess }: { onSuccess: (session: SessionView) => void 
         <p className="authhint">
           登录后会绑定本机；每个账号最多 2 台，设备满时需联系管理员解绑。首次登录后必须修改密码。
         </p>
-        <p className="authfoot">办公室局域网 · v0.1.0</p>
       </form>
       <p className="authcopyright">
         © {new Date().getFullYear()} QuickTalk-千树聊单助手 版权所有
