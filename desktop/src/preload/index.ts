@@ -63,7 +63,8 @@ const api: QuickTalkApi = {
   setLaunchAtLogin: (enabled) => ipcRenderer.invoke('prefs:launch-at-login', enabled),
   listPhrases: (input) => ipcRenderer.invoke('phrases:list', input),
   listPhraseFolders: () => ipcRenderer.invoke('phrases:folders'),
-  createPhraseFolder: (name) => ipcRenderer.invoke('phrases:create-folder', name),
+  createPhraseFolder: (name, parentId) =>
+    ipcRenderer.invoke('phrases:create-folder', name, parentId ?? null),
   createPhrase: (input) => ipcRenderer.invoke('phrases:create', input),
   updatePhrase: (id, input) => ipcRenderer.invoke('phrases:update', id, input),
   deletePhrase: (id) => ipcRenderer.invoke('phrases:delete', id),

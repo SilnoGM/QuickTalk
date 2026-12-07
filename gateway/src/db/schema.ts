@@ -161,10 +161,14 @@ export const phraseFolders = sqliteTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
+    parentId: text('parent_id'),
     sort: integer('sort').notNull().default(0),
     createdAt: text('created_at').notNull().$defaultFn(now)
   },
-  (table) => [uniqueIndex('phrase_folders_owner_name_unq').on(table.ownerId, table.name)]
+  (table) => [
+    index('phrase_folders_owner_parent_idx').on(table.ownerId, table.parentId, table.sort),
+    index('phrase_folders_owner_name_idx').on(table.ownerId, table.name)
+  ]
 );
 
 export const phrases = sqliteTable(

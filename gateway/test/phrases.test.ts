@@ -143,4 +143,79 @@ describe('phrase CRUD and s2twp conversion', () => {
     });
     expect(duplicate.statusCode).toBe(409);
   });
+
+  it('supports nested folders, scoped name uniqueness and depth limits', async () => {
+    const child = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/phrase-folders',
+      headers: authHeader(token),
+      payload: { name: '价格', parent_id: folderId }
+    });
+    expect(child.statusCode).toBe(201);
+    const childId = (child.json() as { id: string; parent_id: string }).id;
+    expect((child.json() as { parent_id: string }).parent_id).toBe(folderId);
+
+    const duplicateSibling = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/phrase-folders',
+      headers: authHeader(token),
+      payload: { name: '价格', parent_id: folderId }
+    });
+    expect(duplicateSibling.statusCode).toBe(409);
+
+    const rootSameName = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/phrase-folders',
+      headers: authHeader(token),
+      payload: { name: '价格' }
+    });
+    expect(rootSameName.statusCode).toBe(201);
+    expect((rootSameName.json() as { parent_id: string | null }).parent_id).toBeNull();
+
+    const other = await ctx.addUser({ username: 'carol' });
+    const carolLogin = await ctx.login({ username: 'carol', password: other.password, deviceId: 'device-carol' });
+    const carolToken = (carolLogin.json() as { access_token: string }).access_token;
+    const foreignParent = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/phrase-folders',
+      headers: authHeader(carolToken),
+      payload: { name: '越权', parent_id: childId }
+    });
+    expect(foreignParent.statusCode).toBe(400);
+
+    let parentId = childId;
+    for (let depth = 3; depth <= 6; depth += 1) {
+      const nested = await ctx.app.inject({
+        method: 'POST',
+        url: '/api/v1/phrase-folders',
+        headers: authHeader(token),
+        payload: { name: `层级${depth}`, parent_id: parentId }
+      });
+      expect(nested.statusCode).toBe(201);
+      parentId = (nested.json() as { id: string }).id;
+    }
+    const tooDeep = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/phrase-folders',
+      headers: authHeader(token),
+      payload: { name: '层级7', parent_id: parentId }
+    });
+    expect(tooDeep.statusCode).toBe(400);
+
+    const removedParent = await ctx.app.inject({
+      method: 'DELETE',
+      url: `/api/v1/phrase-folders/${folderId}`,
+      headers: authHeader(token)
+    });
+    expect(removedParent.statusCode).toBe(204);
+    const list = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/phrase-folders',
+      headers: authHeader(token)
+    });
+    const folders = (list.json() as {
+      folders: Array<{ id: string; parent_id: string | null }>;
+    }).folders;
+    expect(folders.find((folder) => folder.id === childId)?.parent_id).toBeNull();
+  });
 });

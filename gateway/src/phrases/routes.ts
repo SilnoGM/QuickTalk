@@ -27,9 +27,51 @@ const createSchema = z.object({
 
 const updateSchema = createSchema.partial();
 
-const folderSchema = z.object({
+const folderCreateSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  parent_id: z.string().max(64).nullable().optional()
+});
+
+const folderRenameSchema = z.object({
   name: z.string().trim().min(1).max(40)
 });
+
+const MAX_FOLDER_DEPTH = 6;
+
+function folderParentCondition(parentId: string | null) {
+  return parentId ? eq(phraseFolders.parentId, parentId) : isNull(phraseFolders.parentId);
+}
+
+function folderAncestors(db: AppDb, ownerId: string, parentId: string) {
+  const rows = [];
+  const seen = new Set<string>();
+  let current: string | null = parentId;
+  while (current) {
+    if (seen.has(current)) {
+      throw new AppError(400, 'VALIDATION_ERROR', '文件夹层级异常');
+    }
+    seen.add(current);
+    const row = db
+      .select()
+      .from(phraseFolders)
+      .where(and(eq(phraseFolders.id, current), eq(phraseFolders.ownerId, ownerId)))
+      .get();
+    if (!row) throw new AppError(400, 'VALIDATION_ERROR', '上级文件夹不存在');
+    rows.push(row);
+    current = row.parentId;
+  }
+  return rows;
+}
+
+function folderDto(row: typeof phraseFolders.$inferSelect, phraseCount = 0) {
+  return {
+    id: row.id,
+    name: row.name,
+    parent_id: row.parentId,
+    sort: row.sort,
+    phrase_count: phraseCount
+  };
+}
 
 function phraseWhere(ownerId: string, input: z.infer<typeof listSchema>) {
   const conditions = [eq(phrases.ownerId, ownerId), isNull(phrases.deletedAt)];
@@ -301,44 +343,53 @@ export function registerPhraseRoutes(app: FastifyInstance, config: AppConfig, db
       .all();
     const countMap = new Map(counts.map((row) => [row.folderId, Number(row.value)]));
     return {
-      folders: rows.map((row) => ({
-        id: row.id,
-        name: row.name,
-        sort: row.sort,
-        phrase_count: countMap.get(row.id) ?? 0
-      }))
+      folders: rows.map((row) => folderDto(row, countMap.get(row.id) ?? 0))
     };
   });
 
   app.post('/phrase-folders', { preHandler: authGuard() }, async (request, reply) => {
-    const input = folderSchema.parse(request.body);
+    const input = folderCreateSchema.parse(request.body);
     const ownerId = request.auth!.user.id;
     const name = toTaiwanText(input.name.trim());
+    const parentId = input.parent_id?.trim() || null;
+    if (parentId) {
+      const ancestors = folderAncestors(db, ownerId, parentId);
+      if (ancestors.length >= MAX_FOLDER_DEPTH) {
+        throw new AppError(400, 'VALIDATION_ERROR', `文件夹最多 ${MAX_FOLDER_DEPTH} 层`);
+      }
+    }
     const existing = db
       .select({ id: phraseFolders.id })
       .from(phraseFolders)
-      .where(and(eq(phraseFolders.ownerId, ownerId), eq(phraseFolders.name, name)))
+      .where(
+        and(
+          eq(phraseFolders.ownerId, ownerId),
+          eq(phraseFolders.name, name),
+          folderParentCondition(parentId)
+        )
+      )
       .get();
     if (existing) throw new AppError(409, 'CONFLICT', '文件夹已存在');
     const max = db
       .select({ value: sql<number>`coalesce(max(${phraseFolders.sort}), 0)` })
       .from(phraseFolders)
-      .where(eq(phraseFolders.ownerId, ownerId))
+      .where(and(eq(phraseFolders.ownerId, ownerId), folderParentCondition(parentId)))
       .get();
     const row = {
       id: randomUUID(),
       ownerId,
       name,
+      parentId,
       sort: Number(max?.value ?? 0) + 1,
       createdAt: new Date().toISOString()
     };
     db.insert(phraseFolders).values(row).run();
-    return reply.status(201).send({ id: row.id, name: row.name, sort: row.sort, phrase_count: 0 });
+    return reply.status(201).send(folderDto(row));
   });
 
   app.patch('/phrase-folders/:id', { preHandler: authGuard() }, async (request) => {
     const params = z.object({ id: z.string().min(1).max(64) }).parse(request.params);
-    const input = folderSchema.parse(request.body);
+    const input = folderRenameSchema.parse(request.body);
     const ownerId = request.auth!.user.id;
     const row = db
       .select()
@@ -350,11 +401,17 @@ export function registerPhraseRoutes(app: FastifyInstance, config: AppConfig, db
     const conflict = db
       .select({ id: phraseFolders.id })
       .from(phraseFolders)
-      .where(and(eq(phraseFolders.ownerId, ownerId), eq(phraseFolders.name, name)))
+      .where(
+        and(
+          eq(phraseFolders.ownerId, ownerId),
+          eq(phraseFolders.name, name),
+          folderParentCondition(row.parentId)
+        )
+      )
       .get();
     if (conflict && conflict.id !== row.id) throw new AppError(409, 'CONFLICT', '文件夹已存在');
     db.update(phraseFolders).set({ name }).where(eq(phraseFolders.id, row.id)).run();
-    return { id: row.id, name };
+    return folderDto({ ...row, name });
   });
 
   app.delete('/phrase-folders/:id', { preHandler: authGuard() }, async (request, reply) => {
@@ -366,7 +423,14 @@ export function registerPhraseRoutes(app: FastifyInstance, config: AppConfig, db
       .where(and(eq(phraseFolders.id, params.id), eq(phraseFolders.ownerId, ownerId)))
       .get();
     if (!row) throw new AppError(404, 'NOT_FOUND', '文件夹不存在');
-    db.delete(phraseFolders).where(eq(phraseFolders.id, row.id)).run();
+    db.transaction((tx) => {
+      // 删除父文件夹时把直接子文件夹提升为根，避免留下孤儿节点。
+      tx.update(phraseFolders)
+        .set({ parentId: null })
+        .where(and(eq(phraseFolders.ownerId, ownerId), eq(phraseFolders.parentId, row.id)))
+        .run();
+      tx.delete(phraseFolders).where(eq(phraseFolders.id, row.id)).run();
+    });
     return reply.status(204).send();
   });
 

@@ -50,6 +50,13 @@
       "when": 1796613462418,
       "tag": "0006_file_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796614828953,
+      "tag": "0007_phrase_folder_hierarchy",
+      "breakpoints": true
     }
   ]
 }

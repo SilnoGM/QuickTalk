@@ -769,21 +769,27 @@ export function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle('phrases:create-folder', async (_event, name: string) => {
-    try {
-      if (typeof name !== 'string' || !name.trim() || name.length > 40) {
-        throw new GatewayError('INVALID_NAME', '文件夹名称不合法', 400);
+  ipcMain.handle(
+    'phrases:create-folder',
+    async (_event, name: string, parentId?: string | null) => {
+      try {
+        if (typeof name !== 'string' || !name.trim() || name.length > 40) {
+          throw new GatewayError('INVALID_NAME', '文件夹名称不合法', 400);
+        }
+        if (parentId !== undefined && parentId !== null && typeof parentId !== 'string') {
+          throw new GatewayError('INVALID_PARENT', '上级文件夹不合法', 400);
+        }
+        return ok(
+          await authorized<PhraseFolder>('/api/v1/phrase-folders', {
+            method: 'POST',
+            body: { name: name.trim(), parent_id: parentId ?? null }
+          })
+        );
+      } catch (error) {
+        return fail(error);
       }
-      return ok(
-        await authorized<PhraseFolder>('/api/v1/phrase-folders', {
-          method: 'POST',
-          body: { name: name.trim() }
-        })
-      );
-    } catch (error) {
-      return fail(error);
     }
-  });
+  );
 
   ipcMain.handle('phrases:create', async (_event, input: PhraseInput) => {
     try {

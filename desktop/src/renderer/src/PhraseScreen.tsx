@@ -3,6 +3,11 @@ import type { Phrase, PhraseFolder, SessionView } from '../../shared/types';
 import { usePrompt } from './PromptDialog';
 import { Icon } from './Icons';
 import PhraseFolderTree from './PhraseFolderTree';
+import {
+  buildPhraseFolderTree,
+  flattenPhraseFolders,
+  phraseFolderAncestors
+} from './phraseFolders';
 
 function Mark() {
   return (
@@ -62,7 +67,12 @@ export default function PhraseScreen({
   const [tagDraft, setTagDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const activeFolder = folders.find((folder) => folder.id === folderId);
+  const activePath = phraseFolderAncestors(folders, folderId);
+  const activeFolder = activePath[activePath.length - 1];
+  const folderTree = buildPhraseFolderTree(folders);
+  const folderOptions = flattenPhraseFolders(folderTree);
+  const rootFolders = folders.filter((folder) => !folder.parent_id);
+  const activeRootId = activePath[0]?.id;
 
   useEffect(() => {
     void window.quicktalk.listPhraseFolders().then((result) => {
@@ -98,15 +108,21 @@ export default function PhraseScreen({
     if (result.ok) setFolders(result.data.folders);
   }
 
-  async function addFolder() {
-    const name = await prompt({ title: '新建话术文件夹', placeholder: '输入文件夹名称' });
+  async function addFolder(parentId: string | null = null) {
+    const parent = parentId ? folders.find((folder) => folder.id === parentId) : null;
+    const name = await prompt({
+      title: parent ? `在「${parent.name}」下新建文件夹` : '新建话术文件夹',
+      placeholder: '输入文件夹名称'
+    });
     if (!name?.trim()) return;
-    const result = await window.quicktalk.createPhraseFolder(name.trim());
+    const result = await window.quicktalk.createPhraseFolder(name.trim(), parentId);
     if (!result.ok) {
       setNotice(result.error.message);
       return;
     }
     await ensureFolders();
+    setFolderId(result.data.id);
+    setFavoriteOnly(false);
   }
 
   async function takePhrase(phrase: Phrase) {
@@ -260,30 +276,35 @@ export default function PhraseScreen({
           <PhraseFolderTree
             folders={folders}
             activeFolderId={folderId}
-            onSelect={setFolderId}
+            onSelect={(id) => { setFolderId(id); setFavoriteOnly(false); }}
             onClose={() => setTreeOpen(false)}
-            onCreateFolder={() => void addFolder()}
+            onCreateFolder={(parentId) => void addFolder(parentId)}
           />
         ) : null}
       </div>
 
       <div className="crumb">
-        <button onClick={() => setFolderId('')}>全部</button>
-        {activeFolder ? (
-          <span>
+        <button className={folderId ? '' : 'cur'} onClick={() => setFolderId('')}>全部</button>
+        {activePath.map((folder, index) => (
+          <span key={folder.id}>
             <i>›</i>
-            <span className="cur">{activeFolder.name}</span>
+            <button
+              className={index === activePath.length - 1 ? 'cur' : ''}
+              onClick={() => setFolderId(folder.id)}
+            >
+              {folder.name}
+            </button>
           </span>
-        ) : null}
+        ))}
       </div>
 
       <div className="chips">
         <button className={`chip ${folderId === '' && !favoriteOnly ? 'on' : ''}`} onClick={() => { setFolderId(''); setFavoriteOnly(false); }}>
           全部
         </button>
-        {folders.map((folder) => (
+        {rootFolders.map((folder) => (
           <button
-            className={`chip ${folderId === folder.id ? 'on' : ''}`}
+            className={`chip ${activeRootId === folder.id ? 'on' : ''}`}
             key={folder.id}
             onClick={() => { setFolderId(folder.id); setFavoriteOnly(false); }}
           >
@@ -447,8 +468,10 @@ export default function PhraseScreen({
                 onChange={(event) => setEditor({ ...editor, folderId: event.target.value })}
               >
                 <option value="">未分类</option>
-                {folders.map((folder) => (
-                  <option value={folder.id} key={folder.id}>{folder.name}</option>
+                {folderOptions.map(({ folder, depth }) => (
+                  <option value={folder.id} key={folder.id}>
+                    {`${'　'.repeat(depth)}${folder.name}`}
+                  </option>
                 ))}
               </select>
             </label>

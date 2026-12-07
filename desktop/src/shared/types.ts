@@ -125,6 +125,7 @@ export type Phrase = {
 export type PhraseFolder = {
   id: string;
   name: string;
+  parent_id: string | null;
   sort: number;
   phrase_count: number;
 };
@@ -173,7 +174,7 @@ export type QuickTalkApi = {
     favorite?: boolean;
   }) => Promise<ApiResult<{ total: number; phrases: Phrase[] }>>;
   listPhraseFolders: () => Promise<ApiResult<{ folders: PhraseFolder[] }>>;
-  createPhraseFolder: (name: string) => Promise<ApiResult<PhraseFolder>>;
+  createPhraseFolder: (name: string, parentId?: string | null) => Promise<ApiResult<PhraseFolder>>;
   createPhrase: (input: PhraseInput) => Promise<ApiResult<Phrase>>;
   updatePhrase: (id: string, input: Partial<PhraseInput>) => Promise<ApiResult<Phrase>>;
   deletePhrase: (id: string) => Promise<ApiResult<{ deleted: true }>>;
