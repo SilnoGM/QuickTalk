@@ -1177,9 +1177,6 @@ function MainScreen({
             <button className="btn" data-guide="upload" onClick={uploadFile} disabled={uploading || offline}>
               {uploading ? '上传中…' : '上传'}
             </button>
-            <button className="ibtn" title="目录" onClick={() => setTreeOpen(true)} disabled={offline}>
-              <Icon name="folder" />
-            </button>
           </>
         )}
       </footer>
