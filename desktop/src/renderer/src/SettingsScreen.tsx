@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AppPreferences, PreferenceKey, SessionView } from '../../shared/types';
 import { Icon } from './Icons';
+import { ONBOARDING_STEP_COUNT } from './Onboarding';
 
 export default function SettingsScreen({
   session,
@@ -165,7 +166,7 @@ export default function SettingsScreen({
           <div className="setrow">
             <div className="grow">
               新手引导
-              <div className="sub2">重新查看 7 步功能介绍</div>
+              <div className="sub2">重新查看 {ONBOARDING_STEP_COUNT} 步功能介绍</div>
             </div>
             <button className="secondary small" onClick={onShowGuide}>查看</button>
           </div>

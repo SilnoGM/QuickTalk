@@ -20,8 +20,14 @@ const steps = [
     top: true
   },
   {
+    title: '批量选择',
+    body: '在素材区按住 Ctrl（Mac 为 ⌘）点选多个文件，或按住 Shift 连续选择；底部会出现「批量取用 / 仅复制 / 删除」。批量取用目前仅支持图片。',
+    selector: '[data-guide="content"]',
+    top: false
+  },
+  {
     title: '上传与管理',
-    body: '点「上传」选择文件；文件卡右键可以重命名、移动到其他文件夹或删除。底部还能新建文件夹。',
+    body: '点「上传素材」选择文件；文件卡右键可以重命名、移动到其他文件夹或删除。底部还能新建文件夹。',
     selector: '[data-guide="upload"]',
     top: false
   },
@@ -44,6 +50,8 @@ const steps = [
     top: false
   }
 ] as const;
+
+export const ONBOARDING_STEP_COUNT = steps.length;
 
 function rectFor(selector: string | null) {
   if (!selector) return null;
