@@ -68,6 +68,12 @@ const api: QuickTalkApi = {
   togglePanel: () => ipcRenderer.invoke('panel:toggle'),
   getPanelPinned: () => ipcRenderer.invoke('panel:pin-get'),
   setPanelPinned: (pinned) => ipcRenderer.invoke('panel:pin-set', pinned),
+  onOpenGuide: (listener) => {
+    const handler = () => listener();
+    ipcRenderer.on('onboarding:open', handler);
+    return () => ipcRenderer.removeListener('onboarding:open', handler);
+  },
+  consumeGuide: () => ipcRenderer.invoke('guide:consume'),
   windowDragStart: () => ipcRenderer.invoke('window:drag-start'),
   windowDragEnd: () => ipcRenderer.invoke('window:drag-end'),
   ballDragStart: (offset) => ipcRenderer.invoke('ball:drag-start', offset),

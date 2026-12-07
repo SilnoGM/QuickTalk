@@ -229,6 +229,8 @@ export type QuickTalkApi = {
   togglePanel: () => Promise<ApiResult<{ visible: boolean }>>;
   getPanelPinned: () => Promise<ApiResult<{ pinned: boolean }>>;
   setPanelPinned: (pinned: boolean) => Promise<ApiResult<{ pinned: boolean }>>;
+  onOpenGuide: (listener: () => void) => () => void;
+  consumeGuide: () => Promise<ApiResult<{ pending: boolean }>>;
   windowDragStart: () => Promise<ApiResult<true>>;
   windowDragEnd: () => Promise<ApiResult<true>>;
   ballDragStart: (offset: { offsetX: number; offsetY: number }) => Promise<ApiResult<true>>;

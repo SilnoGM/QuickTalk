@@ -1445,6 +1445,14 @@ export default function App() {
   }, [screen, session]);
 
   useEffect(() => {
+    const unsubscribe = window.quicktalk.onOpenGuide(() => setGuideOpen(true));
+    void window.quicktalk.consumeGuide().then((result) => {
+      if (result.ok && result.data.pending) setGuideOpen(true);
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
     let activePointer: number | null = null;
     let dragRegion: Element | null = null;
     let finishDrag: (() => void) | null = null;

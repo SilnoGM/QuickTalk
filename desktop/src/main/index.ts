@@ -28,6 +28,7 @@ let windowDragTimer: NodeJS.Timeout | null = null;
 let lastMainFocusAt = 0;
 let ballPressedAt = 0;
 let panelPinned = false;
+let guidePending = false;
 const ballSize = 64;
 
 function stopWindowDrag() {
@@ -265,6 +266,22 @@ async function toggleWindow() {
   await showWindow(true);
 }
 
+async function openGuide() {
+  guidePending = true;
+  await showWindow(false);
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const send = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send('onboarding:open');
+  };
+  if (mainWindow.webContents.isLoading()) {
+    mainWindow.webContents.once('did-finish-load', send);
+  } else {
+    send();
+    guidePending = false;
+  }
+}
+
 function createTray() {
   if (tray) return;
   const image = nativeImage.createFromPath(trayPath());
@@ -275,6 +292,7 @@ function createTray() {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: '打开面板', click: () => void showWindow(false) },
+      { label: '引导教程', click: () => void openGuide() },
       { type: 'separator' },
       {
         label: '退出 QuickTalk',
@@ -285,7 +303,10 @@ function createTray() {
       }
     ])
   );
-  tray.on('click', () => void showWindow(false));
+  if (process.platform === 'win32') {
+    // Windows 左键默认没有菜单，左键只弹出菜单，不直接显示面板。
+    tray.on('click', () => tray?.popUpContextMenu());
+  }
 }
 
 const preferenceKeys: PreferenceKey[] = [
@@ -376,7 +397,6 @@ app.whenReady().then(async () => {
   ipcMain.handle('panel:pin-get', async () => {
     return { ok: true, data: { pinned: panelPinned } };
   });
-
   ipcMain.handle('panel:pin-set', async (_event, pinned: boolean) => {
     if (typeof pinned !== 'boolean') {
       return { ok: false, error: { code: 'INVALID_PIN', message: '钉住状态不合法' } };
@@ -387,6 +407,12 @@ app.whenReady().then(async () => {
       else mainWindow.setAlwaysOnTop(false);
     }
     return { ok: true, data: { pinned: panelPinned } };
+  });
+
+  ipcMain.handle('guide:consume', async () => {
+    const pending = guidePending;
+    guidePending = false;
+    return { ok: true, data: { pending } };
   });
 
   ipcMain.handle('ball:drag-start', (_event, offset: { offsetX: number; offsetY: number }) => {
