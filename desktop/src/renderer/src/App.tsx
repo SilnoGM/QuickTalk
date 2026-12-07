@@ -4,6 +4,7 @@ import type {
   ApiResult,
   BrowseData,
   FileEntry,
+  FileUsage,
   SessionView,
   UploadBatchResult
 } from '../../shared/types';
@@ -32,6 +33,7 @@ type UploadRow = {
   status: 'waiting' | 'uploading' | 'done' | 'error';
   error?: string;
   retryable?: boolean;
+  percent?: number;
 };
 
 function Mark() {
@@ -336,6 +338,7 @@ function MainScreen({
   const [previewMessage, setPreviewMessage] = useState('');
   const [pasteTarget, setPasteTarget] = useState<{ name: string } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [fileUsage, setFileUsage] = useState<FileUsage | null>(null);
   const [offline, setOffline] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [anchorId, setAnchorId] = useState<string | null>(null);
@@ -364,6 +367,16 @@ function MainScreen({
       clearTimeout(timer);
     };
   }, [path, query, reloadKey, onLogout]);
+
+  useEffect(() => {
+    let active = true;
+    void window.quicktalk.getFileUsage().then((result) => {
+      if (active && result.ok) setFileUsage(result.data);
+    });
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
@@ -395,7 +408,8 @@ function MainScreen({
             name: progress.name,
             status: progress.status,
             error: progress.error,
-            retryable: progress.retryable
+            retryable: progress.retryable,
+            percent: progress.percent
           };
           return next;
         });
@@ -1183,7 +1197,11 @@ function MainScreen({
           <div className="uhead">
             <b>{uploadTitle}</b>
             <span className="space">
-              {session.root ? `配额 ${formatBytes(session.root.quota_bytes)}` : ''}
+              {fileUsage
+                ? `剩余空间 ${formatBytes(fileUsage.remaining_bytes)}`
+                : session.root
+                  ? `配额 ${formatBytes(session.root.quota_bytes)}`
+                  : ''}
             </span>
             <button
               className="ux"
@@ -1204,8 +1222,14 @@ function MainScreen({
                 ) : (
                   <div className="ubar">
                     <i
-                      className={row.status === 'uploading' ? 'indet' : ''}
-                      style={{ width: row.status === 'done' ? '100%' : '0%' }}
+                      style={{
+                        width:
+                          row.status === 'done'
+                            ? '100%'
+                            : row.status === 'uploading'
+                              ? `${row.percent ?? 0}%`
+                              : '0%'
+                      }}
                     />
                   </div>
                 )}
@@ -1213,7 +1237,7 @@ function MainScreen({
               {row.status === 'done' ? (
                 <span className="uok">✓</span>
               ) : row.status === 'uploading' ? (
-                <span className="upct">上传中</span>
+                <span className="upct">{row.percent != null ? `${row.percent}%` : '上传中'}</span>
               ) : row.status === 'error' ? (
                 row.retryable ? (
                   <button className="btn sm ghost" onClick={retryUpload} disabled={uploading}>

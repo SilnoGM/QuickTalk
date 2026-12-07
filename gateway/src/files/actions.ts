@@ -45,6 +45,20 @@ function currentUsage(db: AppDb, userId: string): number {
 export function registerFileActionRoutes(app: FastifyInstance, config: AppConfig, db: AppDb) {
   const authGuard = createAuthGuard(config, db);
 
+  app.get('/files/usage', { preHandler: authGuard() }, async (request) => {
+    const userId = request.auth!.user.id;
+    const root = db.select().from(userRoots).where(eq(userRoots.userId, userId)).get();
+    if (!root) {
+      throw new AppError(404, 'ROOT_NOT_FOUND', '尚未配置素材目录');
+    }
+    const used = currentUsage(db, userId);
+    return {
+      quota_bytes: root.quotaBytes,
+      used_bytes: used,
+      remaining_bytes: Math.max(0, root.quotaBytes - used)
+    };
+  });
+
   app.post('/files/upload', { preHandler: authGuard() }, async (request, reply) => {
     const query = uploadQuerySchema.parse(request.query);
     const userId = request.auth!.user.id;

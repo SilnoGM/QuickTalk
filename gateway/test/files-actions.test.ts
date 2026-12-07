@@ -63,6 +63,21 @@ describe('file index, thumbnail and actions', () => {
     expect(list.statusCode).toBe(200);
     expect((list.json() as { files: Array<{ id: string }> }).files.map((item) => item.id)).toContain(file.id);
 
+    const usage = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/files/usage',
+      headers: authHeader(token)
+    });
+    expect(usage.statusCode).toBe(200);
+    const usageBody = usage.json() as {
+      quota_bytes: number;
+      used_bytes: number;
+      remaining_bytes: number;
+    };
+    expect(usageBody.quota_bytes).toBeGreaterThan(0);
+    expect(usageBody.used_bytes).toBeGreaterThanOrEqual(png.length);
+    expect(usageBody.remaining_bytes).toBe(usageBody.quota_bytes - usageBody.used_bytes);
+
     const thumb = await ctx.app.inject({
       method: 'GET',
       url: `/api/v1/files/${file.id}/thumb`,

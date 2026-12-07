@@ -61,6 +61,7 @@ npm run seed
 - `PATCH /api/v1/folders`
 - `DELETE /api/v1/folders?path=`
 - `GET /api/v1/files?path=&q=`
+- `GET /api/v1/files/usage`
 - `GET /api/v1/files/:id/thumb`
 - `GET /api/v1/files/:id/preview`
 - `GET /api/v1/files/:id/content`

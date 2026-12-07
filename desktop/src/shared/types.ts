@@ -46,6 +46,12 @@ export type BrowseData = {
   files: FileEntry[];
 };
 
+export type FileUsage = {
+  quota_bytes: number;
+  used_bytes: number;
+  remaining_bytes: number;
+};
+
 export type ApiError = {
   code: string;
   message: string;
@@ -88,6 +94,9 @@ export type UploadProgress =
       status: 'uploading' | 'done' | 'error';
       error?: string;
       retryable?: boolean;
+      sent_bytes?: number;
+      total_bytes?: number;
+      percent?: number;
     }
   | {
       batchId: string;
@@ -155,6 +164,7 @@ export type QuickTalkApi = {
   changePassword: (input: ChangePasswordInput) => Promise<ApiResult<SessionView>>;
   logout: () => Promise<ApiResult<SessionView>>;
   listFiles: (path: string, query?: string) => Promise<ApiResult<BrowseData>>;
+  getFileUsage: () => Promise<ApiResult<FileUsage>>;
   getThumbnail: (fileId: string, version: string) => Promise<ApiResult<string>>;
   uploadFile: (directory: string) => Promise<ApiResult<UploadResult>>;
   uploadBatch: (directory: string) => Promise<ApiResult<UploadBatchResult>>;

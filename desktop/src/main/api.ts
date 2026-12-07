@@ -1,5 +1,6 @@
-import { openAsBlob } from 'node:fs';
-import { promises as fs } from 'node:fs';
+import { createReadStream, promises as fs } from 'node:fs';
+import { request as httpRequest, type ClientRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -12,6 +13,7 @@ import type {
   AppPreferences,
   BrowseData,
   FileEntry,
+  FileUsage,
   Phrase,
   PhraseFolder,
   PhraseInput,
@@ -264,10 +266,37 @@ async function authorizedBinary(route: string) {
   }
 }
 
+function writeChunk(request: ClientRequest, chunk: Buffer): Promise<void> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const cleanup = () => {
+      request.off('drain', onDrain);
+      request.off('error', onError);
+    };
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (error) reject(error);
+      else resolve();
+    };
+    const onDrain = () => finish();
+    const onError = (error: Error) => finish(error);
+    request.once('error', onError);
+    if (request.destroyed) {
+      finish(new Error('UPLOAD_ABORTED'));
+      return;
+    }
+    if (request.write(chunk)) finish();
+    else request.once('drain', onDrain);
+  });
+}
+
 async function uploadToGateway(
   filePath: string,
   directory: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onProgress?: (sentBytes: number, totalBytes: number) => void
 ): Promise<FileEntry> {
   const url = new URL(
     `/api/v1/files/upload?path=${encodeURIComponent(directory)}`,
@@ -278,56 +307,103 @@ async function uploadToGateway(
   }
   if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
 
-  let form: FormData;
+  let size = 0;
   try {
-    form = new FormData();
-    form.append('file', await openAsBlob(filePath), path.basename(filePath));
+    const stat = await fs.stat(filePath);
+    if (!stat.isFile()) throw new Error('not a file');
+    size = stat.size;
   } catch {
     throw new GatewayError('UPLOAD_FAILED', '无法读取本地文件', 0);
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5 * 60_000);
-  const abort = () => controller.abort();
-  if (signal) {
-    if (signal.aborted) controller.abort();
-    else signal.addEventListener('abort', abort, { once: true });
-  }
-
-  const cleanup = () => {
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', abort);
-  };
-  const abortError = () =>
-    signal?.aborted
-      ? new GatewayError('UPLOAD_CANCELLED', '已取消上传', 0)
-      : new GatewayError('UPLOAD_TIMEOUT', '上传超时，请重试', 0);
-
-  let response: Response;
+  const boundary = `----QuickTalk${randomUUID().replace(/-/g, '')}`;
+  const filename = path.basename(filePath).replace(/["\\\r\n]/g, '_');
+  const prefix = Buffer.from(
+    `--${boundary}\r\n` +
+      `Content-Disposition: form-data; name="file"; filename="${filename}"\r\n` +
+      'Content-Type: application/octet-stream\r\n\r\n',
+    'utf8'
+  );
+  const suffix = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8');
+  const transport = url.protocol === 'https:' ? httpsRequest : httpRequest;
+  let request: ClientRequest;
   try {
-    response = await fetch(url, {
+    request = transport(url, {
       method: 'POST',
-      headers: { authorization: `Bearer ${session.accessToken}` },
-      body: form,
-      redirect: 'error',
-      credentials: 'omit',
-      signal: controller.signal
+      headers: {
+        authorization: `Bearer ${session.accessToken}`,
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+        'content-length': prefix.length + size + suffix.length,
+        accept: 'application/json'
+      }
     });
   } catch {
-    cleanup();
-    if (controller.signal.aborted) throw abortError();
     throw new GatewayError('NETWORK_ERROR', '上传中断，请检查网络后重试', 0);
   }
 
+  let aborted = false;
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    request.destroy(new Error('UPLOAD_TIMEOUT'));
+  }, 5 * 60_000);
+  const abort = () => {
+    aborted = true;
+    request.destroy(new Error('UPLOAD_ABORTED'));
+  };
+  if (signal) {
+    if (signal.aborted) abort();
+    else signal.addEventListener('abort', abort, { once: true });
+  }
+
+  const responsePromise = new Promise<{ status: number; text: string }>((resolve, reject) => {
+    request.once('response', (response) => {
+      const chunks: Buffer[] = [];
+      let length = 0;
+      response.on('data', (chunk: Buffer | string) => {
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        if (length < 1_000_000) {
+          chunks.push(buffer);
+          length += buffer.length;
+        }
+      });
+      response.once('end', () => {
+        resolve({
+          status: response.statusCode ?? 0,
+          text: Buffer.concat(chunks).toString('utf8')
+        });
+      });
+      response.once('error', reject);
+    });
+    request.once('error', reject);
+  });
+  void responsePromise.catch(() => undefined);
+
   try {
-    const text = await response.text();
+    await writeChunk(request, prefix);
+    const stream = createReadStream(filePath);
+    let sent = 0;
+    for await (const chunk of stream) {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      await writeChunk(request, buffer);
+      sent += buffer.length;
+      try {
+        onProgress?.(sent, size);
+      } catch {
+        // 进度回调异常不能中断上传。
+      }
+    }
+    await writeChunk(request, suffix);
+    request.end();
+
+    const response = await responsePromise;
     let body: unknown = null;
     try {
-      body = text ? JSON.parse(text) : null;
+      body = response.text ? JSON.parse(response.text) : null;
     } catch {
       body = null;
     }
-    if (!response.ok) {
+    if (response.status < 200 || response.status >= 300) {
       const error = body as Partial<ApiError> | null;
       throw new GatewayError(
         error?.code ?? `HTTP_${response.status}`,
@@ -337,21 +413,33 @@ async function uploadToGateway(
     }
     return body as FileEntry;
   } catch (error) {
-    if (controller.signal.aborted) throw abortError();
+    request.destroy();
+    if (aborted || signal?.aborted) {
+      throw new GatewayError('UPLOAD_CANCELLED', '已取消上传', 0);
+    }
+    if (timedOut) {
+      throw new GatewayError('UPLOAD_TIMEOUT', '上传超时，请重试', 0);
+    }
     if (error instanceof GatewayError) throw error;
     throw new GatewayError('NETWORK_ERROR', '上传中断，请检查网络后重试', 0);
   } finally {
-    cleanup();
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
   }
 }
 
-async function authorizedUpload(filePath: string, directory: string, signal?: AbortSignal) {
+async function authorizedUpload(
+  filePath: string,
+  directory: string,
+  signal?: AbortSignal,
+  onProgress?: (sentBytes: number, totalBytes: number) => void
+) {
   if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
   try {
-    return await uploadToGateway(filePath, directory, signal);
+    return await uploadToGateway(filePath, directory, signal, onProgress);
   } catch (error) {
     if (error instanceof GatewayError && error.status === 401 && (await refreshSession())) {
-      return uploadToGateway(filePath, directory, signal);
+      return uploadToGateway(filePath, directory, signal, onProgress);
     }
     throw error;
   }
@@ -503,7 +591,29 @@ async function runUploadBatch(
       if (!uploadExtensions.has(path.extname(filePath).slice(1).toLowerCase())) {
         throw new GatewayError('UNSUPPORTED_TYPE', '不支持的文件类型', 415);
       }
-      const file = await authorizedUpload(filePath, directory, controller.signal);
+      let lastProgressAt = 0;
+      const file = await authorizedUpload(
+        filePath,
+        directory,
+        controller.signal,
+        (sentBytes, totalBytes) => {
+          const percent = totalBytes > 0 ? Math.min(100, Math.round((sentBytes / totalBytes) * 100)) : 0;
+          const now = Date.now();
+          if (sentBytes < totalBytes && now - lastProgressAt < 100) return;
+          lastProgressAt = now;
+          sendProgress(send, {
+            batchId,
+            phase: 'item',
+            total: filePaths.length,
+            index,
+            name,
+            status: 'uploading',
+            sent_bytes: sentBytes,
+            total_bytes: totalBytes,
+            percent
+          });
+        }
+      );
       results.push({ name, ok: true, file });
       sendProgress(send, {
         batchId,
@@ -511,7 +621,10 @@ async function runUploadBatch(
         total: filePaths.length,
         index,
         name,
-        status: 'done'
+        status: 'done',
+        sent_bytes: file.size_bytes,
+        total_bytes: file.size_bytes,
+        percent: 100
       });
     } catch (error) {
       const cancelled =
@@ -653,6 +766,14 @@ export function registerIpcHandlers() {
       if (typeof query === 'string' && query.trim()) params.set('q', query.trim());
       const data = await authorized<BrowseData>(`/api/v1/files?${params.toString()}`);
       return ok(data);
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('files:usage', async () => {
+    try {
+      return ok(await authorized<FileUsage>('/api/v1/files/usage'));
     } catch (error) {
       return fail(error);
     }

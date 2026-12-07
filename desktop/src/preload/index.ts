@@ -29,6 +29,7 @@ const api: QuickTalkApi = {
   changePassword: (input) => ipcRenderer.invoke('auth:change-password', input),
   logout: () => ipcRenderer.invoke('auth:logout'),
   listFiles: (path, query) => ipcRenderer.invoke('files:list', path, query),
+  getFileUsage: () => ipcRenderer.invoke('files:usage'),
   getThumbnail: (fileId, version) => ipcRenderer.invoke('files:thumb', fileId, version),
   uploadFile: (directory) => ipcRenderer.invoke('files:upload', directory),
   uploadBatch: (directory) => ipcRenderer.invoke('files:upload-batch', directory),
