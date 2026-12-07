@@ -9,6 +9,8 @@ export function fileDto(row: FileRow) {
     ext: row.ext,
     size_bytes: row.sizeBytes,
     mtime: row.mtime,
+    width: row.width,
+    height: row.height,
     thumb_status: row.thumbStatus
   };
 }

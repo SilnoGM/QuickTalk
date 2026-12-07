@@ -33,6 +33,8 @@ export type FileEntry = {
   ext: string;
   size_bytes: number;
   mtime: string;
+  width?: number | null;
+  height?: number | null;
   thumb_status: 'pending' | 'ready' | 'failed';
 };
 

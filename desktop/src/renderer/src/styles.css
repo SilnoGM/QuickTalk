@@ -3755,3 +3755,53 @@ html.ball-mode body {
   0% { transform: translateX(-120%); }
   100% { transform: translateX(330%); }
 }
+
+/* 预览缩放条（设计稿 05） */
+.pvimage {
+  transform-origin: center;
+  transition: transform 0.15s ease;
+}
+
+.zoombar {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.55);
+  color: #fff;
+  font-size: 11px;
+}
+
+.zoombar button {
+  min-width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.zoombar button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.zoombar button:disabled {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.zoombar .zoomval {
+  min-width: 42px;
+  font-size: 11px;
+  font-weight: 500;
+}

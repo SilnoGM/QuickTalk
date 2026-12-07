@@ -324,6 +324,7 @@ function MainScreen({
     loading: boolean;
     error: string;
   } | null>(null);
+  const [zoom, setZoom] = useState(100);
   const [move, setMove] = useState<{
     file: FileEntry;
     path: string;
@@ -670,10 +671,17 @@ function MainScreen({
     if (hasFileDrag(event)) void uploadDropped();
   }
 
+  function closePreview() {
+    setPreview(null);
+    setPreviewMessage('');
+    setZoom(100);
+  }
+
   async function openPreview(file: FileEntry) {
     if (file.kind !== 'image') return;
     setNotice('');
     setPreviewMessage('');
+    setZoom(100);
     setPasteTarget(null);
     void window.quicktalk.getPasteTarget().then((result) => {
       if (result.ok) setPasteTarget(result.data);
@@ -848,7 +856,10 @@ function MainScreen({
   useEffect(() => {
     if (!preview) return undefined;
     const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setPreview(null);
+      if (event.key === 'Escape') closePreview();
+      else if (event.key === '+' || event.key === '=') setZoom((value) => Math.min(200, value + 25));
+      else if (event.key === '-') setZoom((value) => Math.max(50, value - 25));
+      else if (event.key === '0') setZoom(100);
     };
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
@@ -1259,28 +1270,62 @@ function MainScreen({
       ) : null}
 
       {preview ? (
-        <div className="scrim" onClick={() => { setPreview(null); setPreviewMessage(''); }}>
+        <div className="scrim" onClick={closePreview}>
           <div className="card previewmodal" onClick={(event) => event.stopPropagation()}>
             <div className="pvimg">
               {preview.loading ? (
                 <span className="pvhint">正在加载预览…</span>
               ) : preview.src ? (
-                <img className="pvimage" src={preview.src} alt={preview.file.name} />
+                <img
+                  className="pvimage"
+                  src={preview.src}
+                  alt={preview.file.name}
+                  style={{ transform: `scale(${zoom / 100})` }}
+                />
               ) : (
                 <span className="pvhint">{preview.error || '无法预览'}</span>
               )}
-              <button
-                className="pvclose"
-                onClick={() => { setPreview(null); setPreviewMessage(''); }}
-                aria-label="关闭预览"
-              >
+              {preview.src ? (
+                <div className="zoombar" aria-label="预览缩放">
+                  <button
+                    type="button"
+                    onClick={() => setZoom((value) => Math.max(50, value - 25))}
+                    disabled={zoom <= 50}
+                    title="缩小"
+                  >
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    className="zoomval"
+                    onClick={() => setZoom(100)}
+                    title="恢复 100%"
+                  >
+                    {zoom}%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setZoom((value) => Math.min(200, value + 25))}
+                    disabled={zoom >= 200}
+                    title="放大"
+                  >
+                    +
+                  </button>
+                </div>
+              ) : null}
+              <button className="pvclose" onClick={closePreview} aria-label="关闭预览">
                 <Icon name="close" />
               </button>
             </div>
             <div className="pvinfo">
               <span className="pvname">{preview.file.name}</span>
               <span className="pvmeta">
-                {preview.file.ext.toUpperCase()} · {formatBytes(preview.file.size_bytes)}
+                {preview.file.ext.toUpperCase()}
+                {preview.file.width && preview.file.height
+                  ? ` · ${preview.file.width} × ${preview.file.height}`
+                  : ''}
+                {' · '}
+                {formatBytes(preview.file.size_bytes)}
               </span>
             </div>
             <div className="pvacts">

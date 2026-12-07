@@ -75,6 +75,20 @@ describe('file index, thumbnail and actions', () => {
     const thumbRow = ctx.client.db.select().from(files).where(eq(files.id, file.id)).get();
     expect(thumbRow).toMatchObject({ thumbStatus: 'ready', width: 8, height: 6 });
 
+    const listedAfterThumb = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/files',
+      headers: authHeader(token)
+    });
+    expect(listedAfterThumb.statusCode).toBe(200);
+    expect(
+      (
+        listedAfterThumb.json() as {
+          files: Array<{ id: string; width: number; height: number }>;
+        }
+      ).files.find((item) => item.id === file.id)
+    ).toMatchObject({ width: 8, height: 6 });
+
     const preview = await ctx.app.inject({
       method: 'GET',
       url: `/api/v1/files/${file.id}/preview`,
