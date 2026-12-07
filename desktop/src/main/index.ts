@@ -25,6 +25,7 @@ let windowDragOffset: { x: number; y: number } | null = null;
 let windowDragTimer: NodeJS.Timeout | null = null;
 let lastMainFocusAt = 0;
 let ballPressedAt = 0;
+let panelPinned = false;
 const ballSize = 64;
 
 function stopWindowDrag() {
@@ -81,6 +82,7 @@ function createWindow() {
   });
 
   mainWindow = window;
+  if (panelPinned) window.setAlwaysOnTop(true, 'floating');
   window.setResizable(false);
   window.setMaximizable(false);
   window.setFullScreenable(false);
@@ -92,7 +94,7 @@ function createWindow() {
     captureTimer = setTimeout(async () => {
       if (window.isFocused()) return;
       await captureForeground();
-      if (getPreferences().clickOutsideClose && !isCaptureSuppressed() && !quitting) {
+      if (getPreferences().clickOutsideClose && !panelPinned && !isCaptureSuppressed() && !quitting) {
         window.hide();
       }
     }, 250);
@@ -337,6 +339,22 @@ app.whenReady().then(async () => {
     await showWindow(true);
     ballPressedAt = 0;
     return { visible: true };
+  });
+
+  ipcMain.handle('panel:pin-get', async () => {
+    return { ok: true, data: { pinned: panelPinned } };
+  });
+
+  ipcMain.handle('panel:pin-set', async (_event, pinned: boolean) => {
+    if (typeof pinned !== 'boolean') {
+      return { ok: false, error: { code: 'INVALID_PIN', message: '钉住状态不合法' } };
+    }
+    panelPinned = pinned;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (panelPinned) mainWindow.setAlwaysOnTop(true, 'floating');
+      else mainWindow.setAlwaysOnTop(false);
+    }
+    return { ok: true, data: { pinned: panelPinned } };
   });
 
   ipcMain.handle('ball:drag-start', (_event, offset: { offsetX: number; offsetY: number }) => {

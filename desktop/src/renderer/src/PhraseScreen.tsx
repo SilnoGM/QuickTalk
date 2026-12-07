@@ -23,12 +23,16 @@ export default function PhraseScreen({
   session,
   onLogout,
   onShowFiles,
-  onOpenSettings
+  onOpenSettings,
+  pinned,
+  onTogglePin
 }: {
   session: SessionView;
   onLogout: () => void;
   onShowFiles: () => void;
   onOpenSettings: () => void;
+  pinned: boolean;
+  onTogglePin: () => void;
 }) {
   const prompt = usePrompt();
   const [phrases, setPhrases] = useState<Phrase[]>([]);
@@ -226,6 +230,14 @@ export default function PhraseScreen({
           <span className="net online"><i />在线</span>
         </div>
         <span className="wspacer" />
+        <button
+          className={`wbtn ${pinned ? 'on' : ''}`}
+          title={pinned ? '取消钉住' : '钉住窗口'}
+          aria-pressed={pinned}
+          onClick={onTogglePin}
+        >
+          <Icon name={pinned ? 'pin-filled' : 'pin'} />
+        </button>
         <button className="wbtn" title="设置" data-guide="settings" onClick={onOpenSettings}>
           <Icon name="sliders" />
         </button>

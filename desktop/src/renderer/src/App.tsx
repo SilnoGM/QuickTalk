@@ -326,6 +326,22 @@ function MainScreen({
   const [offline, setOffline] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [anchorId, setAnchorId] = useState<string | null>(null);
+  const [pinned, setPinned] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void window.quicktalk.getPanelPinned().then((result) => {
+      if (!cancelled && result.ok) setPinned(result.data.pinned);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function togglePinned() {
+    const result = await window.quicktalk.setPanelPinned(!pinned);
+    if (result.ok) setPinned(result.data.pinned);
+  }
 
   useEffect(() => {
     let active = true;
@@ -883,6 +899,8 @@ function MainScreen({
         onLogout={onLogout}
         onShowFiles={() => setShowPhrases(false)}
         onOpenSettings={onOpenSettings}
+        pinned={pinned}
+        onTogglePin={togglePinned}
       />
     );
   }
@@ -902,6 +920,14 @@ function MainScreen({
           <span className={`net ${netState}`}><i />{netLabel}</span>
         </div>
         <span className="wspacer" />
+        <button
+          className={`wbtn ${pinned ? 'on' : ''}`}
+          title={pinned ? '取消钉住' : '钉住窗口'}
+          aria-pressed={pinned}
+          onClick={() => void togglePinned()}
+        >
+          <Icon name={pinned ? 'pin-filled' : 'pin'} />
+        </button>
         <button className="wbtn" title="设置" data-guide="settings" onClick={onOpenSettings}>
           <Icon name="sliders" />
         </button>

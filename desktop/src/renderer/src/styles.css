@@ -1819,6 +1819,16 @@ html.ball-mode body {
   color: #475569;
 }
 
+.wbtn.on {
+  background: var(--qt-primary-50);
+  color: var(--qt-primary);
+}
+
+.wbtn.on:hover {
+  background: var(--qt-primary-100);
+  color: var(--qt-primary-700);
+}
+
 .wbtn .ico {
   width: 15px;
   height: 15px;

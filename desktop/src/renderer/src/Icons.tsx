@@ -6,6 +6,8 @@ type IconName =
   | 'filter'
   | 'sliders'
   | 'close'
+  | 'pin'
+  | 'pin-filled'
   | 'plus'
   | 'star'
   | 'chevron'
@@ -75,6 +77,25 @@ export function Icon({ name, className = 'ico' }: { name: IconName; className?: 
       return (
         <svg {...common}>
           <path d="m6 6 12 12M18 6 6 18" />
+        </svg>
+      );
+    case 'pin':
+      return (
+        <svg {...common}>
+          <path d="M9.2 4.2h5.6" />
+          <path d="M10.2 4.2v3.6L8.2 11h7.6l-2-3.2V4.2" />
+          <path d="M12 11v7.8" />
+        </svg>
+      );
+    case 'pin-filled':
+      return (
+        <svg {...common}>
+          <path d="M9.2 4.2h5.6" />
+          <path
+            d="M10.2 4.2v3.6L8.2 11h7.6l-2-3.2V4.2Z"
+            style={{ fill: 'currentColor', stroke: 'none' }}
+          />
+          <path d="M12 11v7.8" />
         </svg>
       );
     case 'plus':
