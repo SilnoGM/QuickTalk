@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import Mark from './BrandMark';
 
 export default function Ball() {
   const [dragging, setDragging] = useState(false);
@@ -41,29 +42,7 @@ export default function Ball() {
       onContextMenu={(event) => event.preventDefault()}
       title="QuickTalk-千树聊单助手"
     >
-      <svg viewBox="0 0 64 64" width="64" height="64" aria-label="QuickTalk">
-        <defs>
-          <linearGradient id="qtBall" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#3B82F6" />
-            <stop offset="1" stopColor="#2563EB" />
-          </linearGradient>
-        </defs>
-        <circle cx="32" cy="32" r="32" fill="url(#qtBall)" />
-        <path
-          d="M14.5 17.5h19a6 6 0 0 1 6 6v6a6 6 0 0 1-6 6H25l-5.5 4.6V35.5h-5a6 6 0 0 1-6-6v-6a6 6 0 0 1 6-6z"
-          fill="#FFFFFF"
-          opacity=".4"
-        />
-        <path
-          d="M30.5 26h15.5a5.5 5.5 0 0 1 5.5 5.5v5a5.5 5.5 0 0 1-5.5 5.5H39l-4.5 3.8V42h-4a5.5 5.5 0 0 1-5.5-5.5v-5A5.5 5.5 0 0 1 30.5 26z"
-          fill="#FFFFFF"
-        />
-        <g fill="#2563EB">
-          <circle cx="36.4" cy="34" r="1.4" />
-          <circle cx="41.4" cy="34" r="1.4" />
-          <circle cx="46.4" cy="34" r="1.4" />
-        </g>
-      </svg>
+      <Mark />
     </div>
   );
 }

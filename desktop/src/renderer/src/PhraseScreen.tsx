@@ -2,28 +2,13 @@ import { useEffect, useState } from 'react';
 import type { Phrase, PhraseFolder, SessionView } from '../../shared/types';
 import { usePrompt } from './PromptDialog';
 import { Icon } from './Icons';
+import Mark from './BrandMark';
 import PhraseFolderTree from './PhraseFolderTree';
 import {
   buildPhraseFolderTree,
   flattenPhraseFolders,
   phraseFolderAncestors
 } from './phraseFolders';
-
-function Mark() {
-  return (
-    <span className="mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24">
-        <path
-          d="M5.2 5.6h9.2a2.4 2.4 0 0 1 2.4 2.4v4.2a2.4 2.4 0 0 1-2.4 2.4H9.8l-3.4 2.6v-2.6H5.2a2.4 2.4 0 0 1-2.4-2.4V8a2.4 2.4 0 0 1 2.4-2.4Z"
-          fill="#fff"
-        />
-        <circle cx="7.8" cy="10.2" r="1" fill="#2563EB" />
-        <circle cx="10.5" cy="10.2" r="1" fill="#2563EB" />
-        <circle cx="13.2" cy="10.2" r="1" fill="#2563EB" />
-      </svg>
-    </span>
-  );
-}
 
 type EditorState = {
   id?: string;

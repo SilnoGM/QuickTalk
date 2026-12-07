@@ -14,6 +14,7 @@ import Onboarding from './Onboarding';
 import { PromptProvider, usePrompt } from './PromptDialog';
 import FolderTree from './FolderTree';
 import { Icon } from './Icons';
+import Mark from './BrandMark';
 
 type Screen = 'loading' | 'login' | 'change-password' | 'main';
 
@@ -35,23 +36,6 @@ type UploadRow = {
   retryable?: boolean;
   percent?: number;
 };
-
-function Mark() {
-  return (
-    <span className="mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24">
-        <path
-          d="M5.2 5.6h9.2a2.4 2.4 0 0 1 2.4 2.4v4.2a2.4 2.4 0 0 1-2.4 2.4H9.8l-3.4 2.6v-2.6H5.2a2.4 2.4 0 0 1-2.4-2.4V8a2.4 2.4 0 0 1 2.4-2.4Z"
-          fill="#fff"
-        />
-        <circle cx="7.8" cy="10.2" r="1" fill="#2563EB" />
-        <circle cx="10.5" cy="10.2" r="1" fill="#2563EB" />
-        <circle cx="13.2" cy="10.2" r="1" fill="#2563EB" />
-        <path d="M13.6 8.3h4.2a1.8 1.8 0 0 1 1.8 1.8v2.7a1.8 1.8 0 0 1-1.8 1.8h-.9v1.7l-2.3-1.7h-1a1.8 1.8 0 0 1-1.8-1.8v-.9" fill="#DBEAFE" />
-      </svg>
-    </span>
-  );
-}
 
 function FolderIcon() {
   return (
