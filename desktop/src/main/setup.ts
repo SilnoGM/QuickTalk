@@ -11,7 +11,12 @@ import {
   saveGatewayConfig
 } from './gatewayConfig.js';
 import { resetSessionForGatewayChange } from './api.js';
-import type { GatewayTestResult, SetupRunResult, SetupState } from '../shared/types.js';
+import type {
+  GatewayTestResult,
+  SetupHostsInput,
+  SetupRunResult,
+  SetupState
+} from '../shared/types.js';
 
 const runFile = promisify(execFile);
 
@@ -58,7 +63,26 @@ async function readRunResult(file: string): Promise<SetupRunResult | null> {
   }
 }
 
-async function runMacHostsSetup(script: string): Promise<SetupRunResult> {
+function validateHostsInput(input: SetupHostsInput) {
+  const domain = String(input?.domain ?? '').trim();
+  const ip = String(input?.ip ?? '').trim();
+  const port = Number(input?.port);
+  if (!/^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$/.test(domain)) {
+    throw new Error('域名格式不正确');
+  }
+  if (!/^([0-9]{1,3}\.){3}[0-9]{1,3}$/.test(ip)) {
+    throw new Error('NAS IP 格式不正确');
+  }
+  if (ip.split('.').some((part) => Number(part) > 255)) {
+    throw new Error('NAS IP 格式不正确');
+  }
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('端口必须在 1-65535 之间');
+  }
+  return { domain, ip, port };
+}
+
+async function runMacHostsSetup(script: string, input: SetupHostsInput): Promise<SetupRunResult> {
   const stamp = `${process.pid}-${Date.now()}`;
   const wrapper = path.join(app.getPath('temp'), `quicktalk-hosts-${stamp}.sh`);
   const resultFile = path.join(app.getPath('temp'), `quicktalk-hosts-${stamp}.log`);
@@ -69,11 +93,11 @@ async function runMacHostsSetup(script: string): Promise<SetupRunResult> {
     '--non-interactive',
     '--strict',
     '--domain',
-    shellQuote(SETUP_DEFAULTS.domain),
+    shellQuote(input.domain),
     '--ip',
-    shellQuote(SETUP_DEFAULTS.ip),
+    shellQuote(input.ip),
     '--port',
-    String(SETUP_DEFAULTS.port)
+    String(input.port)
   ].join(' ');
 
   await fs.writeFile(
@@ -104,13 +128,13 @@ async function runMacHostsSetup(script: string): Promise<SetupRunResult> {
   }
 }
 
-async function runWindowsHostsSetup(script: string): Promise<SetupRunResult> {
+async function runWindowsHostsSetup(script: string, input: SetupHostsInput): Promise<SetupRunResult> {
   const stamp = `${process.pid}-${Date.now()}`;
   const wrapper = path.join(app.getPath('temp'), `quicktalk-hosts-${stamp}.ps1`);
   const resultFile = path.join(app.getPath('temp'), `quicktalk-hosts-${stamp}.log`);
   const body = [
     `$ErrorActionPreference = 'Continue'`,
-    `& '${psQuote(script)}' -Domain '${psQuote(SETUP_DEFAULTS.domain)}' -Address '${psQuote(SETUP_DEFAULTS.ip)}' -Port ${SETUP_DEFAULTS.port} -NonInteractive -Strict *> '${psQuote(resultFile)}'`,
+    `& '${psQuote(script)}' -Domain '${psQuote(input.domain)}' -Address '${psQuote(input.ip)}' -Port ${input.port} -NonInteractive -Strict *> '${psQuote(resultFile)}'`,
     `"QT_EXIT:$LASTEXITCODE" | Out-File -LiteralPath '${psQuote(resultFile)}' -Append -Encoding UTF8`,
     `exit 0`
   ].join('\r\n');
@@ -143,15 +167,16 @@ async function runWindowsHostsSetup(script: string): Promise<SetupRunResult> {
   }
 }
 
-async function runHostsSetup(): Promise<SetupRunResult> {
+async function runHostsSetup(input: SetupHostsInput): Promise<SetupRunResult> {
+  const values = validateHostsInput(input);
   const script = scriptPath();
   try {
     await fs.access(script);
   } catch {
     return { ok: false, exitCode: null, output: `未找到 hosts 脚本：${script}` };
   }
-  if (process.platform === 'darwin') return runMacHostsSetup(script);
-  if (process.platform === 'win32') return runWindowsHostsSetup(script);
+  if (process.platform === 'darwin') return runMacHostsSetup(script, values);
+  if (process.platform === 'win32') return runWindowsHostsSetup(script, values);
   return { ok: false, exitCode: null, output: '当前平台不支持自动配置 hosts' };
 }
 
@@ -226,9 +251,9 @@ async function testGateway(address: string, port: number): Promise<GatewayTestRe
 export function registerSetupIpc() {
   ipcMain.handle('setup:get-state', async () => ok(setupState()));
 
-  ipcMain.handle('setup:run-hosts', async () => {
+  ipcMain.handle('setup:run-hosts', async (_event, input: SetupHostsInput) => {
     try {
-      return ok(await runHostsSetup());
+      return ok(await runHostsSetup(input));
     } catch (error) {
       return fail(error instanceof Error ? error.message : '执行 hosts 脚本失败');
     }

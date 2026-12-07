@@ -164,6 +164,12 @@ export type SetupDefaults = {
   port: number;
 };
 
+export type SetupHostsInput = {
+  domain: string;
+  ip: string;
+  port: number;
+};
+
 export type SetupState = {
   configured: boolean;
   setupCompleted: boolean;
@@ -193,7 +199,7 @@ export type AccessibilityStatus = {
 
 export type QuickTalkApi = {
   getSetupState: () => Promise<ApiResult<SetupState>>;
-  runHostsSetup: () => Promise<ApiResult<SetupRunResult>>;
+  runHostsSetup: (input: SetupHostsInput) => Promise<ApiResult<SetupRunResult>>;
   testGateway: (address: string, port: number) => Promise<ApiResult<GatewayTestResult>>;
   saveGateway: (address: string, port: number) => Promise<ApiResult<SetupState>>;
   completeSetup: () => Promise<ApiResult<SetupState>>;

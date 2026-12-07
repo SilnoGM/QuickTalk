@@ -3925,6 +3925,10 @@ html.ball-mode body {
   background: #f8fafc;
 }
 
+.setupfields .field:last-child {
+  margin-bottom: 14px;
+}
+
 .setupinfo > div {
   display: flex;
   align-items: center;

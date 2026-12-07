@@ -33,7 +33,8 @@ export default function SetupScreen({
   const [hostsRunning, setHostsRunning] = useState(false);
   const [hostsResult, setHostsResult] = useState<SetupRunResult | null>(null);
   const [hostsError, setHostsError] = useState('');
-  const [address, setAddress] = useState(savedGateway?.hostname ?? state.defaults.domain);
+  const [domain, setDomain] = useState(savedGateway?.hostname ?? state.defaults.domain);
+  const [ip, setIp] = useState(state.defaults.ip);
   const [port, setPort] = useState(savedGateway?.port || String(state.defaults.port));
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<GatewayTestResult | null>(null);
@@ -66,10 +67,27 @@ export default function SetupScreen({
   }, [current, accessibility.required, accessibility.trusted]);
 
   async function runHosts() {
+    const portNumber = Number(port);
+    if (
+      !domain.trim() ||
+      !ip.trim() ||
+      !Number.isInteger(portNumber) ||
+      portNumber < 1 ||
+      portNumber > 65535
+    ) {
+      setHostsError('请填写有效的域名、NAS IP 和 1-65535 端口');
+      setHostsResult(null);
+      return;
+    }
     setHostsRunning(true);
     setHostsError('');
     setHostsResult(null);
-    const result = await window.quicktalk.runHostsSetup();
+    setTestResult(null);
+    const result = await window.quicktalk.runHostsSetup({
+      domain: domain.trim(),
+      ip: ip.trim(),
+      port: portNumber
+    });
     setHostsRunning(false);
     if (!result.ok) {
       setHostsError(result.error.message);
@@ -80,15 +98,15 @@ export default function SetupScreen({
 
   async function testGateway() {
     const portNumber = Number(port);
-    if (!address.trim() || !Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) {
-      setGatewayError('请填写有效的访问地址和 1-65535 端口');
+    if (!domain.trim() || !Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) {
+      setGatewayError('请返回第 1 步填写有效的域名和端口');
       setTestResult(null);
       return;
     }
     setTesting(true);
     setGatewayError('');
     setTestResult(null);
-    const result = await window.quicktalk.testGateway(address.trim(), portNumber);
+    const result = await window.quicktalk.testGateway(domain.trim(), portNumber);
     setTesting(false);
     if (!result.ok) {
       setGatewayError(result.error.message);
@@ -100,12 +118,12 @@ export default function SetupScreen({
   async function saveAndContinue() {
     const portNumber = Number(port);
     if (!testResult?.ok) {
-      setGatewayError('请先测试连接');
+      setGatewayError('请先测试连接；失败时请返回第 1 步修改域名、IP 或端口');
       return;
     }
     setSaving(true);
     setGatewayError('');
-    const result = await window.quicktalk.saveGateway(address.trim(), portNumber);
+    const result = await window.quicktalk.saveGateway(domain.trim(), portNumber);
     setSaving(false);
     if (!result.ok) {
       setGatewayError(result.error.message);
@@ -185,13 +203,56 @@ export default function SetupScreen({
               QuickTalk 通过局域网域名连接 NAS。这一步会修改本机 hosts，并验证域名解析和端口连通性。
               需要管理员授权，脚本会自动备份原 hosts。
             </p>
-            <div className="setupinfo">
-              <div><span>域名</span><b>{state.defaults.domain}</b></div>
-              <div><span>NAS 地址</span><b>{state.defaults.ip}</b></div>
-              <div><span>端口</span><b>{state.defaults.port}</b></div>
+            <div className="setupfields">
+              <label className="field">
+                <span>域名</span>
+                <input
+                  value={domain}
+                  onChange={(event) => {
+                    setDomain(event.target.value);
+                    setHostsResult(null);
+                    setTestResult(null);
+                    setHostsError('');
+                    setGatewayError('');
+                  }}
+                  placeholder="quicktalk.qianshu.ltd"
+                  spellCheck={false}
+                />
+              </label>
+              <label className="field">
+                <span>端口</span>
+                <input
+                  value={port}
+                  onChange={(event) => {
+                    setPort(event.target.value);
+                    setHostsResult(null);
+                    setTestResult(null);
+                    setHostsError('');
+                    setGatewayError('');
+                  }}
+                  inputMode="numeric"
+                  placeholder="8443"
+                />
+              </label>
+              <label className="field">
+                <span>NAS IP</span>
+                <input
+                  value={ip}
+                  onChange={(event) => {
+                    setIp(event.target.value);
+                    setHostsResult(null);
+                    setTestResult(null);
+                    setHostsError('');
+                    setGatewayError('');
+                  }}
+                  placeholder="192.168.1.37"
+                  inputMode="numeric"
+                  spellCheck={false}
+                />
+              </label>
             </div>
             <button className="btn pri setupmainbtn" disabled={hostsRunning} onClick={() => void runHosts()}>
-              {hostsRunning ? '正在执行并验证…' : hostsResult?.ok ? '重新执行并验证' : '执行并验证'}
+              {hostsRunning ? '正在执行并检测…' : '执行并检测'}
             </button>
             {hostsError ? <div className="setupmsg error">{hostsError}</div> : null}
             {hostsResult ? (
@@ -209,43 +270,28 @@ export default function SetupScreen({
 
         {current === 'gateway' ? (
           <section className="setupcard">
-            <h2>填写 NAS 访问地址</h2>
-            <p>填写网关的 HTTPS 域名和端口，桌面端会从这里连接 NAS。保存后不再使用内置地址。</p>
-            <label className="field">
-              <span>访问地址</span>
-              <input
-                value={address}
-                onChange={(event) => {
-                  setAddress(event.target.value);
-                  setTestResult(null);
-                }}
-                placeholder="quicktalk.qianshu.ltd"
-                spellCheck={false}
-              />
-            </label>
-            <label className="field">
-              <span>端口</span>
-              <input
-                value={port}
-                onChange={(event) => {
-                  setPort(event.target.value);
-                  setTestResult(null);
-                }}
-                inputMode="numeric"
-                placeholder="8443"
-              />
-            </label>
-            {address.trim() !== state.defaults.domain ? (
-              <div className="setupmsg warn">
-                第 1 步的 hosts 映射针对 {state.defaults.domain}；修改域名后需要返回第 1 步重新执行。
-              </div>
-            ) : null}
+            <h2>NAS 连接信息</h2>
+            <p>
+              以下信息来自第 1 步。请确认无误后测试连接；如果连接失败，请返回第 1 步修改域名、IP 或端口，
+              重新执行并检测。
+            </p>
+            <div className="setupinfo">
+              <div><span>域名</span><b>{domain}</b></div>
+              <div><span>NAS IP</span><b>{ip}</b></div>
+              <div><span>端口</span><b>{port}</b></div>
+              <div><span>访问地址</span><b>https://{domain}:{port}</b></div>
+            </div>
             <button className="btn setupmainbtn" disabled={testing} onClick={() => void testGateway()}>
               {testing ? '正在测试连接…' : '测试连接'}
             </button>
             {gatewayError ? <div className="setupmsg error">{gatewayError}</div> : null}
             {testResult ? (
               <div className={`setupmsg ${testResult.ok ? 'ok' : 'error'}`}>{testResult.message}</div>
+            ) : null}
+            {testResult && !testResult.ok ? (
+              <div className="setupmsg warn">
+                连接失败，请返回第 1 步修改域名、IP 或端口后重新执行并检测。
+              </div>
             ) : null}
           </section>
         ) : null}

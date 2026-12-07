@@ -25,7 +25,7 @@ window.addEventListener(
 
 const api: QuickTalkApi = {
   getSetupState: () => ipcRenderer.invoke('setup:get-state'),
-  runHostsSetup: () => ipcRenderer.invoke('setup:run-hosts'),
+  runHostsSetup: (input) => ipcRenderer.invoke('setup:run-hosts', input),
   testGateway: (address, port) => ipcRenderer.invoke('setup:test-gateway', address, port),
   saveGateway: (address, port) => ipcRenderer.invoke('setup:save-gateway', address, port),
   completeSetup: () => ipcRenderer.invoke('setup:complete'),
