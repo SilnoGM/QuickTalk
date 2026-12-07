@@ -61,6 +61,7 @@ const api: QuickTalkApi = {
   ballDragEnd: () => ipcRenderer.invoke('ball:drag-end'),
   getPreferences: () => ipcRenderer.invoke('prefs:get'),
   setLaunchAtLogin: (enabled) => ipcRenderer.invoke('prefs:launch-at-login', enabled),
+  setPreference: (key, value) => ipcRenderer.invoke('prefs:set', key, value),
   listPhrases: (input) => ipcRenderer.invoke('phrases:list', input),
   listPhraseFolders: () => ipcRenderer.invoke('phrases:folders'),
   createPhraseFolder: (name, parentId) =>

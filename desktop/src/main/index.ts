@@ -2,7 +2,14 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen, Tray } from 'electron';
 import { registerIpcHandlers, restoreSession } from './api.js';
-import { captureForeground } from './paste.js';
+import { captureForeground, isCaptureSuppressed } from './paste.js';
+import {
+  getPreferences,
+  loadPreferences,
+  updatePreferences,
+  type LocalPreferences
+} from './preferences.js';
+import type { AppPreferences, PreferenceKey } from '../shared/types.js';
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -39,8 +46,12 @@ function createWindow() {
   let captureTimer: NodeJS.Timeout | null = null;
   window.on('blur', () => {
     if (captureTimer) clearTimeout(captureTimer);
-    captureTimer = setTimeout(() => {
-      if (!window.isFocused()) void captureForeground();
+    captureTimer = setTimeout(async () => {
+      if (window.isFocused()) return;
+      await captureForeground();
+      if (getPreferences().clickOutsideClose && !isCaptureSuppressed() && !quitting) {
+        window.hide();
+      }
     }, 250);
   });
   window.on('focus', () => {
@@ -180,6 +191,7 @@ async function toggleWindow() {
 }
 
 function createTray() {
+  if (tray) return;
   const image = nativeImage.createFromPath(trayPath());
   if (image.isEmpty()) return;
   if (process.platform === 'darwin') image.setTemplateImage(true);
@@ -201,13 +213,57 @@ function createTray() {
   tray.on('click', () => void showWindow(false));
 }
 
+const preferenceKeys: PreferenceKey[] = [
+  'showBall',
+  'showTray',
+  'autoPaste',
+  'clickOutsideClose'
+];
+
+function preferenceView(): AppPreferences {
+  return {
+    ...getPreferences(),
+    launchAtLogin: app.getLoginItemSettings().openAtLogin,
+    version: app.getVersion()
+  };
+}
+
+function applyPreference(key: PreferenceKey, value: boolean) {
+  if (key === 'showBall') {
+    if (value) {
+      void createBallWindow();
+    } else {
+      ballWindow?.destroy();
+      ballWindow = null;
+    }
+  }
+  if (key === 'showTray') {
+    if (value) createTray();
+    else {
+      tray?.destroy();
+      tray = null;
+    }
+  }
+}
+
 app.whenReady().then(async () => {
   app.setAppUserModelId('com.qianshu.quicktalk');
+  await loadPreferences();
   await restoreSession();
   registerIpcHandlers();
   createWindow();
-  await createBallWindow();
-  createTray();
+  if (getPreferences().showBall) await createBallWindow();
+  if (getPreferences().showTray) createTray();
+
+  ipcMain.handle('prefs:set', async (_event, key: PreferenceKey, value: boolean) => {
+    if (!preferenceKeys.includes(key) || typeof value !== 'boolean') {
+      return { ok: false, error: { code: 'INVALID_PREFERENCE', message: '设置项不合法' } };
+    }
+    const patch = { [key]: value } as Partial<LocalPreferences>;
+    const next = await updatePreferences(patch);
+    applyPreference(key, next[key]);
+    return { ok: true, data: preferenceView() };
+  });
 
   ipcMain.handle('panel:toggle', async () => {
     if (mainWindow?.isVisible() && mainWindow.isFocused()) {

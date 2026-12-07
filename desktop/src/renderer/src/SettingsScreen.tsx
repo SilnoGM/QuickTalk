@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { SessionView } from '../../shared/types';
+import type { AppPreferences, PreferenceKey, SessionView } from '../../shared/types';
 import { Icon } from './Icons';
 
 export default function SettingsScreen({
@@ -16,6 +16,10 @@ export default function SettingsScreen({
   onShowGuide: () => void;
 }) {
   const [launchAtLogin, setLaunchAtLogin] = useState(false);
+  const [showBall, setShowBall] = useState(true);
+  const [showTray, setShowTray] = useState(true);
+  const [autoPaste, setAutoPaste] = useState(true);
+  const [clickOutsideClose, setClickOutsideClose] = useState(false);
   const [version, setVersion] = useState('0.1.0');
   const [notice, setNotice] = useState('');
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -24,14 +28,22 @@ export default function SettingsScreen({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [saving, setSaving] = useState(false);
 
+  function applyPreferences(preferences: AppPreferences) {
+    setLaunchAtLogin(preferences.launchAtLogin);
+    setShowBall(preferences.showBall);
+    setShowTray(preferences.showTray);
+    setAutoPaste(preferences.autoPaste);
+    setClickOutsideClose(preferences.clickOutsideClose);
+    setVersion(preferences.version);
+  }
+
   useEffect(() => {
     void window.quicktalk.getPreferences().then((result) => {
       if (!result.ok) {
         setNotice(result.error.message);
         return;
       }
-      setLaunchAtLogin(result.data.launchAtLogin);
-      setVersion(result.data.version);
+      applyPreferences(result.data);
     });
   }, []);
 
@@ -42,8 +54,25 @@ export default function SettingsScreen({
       setNotice(result.error.message);
       return;
     }
-    setLaunchAtLogin(result.data.launchAtLogin);
+    applyPreferences(result.data);
     setNotice(next ? '已开启开机自启' : '已关闭开机自启');
+  }
+
+  async function togglePreference(key: PreferenceKey, label: string) {
+    const current = {
+      showBall,
+      showTray,
+      autoPaste,
+      clickOutsideClose
+    }[key];
+    const next = !current;
+    const result = await window.quicktalk.setPreference(key, next);
+    if (!result.ok) {
+      setNotice(result.error.message);
+      return;
+    }
+    applyPreferences(result.data);
+    setNotice(`${label}${next ? '已开启' : '已关闭'}`);
   }
 
   async function savePassword() {
@@ -102,8 +131,34 @@ export default function SettingsScreen({
           </div>
           <div className="setrow">
             <div className="grow">
+              显示悬浮球
+              <div className="sub2">关闭后可从托盘或 Alt+Space 打开面板</div>
+            </div>
+            <button
+              className={`toggle ${showBall ? 'on' : ''}`}
+              onClick={() => togglePreference('showBall', '悬浮球')}
+              aria-label="显示悬浮球"
+            >
+              <i />
+            </button>
+          </div>
+          <div className="setrow">
+            <div className="grow">
+              托盘图标
+              <div className="sub2">关闭后任务栏 / 菜单栏不显示 QuickTalk 图标</div>
+            </div>
+            <button
+              className={`toggle ${showTray ? 'on' : ''}`}
+              onClick={() => togglePreference('showTray', '托盘图标')}
+              aria-label="托盘图标"
+            >
+              <i />
+            </button>
+          </div>
+          <div className="setrow">
+            <div className="grow">
               关闭窗口时隐藏
-              <div className="sub2">应用留在托盘，Alt+Space 可再次打开</div>
+              <div className="sub2">应用保留在后台，Alt+Space 可再次打开</div>
             </div>
             <span className="settingtag">已开启</span>
           </div>
@@ -128,6 +183,36 @@ export default function SettingsScreen({
             <kbd>Ctrl</kbd>
             <kbd>Shift</kbd>
             <kbd>D</kbd>
+          </div>
+        </div>
+
+        <h5>粘贴行为</h5>
+        <div className="scard">
+          <div className="setrow">
+            <div className="grow">
+              自动粘贴到聊天窗口
+              <div className="sub2">关闭后只复制，失败时会提示手动粘贴</div>
+            </div>
+            <button
+              className={`toggle ${autoPaste ? 'on' : ''}`}
+              onClick={() => togglePreference('autoPaste', '自动粘贴')}
+              aria-label="自动粘贴到聊天窗口"
+            >
+              <i />
+            </button>
+          </div>
+          <div className="setrow">
+            <div className="grow">
+              点击面板外部关闭
+              <div className="sub2">点击其他窗口时自动收起面板</div>
+            </div>
+            <button
+              className={`toggle ${clickOutsideClose ? 'on' : ''}`}
+              onClick={() => togglePreference('clickOutsideClose', '点击外部关闭')}
+              aria-label="点击面板外部关闭"
+            >
+              <i />
+            </button>
           </div>
         </div>
 

@@ -141,7 +141,13 @@ export type PhraseInput = {
 export type AppPreferences = {
   launchAtLogin: boolean;
   version: string;
+  showBall: boolean;
+  showTray: boolean;
+  autoPaste: boolean;
+  clickOutsideClose: boolean;
 };
+
+export type PreferenceKey = 'showBall' | 'showTray' | 'autoPaste' | 'clickOutsideClose';
 
 export type QuickTalkApi = {
   getSession: () => Promise<ApiResult<SessionView>>;
@@ -168,6 +174,7 @@ export type QuickTalkApi = {
   ballDragEnd: () => Promise<ApiResult<{ x: number; y: number }>>;
   getPreferences: () => Promise<ApiResult<AppPreferences>>;
   setLaunchAtLogin: (enabled: boolean) => Promise<ApiResult<AppPreferences>>;
+  setPreference: (key: PreferenceKey, value: boolean) => Promise<ApiResult<AppPreferences>>;
   listPhrases: (input: {
     q?: string;
     folderId?: string;

@@ -5,9 +5,11 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { app, clipboard, ClipboardItem, dialog, ipcMain, safeStorage } from 'electron';
 import { describePasteTarget, restoreAndPaste, setCaptureSuppressed } from './paste.js';
+import { getPreferences } from './preferences.js';
 import type {
   ApiError,
   ApiResult,
+  AppPreferences,
   BrowseData,
   FileEntry,
   Phrase,
@@ -371,6 +373,14 @@ async function writeImageToClipboard(buffer: Buffer, contentType: string) {
   await clipboard.write([new ClipboardItem({ [type]: blob })]);
 }
 
+function preferenceView(): AppPreferences {
+  return {
+    ...getPreferences(),
+    launchAtLogin: app.getLoginItemSettings().openAtLogin,
+    version: app.getVersion()
+  };
+}
+
 function view(): SessionView {
   return {
     authenticated: Boolean(session),
@@ -706,16 +716,12 @@ export function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle('prefs:get', async () => {
-    const settings = app.getLoginItemSettings();
-    return ok({ launchAtLogin: settings.openAtLogin, version: app.getVersion() });
-  });
+  ipcMain.handle('prefs:get', async () => ok(preferenceView()));
 
   ipcMain.handle('prefs:launch-at-login', async (_event, enabled: boolean) => {
     try {
       app.setLoginItemSettings({ openAtLogin: Boolean(enabled) });
-      const settings = app.getLoginItemSettings();
-      return ok({ launchAtLogin: settings.openAtLogin, version: app.getVersion() });
+      return ok(preferenceView());
     } catch (error) {
       return fail(error);
     }
@@ -730,6 +736,10 @@ export function registerIpcHandlers() {
       }
       const image = await authorizedBinary(`/api/v1/files/${fileId}/content`);
       await writeImageToClipboard(image.buffer, image.contentType);
+      if (!getPreferences().autoPaste) {
+        await recordFileUse(fileId);
+        return ok({ copied: true as const, pasted: false, message: '自动粘贴已关闭' });
+      }
       const pasted = await restoreAndPaste();
       await recordFileUse(fileId);
       return ok({
@@ -851,6 +861,9 @@ export function registerIpcHandlers() {
         throw new GatewayError('INVALID_TEXT', '文本不合法', 400);
       }
       await clipboard.writeText(text);
+      if (!getPreferences().autoPaste) {
+        return ok({ copied: true as const, pasted: false, message: '自动粘贴已关闭' });
+      }
       const pasted = await restoreAndPaste();
       return ok({ copied: true as const, pasted: pasted.ok, message: pasted.ok ? undefined : pasted.error });
     } catch (error) {

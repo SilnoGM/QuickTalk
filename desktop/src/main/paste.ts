@@ -262,6 +262,10 @@ export function setCaptureSuppressed(value: boolean) {
   captureSuppressed = value;
 }
 
+export function isCaptureSuppressed() {
+  return captureSuppressed;
+}
+
 export async function captureForeground(): Promise<PasteTarget | null> {
   if (captureSuppressed) return target;
   try {
