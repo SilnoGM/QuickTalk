@@ -1,0 +1,298 @@
+import { app, ipcMain, shell, systemPreferences } from 'electron';
+import { execFile } from 'node:child_process';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import {
+  getGatewayUrl,
+  isSetupCompleted,
+  markSetupCompleted,
+  normalizeGatewayUrl,
+  saveGatewayConfig
+} from './gatewayConfig.js';
+import { resetSessionForGatewayChange } from './api.js';
+import type { GatewayTestResult, SetupRunResult, SetupState } from '../shared/types.js';
+
+const runFile = promisify(execFile);
+
+export const SETUP_DEFAULTS = {
+  domain: 'quicktalk.qianshu.ltd',
+  ip: '192.168.1.37',
+  port: 8443
+} as const;
+
+function ok<T>(data: T) {
+  return { ok: true as const, data };
+}
+
+function fail(message: string) {
+  return { ok: false as const, error: { code: 'SETUP_ERROR', message } };
+}
+
+function scriptPath() {
+  const root = app.isPackaged
+    ? path.join(process.resourcesPath, 'deploy')
+    : path.resolve(app.getAppPath(), '..', 'deploy');
+  return process.platform === 'win32'
+    ? path.join(root, 'windows', 'setup-hosts.ps1')
+    : path.join(root, 'macos', 'setup-hosts.sh');
+}
+
+function shellQuote(value: string) {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
+function psQuote(value: string) {
+  return value.replace(/'/g, "''");
+}
+
+async function readRunResult(file: string): Promise<SetupRunResult | null> {
+  try {
+    const text = await fs.readFile(file, 'utf8');
+    const match = [...text.matchAll(/QT_EXIT:(\d+)/g)].pop();
+    const exitCode = match ? Number(match[1]) : null;
+    const output = text.replace(/\r?\n?QT_EXIT:\d+\s*$/g, '').trim();
+    return { ok: exitCode === 0, exitCode, output };
+  } catch {
+    return null;
+  }
+}
+
+async function runMacHostsSetup(script: string): Promise<SetupRunResult> {
+  const stamp = `${process.pid}-${Date.now()}`;
+  const wrapper = path.join(app.getPath('temp'), `quicktalk-hosts-${stamp}.sh`);
+  const resultFile = path.join(app.getPath('temp'), `quicktalk-hosts-${stamp}.log`);
+  const command = [
+    '/bin/bash',
+    shellQuote(script),
+    '--install',
+    '--non-interactive',
+    '--strict',
+    '--domain',
+    shellQuote(SETUP_DEFAULTS.domain),
+    '--ip',
+    shellQuote(SETUP_DEFAULTS.ip),
+    '--port',
+    String(SETUP_DEFAULTS.port)
+  ].join(' ');
+
+  await fs.writeFile(
+    wrapper,
+    `#!/bin/bash\n${command} > ${shellQuote(resultFile)} 2>&1\ncode=$?\nprintf '\\nQT_EXIT:%s\\n' "$code" >> ${shellQuote(resultFile)}\nexit 0\n`,
+    { mode: 0o700 }
+  );
+
+  const appleScript = `do shell script "/bin/bash " & quoted form of ${JSON.stringify(wrapper)} with administrator privileges`;
+  try {
+    await runFile('osascript', ['-e', appleScript], { timeout: 120_000, maxBuffer: 2 * 1024 * 1024 });
+    const result = await readRunResult(resultFile);
+    return result ?? { ok: false, exitCode: null, output: '未读取到 hosts 脚本的执行结果' };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const result = await readRunResult(resultFile);
+    if (result) return { ...result, ok: false, output: result.output || detail };
+    return {
+      ok: false,
+      exitCode: null,
+      output: /user cancel/i.test(detail) ? '已取消管理员授权' : `执行 hosts 脚本失败：${detail}`
+    };
+  } finally {
+    await Promise.all([
+      fs.rm(wrapper, { force: true }).catch(() => undefined),
+      fs.rm(resultFile, { force: true }).catch(() => undefined)
+    ]);
+  }
+}
+
+async function runWindowsHostsSetup(script: string): Promise<SetupRunResult> {
+  const stamp = `${process.pid}-${Date.now()}`;
+  const wrapper = path.join(app.getPath('temp'), `quicktalk-hosts-${stamp}.ps1`);
+  const resultFile = path.join(app.getPath('temp'), `quicktalk-hosts-${stamp}.log`);
+  const body = [
+    `$ErrorActionPreference = 'Continue'`,
+    `& '${psQuote(script)}' -Domain '${psQuote(SETUP_DEFAULTS.domain)}' -Address '${psQuote(SETUP_DEFAULTS.ip)}' -Port ${SETUP_DEFAULTS.port} -NonInteractive -Strict *> '${psQuote(resultFile)}'`,
+    `"QT_EXIT:$LASTEXITCODE" | Out-File -LiteralPath '${psQuote(resultFile)}' -Append -Encoding UTF8`,
+    `exit 0`
+  ].join('\r\n');
+  await fs.writeFile(wrapper, body, 'utf8');
+
+  const launcher = [
+    `$p = Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -PassThru -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File','${psQuote(wrapper)}')`,
+    `if (-not $p) { exit 1 }`,
+    `exit $p.ExitCode`
+  ].join('; ');
+
+  try {
+    await runFile(
+      'powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', launcher],
+      { timeout: 120_000, maxBuffer: 2 * 1024 * 1024 }
+    );
+    const result = await readRunResult(resultFile);
+    return result ?? { ok: false, exitCode: null, output: '未读取到 hosts 脚本的执行结果' };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const result = await readRunResult(resultFile);
+    if (result) return { ...result, ok: false, output: result.output || detail };
+    return { ok: false, exitCode: null, output: `执行 hosts 脚本失败：${detail}` };
+  } finally {
+    await Promise.all([
+      fs.rm(wrapper, { force: true }).catch(() => undefined),
+      fs.rm(resultFile, { force: true }).catch(() => undefined)
+    ]);
+  }
+}
+
+async function runHostsSetup(): Promise<SetupRunResult> {
+  const script = scriptPath();
+  try {
+    await fs.access(script);
+  } catch {
+    return { ok: false, exitCode: null, output: `未找到 hosts 脚本：${script}` };
+  }
+  if (process.platform === 'darwin') return runMacHostsSetup(script);
+  if (process.platform === 'win32') return runWindowsHostsSetup(script);
+  return { ok: false, exitCode: null, output: '当前平台不支持自动配置 hosts' };
+}
+
+function accessibilityRequired() {
+  return process.platform === 'darwin';
+}
+
+function accessibilityTrusted() {
+  if (!accessibilityRequired()) return true;
+  return systemPreferences.isTrustedAccessibilityClient(false);
+}
+
+export function setupState(): SetupState {
+  const gatewayUrl = getGatewayUrl();
+  return {
+    configured: Boolean(gatewayUrl),
+    setupCompleted: isSetupCompleted(),
+    gatewayUrl,
+    platform: process.platform,
+    accessibilityRequired: accessibilityRequired(),
+    accessibilityTrusted: accessibilityTrusted(),
+    defaults: SETUP_DEFAULTS
+  };
+}
+
+function parseTarget(address: string, port: number) {
+  const host = address.trim();
+  if (!host || /[\s/\\]/.test(host)) throw new Error('访问地址格式不正确');
+  if (!/^[A-Za-z0-9.-]+$/.test(host) && !/^[0-9a-fA-F:]+$/.test(host)) {
+    throw new Error('访问地址只支持域名或 IP');
+  }
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('端口必须在 1-65535 之间');
+  }
+  return normalizeGatewayUrl(`https://${host}:${port}`);
+}
+
+async function testGateway(address: string, port: number): Promise<GatewayTestResult> {
+  let baseUrl: string;
+  try {
+    baseUrl = parseTarget(address, port);
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : '地址不合法' };
+  }
+
+  try {
+    const response = await fetch(new URL('/health', baseUrl), {
+      method: 'GET',
+      redirect: 'error',
+      signal: AbortSignal.timeout(8_000)
+    });
+    if (!response.ok) {
+      return { ok: false, status: response.status, message: `网关返回 HTTP ${response.status}` };
+    }
+    return { ok: true, status: response.status, message: '连接正常，证书校验通过' };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const code =
+      (error as { cause?: { code?: string } })?.cause?.code ??
+      (error as { code?: string })?.code ??
+      '';
+    if (/CERT|SELF_SIGNED|ALTNAME|UNABLE_TO_VERIFY/i.test(`${code} ${detail}`)) {
+      return { ok: false, message: 'TLS 证书校验失败，请确认使用与证书匹配的域名' };
+    }
+    if (/TIMEOUT|ABORT/i.test(`${code} ${detail}`)) {
+      return { ok: false, message: '连接超时，请检查 NAS、端口和局域网' };
+    }
+    return { ok: false, message: `无法连接网关：${detail}` };
+  }
+}
+
+export function registerSetupIpc() {
+  ipcMain.handle('setup:get-state', async () => ok(setupState()));
+
+  ipcMain.handle('setup:run-hosts', async () => {
+    try {
+      return ok(await runHostsSetup());
+    } catch (error) {
+      return fail(error instanceof Error ? error.message : '执行 hosts 脚本失败');
+    }
+  });
+
+  ipcMain.handle('setup:test-gateway', async (_event, address: string, port: number) => {
+    return ok(await testGateway(address, port));
+  });
+
+  ipcMain.handle('setup:save-gateway', async (_event, address: string, port: number) => {
+    try {
+      const baseUrl = parseTarget(address, port);
+      await saveGatewayConfig(baseUrl);
+      await resetSessionForGatewayChange();
+      return ok(setupState());
+    } catch (error) {
+      return fail(error instanceof Error ? error.message : '保存网关地址失败');
+    }
+  });
+
+  ipcMain.handle('setup:complete', async () => {
+    try {
+      if (!getGatewayUrl()) return fail('尚未配置网关地址');
+      if (accessibilityRequired() && !accessibilityTrusted()) {
+        return fail('请先授予辅助功能权限');
+      }
+      await markSetupCompleted();
+      return ok(setupState());
+    } catch (error) {
+      return fail(error instanceof Error ? error.message : '完成初始化失败');
+    }
+  });
+
+  ipcMain.handle('setup:accessibility-status', async () => {
+    return ok({
+      required: accessibilityRequired(),
+      trusted: accessibilityTrusted()
+    });
+  });
+
+  ipcMain.handle('setup:accessibility-request', async () => {
+    if (accessibilityRequired()) systemPreferences.isTrustedAccessibilityClient(true);
+    return ok({
+      required: accessibilityRequired(),
+      trusted: accessibilityTrusted()
+    });
+  });
+
+  ipcMain.handle('setup:open-accessibility-settings', async () => {
+    try {
+      if (process.platform === 'darwin') {
+        await shell.openExternal(
+          'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility'
+        );
+      }
+      return ok(true);
+    } catch (error) {
+      return fail(error instanceof Error ? error.message : '打开系统设置失败');
+    }
+  });
+
+  ipcMain.handle('setup:relaunch', async () => {
+    app.relaunch();
+    app.exit(0);
+    return ok(true);
+  });
+}

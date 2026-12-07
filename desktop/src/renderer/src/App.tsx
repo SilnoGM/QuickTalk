@@ -6,17 +6,19 @@ import type {
   FileEntry,
   FileUsage,
   SessionView,
+  SetupState,
   UploadBatchResult
 } from '../../shared/types';
 import PhraseScreen from './PhraseScreen';
 import SettingsScreen from './SettingsScreen';
 import Onboarding from './Onboarding';
+import SetupScreen from './SetupScreen';
 import { PromptProvider, usePrompt } from './PromptDialog';
 import FolderTree from './FolderTree';
 import { Icon } from './Icons';
 import Mark from './BrandMark';
 
-type Screen = 'loading' | 'login' | 'change-password' | 'main';
+type Screen = 'loading' | 'setup' | 'login' | 'change-password' | 'main';
 
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -1414,12 +1416,22 @@ export default function App() {
   const [fatal, setFatal] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [setupState, setSetupState] = useState<SetupState | null>(null);
 
   function applySession(next: SessionView) {
     setSession(next);
     if (!next.authenticated) setScreen('login');
     else if (next.mustChangePassword) setScreen('change-password');
     else setScreen('main');
+  }
+
+  async function loadSession() {
+    const result = await window.quicktalk.getSession();
+    if (result.ok) applySession(result.data);
+    else {
+      setFatal(result.error.message);
+      setScreen('login');
+    }
   }
 
   useEffect(() => {
@@ -1493,13 +1505,14 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    void window.quicktalk.getSession().then((result) => {
+    void window.quicktalk.getSetupState().then(async (result) => {
       if (!active) return;
-      if (result.ok) applySession(result.data);
-      else {
-        setFatal(result.error.message);
-        setScreen('login');
+      if (result.ok && !result.data.setupCompleted) {
+        setSetupState(result.data);
+        setScreen('setup');
+        return;
       }
+      await loadSession();
     });
     return () => {
       active = false;
@@ -1513,6 +1526,19 @@ export default function App() {
 
   if (screen === 'loading') {
     return <div className="loading">正在连接网关…</div>;
+  }
+
+  if (screen === 'setup' && setupState) {
+    return (
+      <SetupScreen
+        state={setupState}
+        onFinished={() => {
+          setSetupState(null);
+          setScreen('loading');
+          void loadSession();
+        }}
+      />
+    );
   }
 
   if (screen === 'login') {

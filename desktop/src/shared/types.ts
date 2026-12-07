@@ -158,7 +158,49 @@ export type AppPreferences = {
 
 export type PreferenceKey = 'showBall' | 'showTray' | 'autoPaste' | 'clickOutsideClose';
 
+export type SetupDefaults = {
+  domain: string;
+  ip: string;
+  port: number;
+};
+
+export type SetupState = {
+  configured: boolean;
+  setupCompleted: boolean;
+  gatewayUrl: string | null;
+  platform: string;
+  accessibilityRequired: boolean;
+  accessibilityTrusted: boolean;
+  defaults: SetupDefaults;
+};
+
+export type SetupRunResult = {
+  ok: boolean;
+  exitCode: number | null;
+  output: string;
+};
+
+export type GatewayTestResult = {
+  ok: boolean;
+  status?: number;
+  message: string;
+};
+
+export type AccessibilityStatus = {
+  required: boolean;
+  trusted: boolean;
+};
+
 export type QuickTalkApi = {
+  getSetupState: () => Promise<ApiResult<SetupState>>;
+  runHostsSetup: () => Promise<ApiResult<SetupRunResult>>;
+  testGateway: (address: string, port: number) => Promise<ApiResult<GatewayTestResult>>;
+  saveGateway: (address: string, port: number) => Promise<ApiResult<SetupState>>;
+  completeSetup: () => Promise<ApiResult<SetupState>>;
+  getAccessibilityStatus: () => Promise<ApiResult<AccessibilityStatus>>;
+  requestAccessibility: () => Promise<ApiResult<AccessibilityStatus>>;
+  openAccessibilitySettings: () => Promise<ApiResult<true>>;
+  relaunchApp: () => Promise<ApiResult<true>>;
   getSession: () => Promise<ApiResult<SessionView>>;
   login: (input: LoginInput) => Promise<ApiResult<SessionView>>;
   changePassword: (input: ChangePasswordInput) => Promise<ApiResult<SessionView>>;

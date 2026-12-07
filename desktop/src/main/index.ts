@@ -2,6 +2,8 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen, Tray } from 'electron';
 import { registerIpcHandlers, restoreSession } from './api.js';
+import { getGatewayUrl, loadGatewayConfig } from './gatewayConfig.js';
+import { registerSetupIpc } from './setup.js';
 import { captureForeground, isCaptureSuppressed } from './paste.js';
 import {
   getPreferences,
@@ -322,8 +324,10 @@ function applyPreference(key: PreferenceKey, value: boolean) {
 app.whenReady().then(async () => {
   app.setAppUserModelId('com.qianshu.quicktalk');
   await loadPreferences();
-  await restoreSession();
+  await loadGatewayConfig();
+  if (getGatewayUrl()) await restoreSession();
   registerIpcHandlers();
+  registerSetupIpc();
   createWindow();
   if (getPreferences().showBall) await createBallWindow();
   if (getPreferences().showTray) createTray();

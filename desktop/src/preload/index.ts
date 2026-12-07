@@ -24,6 +24,15 @@ window.addEventListener(
 );
 
 const api: QuickTalkApi = {
+  getSetupState: () => ipcRenderer.invoke('setup:get-state'),
+  runHostsSetup: () => ipcRenderer.invoke('setup:run-hosts'),
+  testGateway: (address, port) => ipcRenderer.invoke('setup:test-gateway', address, port),
+  saveGateway: (address, port) => ipcRenderer.invoke('setup:save-gateway', address, port),
+  completeSetup: () => ipcRenderer.invoke('setup:complete'),
+  getAccessibilityStatus: () => ipcRenderer.invoke('setup:accessibility-status'),
+  requestAccessibility: () => ipcRenderer.invoke('setup:accessibility-request'),
+  openAccessibilitySettings: () => ipcRenderer.invoke('setup:open-accessibility-settings'),
+  relaunchApp: () => ipcRenderer.invoke('setup:relaunch'),
   getSession: () => ipcRenderer.invoke('session:get'),
   login: (input) => ipcRenderer.invoke('auth:login', input),
   changePassword: (input) => ipcRenderer.invoke('auth:change-password', input),

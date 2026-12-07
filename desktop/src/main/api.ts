@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { app, clipboard, ClipboardItem, dialog, ipcMain, safeStorage } from 'electron';
 import { describePasteTarget, restoreAndPaste, setCaptureSuppressed } from './paste.js';
 import { getPreferences } from './preferences.js';
+import { getGatewayUrl } from './gatewayConfig.js';
 import type {
   ApiError,
   ApiResult,
@@ -24,31 +25,6 @@ import type {
   User,
   UserRoot
 } from '../shared/types.js';
-
-const productionGateway = 'https://quicktalk.qianshu.ltd:8443';
-const loopbackHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
-
-function resolveGatewayUrl(): string {
-  const configured = process.env.QT_GATEWAY_URL?.trim();
-  if (!configured) return productionGateway;
-
-  let url: URL;
-  try {
-    url = new URL(configured);
-  } catch {
-    throw new Error('QT_GATEWAY_URL 不是合法 URL');
-  }
-  if (url.username || url.password || url.search || url.hash) {
-    throw new Error('QT_GATEWAY_URL 不能包含凭据、查询参数或锚点');
-  }
-  if (url.origin === productionGateway) return productionGateway;
-  if (!app.isPackaged && url.protocol === 'http:' && loopbackHosts.has(url.hostname)) {
-    return url.origin;
-  }
-  throw new Error('QT_GATEWAY_URL 只允许生产地址或开发机回环地址');
-}
-
-const gatewayUrl = resolveGatewayUrl();
 
 type Session = {
   accessToken: string;
@@ -85,6 +61,12 @@ class GatewayError extends Error {
   ) {
     super(message);
   }
+}
+
+function requireGatewayUrl(): string {
+  const url = getGatewayUrl();
+  if (!url) throw new GatewayError('SETUP_REQUIRED', '尚未完成初始化', 0);
+  return url;
 }
 
 let session: Session | null = null;
@@ -135,8 +117,9 @@ async function request<T>(
   route: string,
   options: { method?: string; body?: unknown; token?: string } = {}
 ): Promise<T> {
-  const url = new URL(route, gatewayUrl);
-  if (url.origin !== gatewayUrl) {
+  const baseUrl = requireGatewayUrl();
+  const url = new URL(route, baseUrl);
+  if (url.origin !== baseUrl) {
     throw new GatewayError('BAD_GATEWAY_URL', '网关地址不匹配', 0);
   }
 
@@ -219,8 +202,9 @@ async function authorized<T>(
 }
 
 async function requestBinary(route: string, token: string) {
-  const url = new URL(route, gatewayUrl);
-  if (url.origin !== gatewayUrl) {
+  const baseUrl = requireGatewayUrl();
+  const url = new URL(route, baseUrl);
+  if (url.origin !== baseUrl) {
     throw new GatewayError('BAD_GATEWAY_URL', '网关地址不匹配', 0);
   }
   let response: Response;
@@ -298,11 +282,12 @@ async function uploadToGateway(
   signal?: AbortSignal,
   onProgress?: (sentBytes: number, totalBytes: number) => void
 ): Promise<FileEntry> {
+  const baseUrl = requireGatewayUrl();
   const url = new URL(
     `/api/v1/files/upload?path=${encodeURIComponent(directory)}`,
-    gatewayUrl
+    baseUrl
   );
-  if (url.origin !== gatewayUrl) {
+  if (url.origin !== baseUrl) {
     throw new GatewayError('BAD_GATEWAY_URL', '网关地址不匹配', 0);
   }
   if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
@@ -475,7 +460,7 @@ function view(): SessionView {
     user: session?.user ?? null,
     root: session?.root ?? null,
     mustChangePassword: session?.user.must_change_password ?? false,
-    gatewayUrl
+    gatewayUrl: getGatewayUrl() ?? ''
   };
 }
 
@@ -685,6 +670,13 @@ export async function restoreSession() {
   if (!(await refreshSession())) {
     session = null;
   }
+}
+
+export async function resetSessionForGatewayChange() {
+  session = null;
+  thumbnailCache.clear();
+  previewCache.clear();
+  await clearRefreshToken();
 }
 
 export function registerIpcHandlers() {
