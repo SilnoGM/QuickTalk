@@ -365,11 +365,10 @@ export default function PhraseScreen({
       </main>
 
       <footer className="actionbar">
+        <span className="barhint">共 {total} 条</span>
         <button className="btn" onClick={() => openEditor()}>
-          <Icon name="plus" />
           新建话术
         </button>
-        <span className="cnt">共 {total} 条</span>
       </footer>
 
       {selected ? (

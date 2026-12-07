@@ -1175,7 +1175,7 @@ function MainScreen({
           <>
             <span className="barhint">{query.trim() ? `搜索「${query.trim()}」` : '拖入文件即可上传'}</span>
             <button className="btn" data-guide="upload" onClick={uploadFile} disabled={uploading || offline}>
-              {uploading ? '上传中…' : '上传'}
+              {uploading ? '上传中…' : '上传素材'}
             </button>
           </>
         )}
