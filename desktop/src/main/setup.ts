@@ -86,9 +86,14 @@ async function runMacHostsSetup(script: string, input: SetupHostsInput): Promise
   const stamp = `${process.pid}-${Date.now()}`;
   const wrapper = path.join(app.getPath('temp'), `quicktalk-hosts-${stamp}.sh`);
   const resultFile = path.join(app.getPath('temp'), `quicktalk-hosts-${stamp}.log`);
+  const staged = path.join(app.getPath('temp'), `quicktalk-setup-hosts-${stamp}.sh`);
+  // 提权子进程可能因为 macOS TCC 无法读取用户目录（如 ~/Documents）下的脚本，
+  // 先复制到临时目录再执行。
+  await fs.copyFile(script, staged);
+  await fs.chmod(staged, 0o700);
   const command = [
     '/bin/bash',
-    shellQuote(script),
+    shellQuote(staged),
     '--install',
     '--non-interactive',
     '--strict',
@@ -123,7 +128,8 @@ async function runMacHostsSetup(script: string, input: SetupHostsInput): Promise
   } finally {
     await Promise.all([
       fs.rm(wrapper, { force: true }).catch(() => undefined),
-      fs.rm(resultFile, { force: true }).catch(() => undefined)
+      fs.rm(resultFile, { force: true }).catch(() => undefined),
+      fs.rm(staged, { force: true }).catch(() => undefined)
     ]);
   }
 }
