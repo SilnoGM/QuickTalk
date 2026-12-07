@@ -23,6 +23,8 @@ let quitting = false;
 let ballDragOffset: { offsetX: number; offsetY: number } | null = null;
 let windowDragOffset: { x: number; y: number } | null = null;
 let windowDragTimer: NodeJS.Timeout | null = null;
+let lastMainFocusAt = 0;
+let ballPressedAt = 0;
 const ballSize = 64;
 
 function stopWindowDrag() {
@@ -96,6 +98,7 @@ function createWindow() {
     }, 250);
   });
   window.on('focus', () => {
+    lastMainFocusAt = Date.now();
     if (captureTimer) {
       clearTimeout(captureTimer);
       captureTimer = null;
@@ -320,14 +323,24 @@ app.whenReady().then(async () => {
 
   ipcMain.handle('panel:toggle', async () => {
     if (mainWindow?.isVisible() && mainWindow.isFocused()) {
+      // 点击悬浮球时 macOS 会先激活应用并聚焦主面板；若聚焦发生在本次按下前后，
+      // 说明用户是想把后台面板带到前台，不能误判成“已打开，再点关闭”。
+      const raisedByThisClick =
+        lastMainFocusAt > 0 &&
+        ballPressedAt > 0 &&
+        Math.abs(lastMainFocusAt - ballPressedAt) < 400;
+      ballPressedAt = 0;
+      if (raisedByThisClick) return { visible: true };
       mainWindow.hide();
       return { visible: false };
     }
     await showWindow(true);
+    ballPressedAt = 0;
     return { visible: true };
   });
 
   ipcMain.handle('ball:drag-start', (_event, offset: { offsetX: number; offsetY: number }) => {
+    ballPressedAt = Date.now();
     ballDragOffset = offset;
     return true;
   });
