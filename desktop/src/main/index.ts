@@ -87,7 +87,10 @@ function createWindow() {
   window.setMaximizable(false);
   window.setFullScreenable(false);
   if (process.platform === 'darwin') window.setMovable(false);
-  window.once('ready-to-show', () => window.show());
+  window.once('ready-to-show', () => {
+    positionMainWindow();
+    window.show();
+  });
   let captureTimer: NodeJS.Timeout | null = null;
   window.on('blur', () => {
     if (captureTimer) clearTimeout(captureTimer);
@@ -209,6 +212,7 @@ async function createBallWindow() {
     });
   }
   ballWindow.once('ready-to-show', () => ballWindow?.showInactive());
+  if (mainWindow && !mainWindow.isDestroyed()) positionMainWindow();
 }
 
 function trayPath() {
@@ -220,11 +224,32 @@ function trayPath() {
     : path.join(base, 'trayTemplate.png');
 }
 
+function positionMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const display =
+    ballWindow && !ballWindow.isDestroyed()
+      ? screen.getDisplayMatching(ballWindow.getBounds())
+      : screen.getPrimaryDisplay();
+  const area = display.workArea;
+  const bounds = mainWindow.getBounds();
+  const margin = 24;
+  const ballBounds = ballWindow && !ballWindow.isDestroyed() ? ballWindow.getBounds() : null;
+  // 悬浮球常驻右侧时，面板右边缘停在球左侧 12px，避免球压住页面。
+  const preferredRight = ballBounds ? ballBounds.x - 12 : area.x + area.width - margin;
+  let x = preferredRight - bounds.width;
+  if (x < area.x) x = area.x + area.width - bounds.width - margin;
+  mainWindow.setPosition(
+    Math.max(area.x, x),
+    Math.max(area.y, area.y + Math.round((area.height - bounds.height) / 2))
+  );
+}
+
 async function showWindow(captureTarget = false) {
   // 必须先记录目标，再显示/聚焦面板；顺序反了会把 QuickTalk 记成目标。
   if (captureTarget) await captureForeground();
   if (!mainWindow || mainWindow.isDestroyed()) createWindow();
   if (!mainWindow) return;
+  positionMainWindow();
   mainWindow.show();
   mainWindow.focus();
   if (process.platform === 'darwin') app.focus({ steal: true });
@@ -332,7 +357,10 @@ app.whenReady().then(async () => {
         ballPressedAt > 0 &&
         Math.abs(lastMainFocusAt - ballPressedAt) < 400;
       ballPressedAt = 0;
-      if (raisedByThisClick) return { visible: true };
+      if (raisedByThisClick) {
+        positionMainWindow();
+        return { visible: true };
+      }
       mainWindow.hide();
       return { visible: false };
     }
