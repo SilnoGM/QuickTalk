@@ -29,6 +29,7 @@ function createWindow() {
     height: 640,
     useContentSize: true,
     resizable: false,
+    frame: false,
     show: false,
     title: 'QuickTalk-千树聊单助手',
     backgroundColor: '#EEF2F7',
