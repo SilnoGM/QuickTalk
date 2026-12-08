@@ -12,6 +12,7 @@ import { AppError } from '../errors.js';
 import { createAdminGuard } from './guard.js';
 import { hashPassword } from '../auth/password.js';
 import { assertInsideRoot, parseRelativePath } from '../files/paths.js';
+import { APP_VERSION } from '../version.js';
 
 const listUsersSchema = z.object({
   q: z.string().max(100).optional(),
@@ -722,7 +723,7 @@ export function registerAdminRoutes(app: FastifyInstance, config: AppConfig, db:
     }
 
     return {
-      version: '0.1.0',
+      version: APP_VERSION,
       node: process.version,
       uptime_seconds: Math.round(process.uptime()),
       disk,

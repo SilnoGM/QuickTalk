@@ -12,6 +12,7 @@ import { registerFileActionRoutes } from './files/actions.js';
 import { registerPhraseRoutes } from './phrases/routes.js';
 import { registerFolderActionRoutes } from './files/folder-actions.js';
 import { registerAdminRoutes } from './admin/routes.js';
+import { APP_VERSION } from './version.js';
 
 export type BuildAppOptions = {
   config: AppConfig;
@@ -26,7 +27,7 @@ export function buildApp({ config, db, logger = false }: BuildAppOptions) {
 
   app.get('/health', async () => ({
     status: 'ok',
-    version: '0.1.0',
+    version: APP_VERSION,
     time: new Date().toISOString()
   }));
 
