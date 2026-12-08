@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen, Tray } from 'electron';
-import { registerIpcHandlers, restoreSession } from './api.js';
+import { ensureDeviceId, registerIpcHandlers, restoreSession } from './api.js';
 import { getGatewayUrl, loadGatewayConfig } from './gatewayConfig.js';
 import { registerSetupIpc } from './setup.js';
 import { captureForeground, isCaptureSuppressed } from './paste.js';
@@ -346,6 +346,14 @@ app.whenReady().then(async () => {
   app.setAppUserModelId('com.qianshu.quicktalk');
   await loadPreferences();
   await loadGatewayConfig();
+  // 先于网关配置初始化：向导保存地址后会在同一进程内直接登录，
+  // 若等到 restoreSession 才生成，首次登录会带空 device_id。
+  try {
+    await ensureDeviceId();
+  } catch (error) {
+    // 不阻塞建窗；登录时会再次尝试并向前端返回错误。
+    console.error('init device id failed', error);
+  }
   if (getGatewayUrl()) await restoreSession();
   registerIpcHandlers();
   registerSetupIpc();

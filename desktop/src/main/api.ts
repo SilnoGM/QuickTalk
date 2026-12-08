@@ -91,6 +91,13 @@ async function loadDeviceId() {
   return value;
 }
 
+// 设备标识与网关配置无关：首次安装走初始化向导时也要先生成，
+// 否则向导结束后同一次进程内登录会提交空 device_id 被网关拒绝。
+export async function ensureDeviceId() {
+  if (!deviceId) deviceId = await loadDeviceId();
+  return deviceId;
+}
+
 async function saveRefreshToken(token: string) {
   if (!(await safeStorage.isAsyncEncryptionAvailable())) return;
   const encrypted = (await safeStorage.encryptStringAsync(token)).toString('base64');
@@ -655,7 +662,7 @@ function progressSender(event: Electron.IpcMainInvokeEvent) {
 }
 
 export async function restoreSession() {
-  deviceId = await loadDeviceId();
+  await ensureDeviceId();
   const refreshToken = await readRefreshToken();
   if (!refreshToken) return;
 
@@ -684,12 +691,13 @@ export function registerIpcHandlers() {
 
   ipcMain.handle('auth:login', async (_event, input: { username: string; password: string }) => {
     try {
+      const currentDeviceId = await ensureDeviceId();
       const result = await request<LoginResponse>('/api/v1/auth/login', {
         method: 'POST',
         body: {
           username: input.username.trim(),
           password: input.password,
-          device_id: deviceId,
+          device_id: currentDeviceId,
           device_name: os.hostname() || 'QuickTalk 设备',
           platform: process.platform === 'darwin' ? 'macos' : 'windows'
         }
