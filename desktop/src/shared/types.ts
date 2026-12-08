@@ -40,6 +40,13 @@ export type FileEntry = {
   thumb_status: 'pending' | 'ready' | 'failed';
 };
 
+export type DragInput = {
+  fileId: string;
+  version: string;
+  name: string;
+  size?: number;
+};
+
 export type BrowseData = {
   path: string;
   folders: FolderEntry[];
@@ -243,6 +250,8 @@ export type QuickTalkApi = {
   takeImage: (fileId: string) => Promise<
     ApiResult<{ copied: true; pasted: boolean; message?: string }>
   >;
+  dragFile: (input: DragInput) => Promise<ApiResult<{ started: true }>>;
+  prepareDrag: (input: DragInput) => Promise<ApiResult<{ ready: true }>>;
   getPasteTarget: () => Promise<ApiResult<{ name: string } | null>>;
   togglePanel: () => Promise<ApiResult<{ visible: boolean }>>;
   getPanelPinned: () => Promise<ApiResult<{ pinned: boolean }>>;

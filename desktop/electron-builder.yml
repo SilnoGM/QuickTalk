@@ -18,6 +18,9 @@ extraResources:
     to: helper
   - from: resources/tray
     to: tray
+  # 非图片素材拖拽时作为 startDrag 的默认拖拽图标。
+  - from: resources/icon.png
+    to: icon.png
   - from: ../deploy/macos
     to: deploy/macos
   - from: ../deploy/windows

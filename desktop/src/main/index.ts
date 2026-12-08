@@ -14,6 +14,7 @@ import {
 import { ensureDeviceId, registerIpcHandlers, restoreSession } from './api.js';
 import { getGatewayUrl, loadGatewayConfig } from './gatewayConfig.js';
 import { registerSetupIpc } from './setup.js';
+import { startDragCache, stopDragCache } from './dragCache.js';
 import {
   captureForeground,
   isCaptureSuppressed,
@@ -445,6 +446,8 @@ app.whenReady().then(async () => {
   registerSetupIpc();
   // 面板隐藏时用户切换前台没有 blur 事件，靠定时轮询补齐目标。
   startPasteTargetWatcher();
+  // 启动时清理上次中断留下的拖拽临时文件与过期缓存。
+  startDragCache();
   createWindow();
   if (getPreferences().showBall) await createBallWindow();
   if (getPreferences().showTray) createTray();
@@ -565,6 +568,7 @@ app.on('before-quit', () => {
 app.on('will-quit', () => {
   stopWindowDrag();
   stopPasteTargetWatcher();
+  stopDragCache();
   globalShortcut.unregisterAll();
   ballWindow?.destroy();
   ballWindow = null;

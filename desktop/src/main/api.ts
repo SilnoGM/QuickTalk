@@ -3,9 +3,25 @@ import { request as httpRequest, type ClientRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { randomUUID } from 'node:crypto';
-import { app, clipboard, ClipboardItem, dialog, ipcMain, safeStorage } from 'electron';
+import {
+  app,
+  clipboard,
+  ClipboardItem,
+  dialog,
+  ipcMain,
+  nativeImage,
+  safeStorage
+} from 'electron';
 import { describePasteTarget, restoreAndPaste, setCaptureSuppressed } from './paste.js';
+import {
+  ensureDragFile,
+  MAX_DRAG_BYTES,
+  pinDragFile,
+  startDragCache,
+  stopDragCache
+} from './dragCache.js';
 import { getPreferences } from './preferences.js';
 import { getGatewayUrl } from './gatewayConfig.js';
 import type {
@@ -252,6 +268,100 @@ async function authorizedBinary(route: string) {
   } catch (error) {
     if (error instanceof GatewayError && error.status === 401 && (await refreshSession())) {
       return requestBinary(route, session.accessToken);
+    }
+    throw error;
+  }
+}
+
+const DRAG_DOWNLOAD_IDLE_MS = 30_000;
+
+// 拖拽缓存要保存原文件，不能走 requestBinary 的 arrayBuffer，否则大视频会整份进内存。
+async function requestToFile(route: string, token: string, targetPath: string) {
+  const baseUrl = requireGatewayUrl();
+  const url = new URL(route, baseUrl);
+  if (url.origin !== baseUrl) {
+    throw new GatewayError('BAD_GATEWAY_URL', '网关地址不匹配', 0);
+  }
+
+  const controller = new AbortController();
+  let idleTimer: NodeJS.Timeout | null = null;
+  const resetIdle = () => {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => controller.abort(), DRAG_DOWNLOAD_IDLE_MS);
+  };
+  resetIdle();
+
+  try {
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        headers: { authorization: `Bearer ${token}` },
+        redirect: 'error',
+        credentials: 'omit',
+        signal: controller.signal
+      });
+    } catch {
+      throw new GatewayError('NETWORK_ERROR', '无法连接网关，请检查局域网或联系管理员', 0);
+    }
+
+    if (!response.ok) {
+      let code = `HTTP_${response.status}`;
+      let message = '下载文件失败';
+      try {
+        const body = (await response.json()) as Partial<ApiError>;
+        code = body.code ?? code;
+        message = body.message ?? message;
+      } catch {
+        // 非 JSON 错误响应
+      }
+      throw new GatewayError(code, message, response.status);
+    }
+
+    const body = response.body;
+    if (!body) throw new GatewayError('EMPTY_RESPONSE', '文件内容为空', 0);
+    const declared = Number(response.headers.get('content-length') ?? '0');
+    if (declared > MAX_DRAG_BYTES) {
+      throw new GatewayError('FILE_TOO_LARGE', '文件过大，暂不支持拖拽', 413);
+    }
+
+    const handle = await fs.open(targetPath, 'wx');
+    let received = 0;
+    try {
+      for await (const chunk of Readable.fromWeb(body as Parameters<typeof Readable.fromWeb>[0])) {
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
+        received += buffer.length;
+        if (received > MAX_DRAG_BYTES) {
+          throw new GatewayError('FILE_TOO_LARGE', '文件过大，暂不支持拖拽', 413);
+        }
+        await handle.write(buffer);
+        resetIdle();
+      }
+    } catch (error) {
+      if (error instanceof GatewayError) throw error;
+      if ((error as NodeJS.ErrnoException).code === 'ENOSPC') {
+        throw new GatewayError('DISK_FULL', '磁盘空间不足，无法准备拖拽文件', 0);
+      }
+      throw new GatewayError('DOWNLOAD_INTERRUPTED', '下载中断，请重试', 0);
+    } finally {
+      await handle.close();
+    }
+
+    if (declared > 0 && received !== declared) {
+      throw new GatewayError('INCOMPLETE_DOWNLOAD', '下载不完整，请重试', 0);
+    }
+    return received;
+  } finally {
+    if (idleTimer) clearTimeout(idleTimer);
+  }
+}
+
+async function authorizedDownloadTo(route: string, targetPath: string) {
+  if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
+  try {
+    return await requestToFile(route, session.accessToken, targetPath);
+  } catch (error) {
+    if (error instanceof GatewayError && error.status === 401 && (await refreshSession())) {
+      return requestToFile(route, session.accessToken, targetPath);
     }
     throw error;
   }
@@ -686,6 +796,67 @@ export async function resetSessionForGatewayChange() {
   await clearRefreshToken();
 }
 
+const dragFileIdPattern = /^[0-9a-f-]{36}$/i;
+
+function parseDragInput(input: unknown) {
+  const value = (input ?? {}) as {
+    fileId?: unknown;
+    version?: unknown;
+    name?: unknown;
+    size?: unknown;
+  };
+  if (typeof value.fileId !== 'string' || !dragFileIdPattern.test(value.fileId)) {
+    throw new GatewayError('INVALID_FILE_ID', '文件标识不合法', 400);
+  }
+  if (typeof value.version !== 'string' || !value.version || value.version.length > 64) {
+    throw new GatewayError('INVALID_FILE_VERSION', '文件版本不合法', 400);
+  }
+  if (typeof value.name !== 'string' || !value.name || value.name.length > 255) {
+    throw new GatewayError('INVALID_FILE_NAME', '文件名不合法', 400);
+  }
+  const size =
+    typeof value.size === 'number' && Number.isFinite(value.size) && value.size > 0
+      ? Math.floor(value.size)
+      : undefined;
+  return { fileId: value.fileId, version: value.version, name: value.name, size };
+}
+
+function dragIconPath() {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'icon.png')
+    : path.join(app.getAppPath(), 'resources', 'icon.png');
+}
+
+// 拖拽图标允许用原图，但限制源文件大小，避免为 100MP / 大视频解码整张位图。
+const DRAG_ICON_MAX_SOURCE_BYTES = 2 * 1024 * 1024;
+const dragIconExts = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp']);
+// 兜底 1×1 PNG：即使图标资源缺失也要保证 startDrag 的 icon 非空。
+const DRAG_FALLBACK_ICON = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64'
+);
+
+function fallbackDragIcon() {
+  const packaged = nativeImage.createFromPath(dragIconPath());
+  const image = packaged.isEmpty() ? nativeImage.createFromBuffer(DRAG_FALLBACK_ICON) : packaged;
+  return image.resize({ width: 96, height: 96 });
+}
+
+async function dragIcon(targetPath: string) {
+  // Electron 45 在 macOS 与 Windows 上都要求 startDrag 带非空 icon。
+  const ext = path.extname(targetPath).slice(1).toLowerCase();
+  if (!dragIconExts.has(ext)) return fallbackDragIcon();
+  const stat = await fs.stat(targetPath).catch(() => null);
+  if (!stat || stat.size > DRAG_ICON_MAX_SOURCE_BYTES) return fallbackDragIcon();
+  const image = nativeImage.createFromPath(targetPath);
+  return image.isEmpty() ? fallbackDragIcon() : image.resize({ width: 96, height: 96 });
+}
+
+function dragDownload(file: { fileId: string }) {
+  return (targetPath: string) =>
+    authorizedDownloadTo(`/api/v1/files/${file.fileId}/download`, targetPath).then(() => undefined);
+}
+
 export function registerIpcHandlers() {
   ipcMain.handle('session:get', async () => ok(view()));
 
@@ -818,6 +989,45 @@ export function registerIpcHandlers() {
       }
       previewCache.set(cacheKey, dataUrl);
       return ok(dataUrl);
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('files:drag-prepare', async (_event, input: unknown) => {
+    try {
+      const file = parseDragInput(input);
+      await ensureDragFile(file, dragDownload(file));
+      return ok({ ready: true as const });
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('files:drag', async (event, input: unknown) => {
+    try {
+      const file = parseDragInput(input);
+      const task = ensureDragFile(file, dragDownload(file));
+      // 超过 400ms 还没准备好就放弃本次拖拽；后台继续下载，下次拖拽直接命中缓存。
+      task.catch(() => undefined);
+      const timeout = new Promise<null>((resolve) => {
+        const timer = setTimeout(() => resolve(null), 400);
+        timer.unref();
+      });
+      const targetPath = await Promise.race([task, timeout]);
+      if (!targetPath) {
+        return fail(new GatewayError('DRAG_NOT_READY', '素材正在准备，请稍后再拖', 0));
+      }
+      if (event.sender.isDestroyed()) {
+        return fail(new GatewayError('WINDOW_CLOSED', '面板已关闭，拖拽已取消', 0));
+      }
+      pinDragFile(targetPath);
+      event.sender.startDrag({
+        file: targetPath,
+        files: [targetPath],
+        icon: await dragIcon(targetPath)
+      });
+      return ok({ started: true as const });
     } catch (error) {
       return fail(error);
     }

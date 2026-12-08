@@ -98,7 +98,7 @@ function FileThumb({ file, compact = false }: { file: FileEntry; compact?: boole
   if (file.kind === 'image' && src) {
     return (
       <span className={`thumb image ${compact ? 'compact' : ''}`}>
-        <img src={src} alt="" />
+        <img src={src} alt="" draggable={false} />
       </span>
     );
   }
@@ -345,6 +345,59 @@ function MainScreen({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [anchorId, setAnchorId] = useState<string | null>(null);
   const [pinned, setPinned] = useState(false);
+  const prefetchTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (prefetchTimer.current) window.clearTimeout(prefetchTimer.current);
+    };
+  }, []);
+
+  function dragInput(file: FileEntry) {
+    return {
+      fileId: file.id,
+      version: file.mtime,
+      name: file.name,
+      size: file.size_bytes
+    };
+  }
+
+  function prepareDragSoon(file: FileEntry) {
+    if (offline) return;
+    if (prefetchTimer.current) window.clearTimeout(prefetchTimer.current);
+    prefetchTimer.current = window.setTimeout(() => {
+      prefetchTimer.current = null;
+      // 大文件 hover 不预热，避免鼠标扫过列表就下载视频；按下时再预热。
+      if (file.size_bytes > 100 * 1024 * 1024) return;
+      void window.quicktalk.prepareDrag(dragInput(file));
+    }, 300);
+  }
+
+  function cancelPrepareDrag() {
+    if (prefetchTimer.current) {
+      window.clearTimeout(prefetchTimer.current);
+      prefetchTimer.current = null;
+    }
+  }
+
+  function prepareDragNow(file: FileEntry) {
+    if (offline) return;
+    cancelPrepareDrag();
+    void window.quicktalk.prepareDrag(dragInput(file));
+  }
+
+  function handleDragStart(event: DragEvent<HTMLElement>, file: FileEntry) {
+    // 阻止浏览器默认的网页图片拖拽，改由主进程生成真实文件的原生拖拽。
+    event.preventDefault();
+    cancelPrepareDrag();
+    if (offline) {
+      setNotice('当前离线，无法拖拽素材');
+      return;
+    }
+    void window.quicktalk.dragFile(dragInput(file)).then((result) => {
+      if (!result.ok) setNotice(result.error.message || '拖拽失败');
+    });
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -730,6 +783,8 @@ function MainScreen({
       if (result.ok) setPasteTarget(result.data);
     });
     setPreview({ file, src: null, loading: true, error: '' });
+    // 打开预览通常意味着接下来要取用或拖拽，顺手把原文件预热到缓存。
+    prepareDragNow(file);
     const result = await window.quicktalk.getPreview(file.id, file.mtime);
     setPreview((current) => {
       if (!current || current.file.id !== file.id) return current;
@@ -1134,6 +1189,13 @@ function MainScreen({
                     <figure
                       className={`thumbcard ${selectedIds.has(file.id) ? 'selected' : ''}`}
                       key={file.id}
+                      draggable
+                      onDragStart={(event) => handleDragStart(event, file)}
+                      onPointerEnter={() => prepareDragSoon(file)}
+                      onPointerLeave={cancelPrepareDrag}
+                      onPointerDown={(event) => {
+                        if (event.button === 0) prepareDragNow(file);
+                      }}
                       onClick={(event) => handleFileClick(event, file)}
                       onContextMenu={(event) => {
                         event.preventDefault();
@@ -1158,6 +1220,13 @@ function MainScreen({
                     <div
                       className={`lrow ${selectedIds.has(file.id) ? 'sel' : ''}`}
                       key={file.id}
+                      draggable
+                      onDragStart={(event) => handleDragStart(event, file)}
+                      onPointerEnter={() => prepareDragSoon(file)}
+                      onPointerLeave={cancelPrepareDrag}
+                      onPointerDown={(event) => {
+                        if (event.button === 0) prepareDragNow(file);
+                      }}
                       onClick={(event) => handleFileClick(event, file)}
                       onContextMenu={(event) => {
                         event.preventDefault();
@@ -1350,6 +1419,11 @@ function MainScreen({
                   className="pvimage"
                   src={preview.src}
                   alt={preview.file.name}
+                  draggable
+                  onDragStart={(event) => handleDragStart(event, preview.file)}
+                  onPointerDown={(event) => {
+                    if (event.button === 0) prepareDragNow(preview.file);
+                  }}
                   style={{ transform: `scale(${zoom / 100})` }}
                 />
               ) : (
