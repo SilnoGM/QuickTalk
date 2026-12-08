@@ -1,5 +1,6 @@
 #!/bin/bash
-# 在 Mac 上构建网关镜像（linux/amd64），导出为 tar.gz 供 NAS Docker 导入。
+# 在 Mac 上构建网关镜像（linux/amd64），导出为 tar 供 NAS Docker 导入。
+# 飞牛 Docker 的镜像导入不接受 .tar.gz，这里直接导出未压缩的 .tar。
 # 用法：
 #   bash deploy/release-gateway.sh              # 构建 + 校验 + 导出
 #   bash deploy/release-gateway.sh --skip-build # 跳过构建，只校验并导出已有镜像
@@ -98,8 +99,8 @@ echo
 
 echo "== 3/3 导出镜像 =="
 mkdir -p "$OUT_DIR"
-TARBALL="${OUT_DIR}/${IMAGE}-${VERSION}-linux-amd64.tar.gz"
-docker save "${IMAGE}:${VERSION}" | gzip > "$TARBALL"
+TARBALL="${OUT_DIR}/${IMAGE}-${VERSION}-linux-amd64.tar"
+docker save "${IMAGE}:${VERSION}" > "$TARBALL"
 
 SIZE="$(du -h "$TARBALL" | awk '{print $1}')"
 SHA256="$(shasum -a 256 "$TARBALL" | awk '{print $1}')"
@@ -110,20 +111,24 @@ echo "SHA256：${SHA256}"
 echo
 echo "== 接下来在 NAS 上操作 =="
 cat <<EOF
-1. 备份数据库：
-   cp /vol1/1000/QuickTalk/data/quicktalk.db \\
-      /vol1/1000/QuickTalk/data/quicktalk.db.bak-\$(date +%Y%m%d-%H%M)
+1. 备份数据库（活库用 sqlite backup，避免直接 cp 不一致）：
+   sudo docker exec quicktalk-gateway-102 node -e "require('better-sqlite3')('/data/quicktalk.db').backup('/data/quicktalk.db.bak-\$(date +%Y%m%d-%H%M)').then(()=>console.log('ok'))"
 2. 打开飞牛 Docker → 镜像 → 导入，选择：
    ${TARBALL}
-3. 编辑 Compose 项目（当前为 /vol1/1000/QuickTalkApp4/docker-compose.yml）：
+3. 编辑 Compose（当前项目 quicktalk-app5，/vol1/1000/QuickTalkApp5/docker-compose.yml）：
    - gateway 的 image 改为 ${IMAGE}:${VERSION}
+   - gateway 的 container_name 同步改成带版本后缀，便于区分与回滚
    - 删除 gateway 的 build 段，避免误触发远程重新构建
    - 确认 gateway 已设置 UPDATES_DIR: /updates，并挂载
      \${QT_ROOT}/updates:/updates:ro（桌面端应用内更新需要）
-4. 重新部署项目（等价于 docker compose up -d）。
+4. 用命令行重建 gateway：飞牛「启动」只执行 start，不会按新镜像重建容器。
+   sudo docker compose -p quicktalk-app5 -f /vol1/1000/QuickTalkApp5/docker-compose.yml up -d gateway2
+   若仍运行旧镜像，强制重建：
+   sudo docker compose -p quicktalk-app5 -f /vol1/1000/QuickTalkApp5/docker-compose.yml rm -sf gateway2
+   sudo docker compose -p quicktalk-app5 -f /vol1/1000/QuickTalkApp5/docker-compose.yml up -d gateway2
 5. 验证：
    curl -sk https://quicktalk.qianshu.ltd:8443/health
    预期包含 "version":"${VERSION}"；再打开 /admin/ 并登录抽查。
 
-回滚：把 image 改回上一个版本并重新部署，必要时恢复第 1 步的数据库备份。
+回滚：把 image 与 container_name 改回上一个版本并重新部署，必要时恢复第 1 步的数据库备份。
 EOF

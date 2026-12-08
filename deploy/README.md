@@ -123,18 +123,19 @@ docker build -f deploy/caddy/Dockerfile -t quicktalk-caddy:test .
 # 1. 改 gateway/package.json 与 admin/package.json 的版本号
 # 2. 构建、容器内校验、导出
 bash deploy/release-gateway.sh
-# 产物：~/QuickTalk-releases/quicktalk-gateway-<version>-linux-amd64.tar.gz
+# 产物：~/QuickTalk-releases/quicktalk-gateway-<version>-linux-amd64.tar
+# 注意：飞牛 Docker 的“镜像 → 导入”不接受 .tar.gz，脚本直接导出未压缩 .tar
 ```
 
 NAS 侧：
 
-1. 备份 `/vol1/1000/QuickTalk/data/quicktalk.db`；
-2. 飞牛 Docker → 镜像 → 导入 tar.gz；
-3. Compose 的 `image` 改为新版本，并删除 gateway 的 `build` 段；
-4. 重新部署，容器启动时自动迁移数据库；
-5. 验证 `/health` 版本号、`/admin/`、登录与素材取用。
+1. 备份数据库（活库用 sqlite backup）：`docker exec quicktalk-gateway-104 node -e "require('better-sqlite3')('/data/quicktalk.db').backup('/data/quicktalk.db.bak-<ts>')"`；
+2. 飞牛 Docker → 镜像 → 导入 `.tar`；
+3. Compose 的 `image` 改为新版本、`container_name` 加版本后缀，并删除 gateway 的 `build` 段；
+4. 用命令行重建：`docker compose -p quicktalk-app5 -f docker-compose.yml up -d gateway2`（飞牛「启动」只 start，不会换镜像）；改了内联 `configs` 时 Caddy 需 `--force-recreate`；
+5. 验证 `/health` 版本号、`/admin/`、`/api/v1/files/:id/download` 未授权返回 401。
 
-`--skip-build` 可跳过构建，只校验并导出已有镜像。回滚即把 `image` 改回旧版本并重新部署。
+`--skip-build` 可跳过构建，只校验并导出已有镜像。回滚即把 `image` 与 `container_name` 改回旧版本并重新部署，必要时恢复数据库备份。
 
 ### 桌面端应用内更新
 
@@ -185,10 +186,11 @@ Windows 安装包当前未签名，更新器已关闭发布者签名校验；首
 
 ## NAS 实机现状
 
-**当前运行（2026-12-08 起）**：项目 `quicktalk-app5`，`/vol1/1000/QuickTalkApp5/docker-compose.yml`，镜像 `quicktalk-gateway:1.0.2`，容器 `quicktalk-gateway-102`、`quicktalk-caddy-102`，网络 `quicktalk-app5_default`，端口 `192.168.1.37:8443`。`/health` 返回 1.0.2，`/admin/` 200。
+**当前运行（2026-12-08 17:30 起）**：项目 `quicktalk-app5`，`/vol1/1000/QuickTalkApp5/docker-compose.yml`，镜像 `quicktalk-gateway:1.0.4`，容器 `quicktalk-gateway-104`、`quicktalk-caddy-102`，网络 `quicktalk-app5_default`，端口 `192.168.1.37:8443`。`/health` 返回 1.0.4，`/admin/` 200，`/api/v1/files/:id/download` 未授权返回 401（路由已生效）。
 
 - 飞牛「启动」只 start 已有容器，不会按新 image 重建；换镜像必须删除旧容器或用新容器名部署。
-- 旧项目 `quicktalk-app4` 已停止并保留用于回滚。
+- Caddy 的 `reverse_proxy` 必须指向服务名 `gateway2:8787`，不要写死容器名，否则换容器名后会 502。修改 `configs` 内联内容后需要 `docker compose up -d --force-recreate caddy` 才会生效。
+- 旧项目 `quicktalk-app4` 已停止并保留用于回滚；1.0.2 容器 `quicktalk-gateway-102` 已被 1.0.4 替换。部署前备份：`quicktalk.db.bak-20261208-1718`、`docker-compose.yml.bak-20261208-1718`、`docker-compose.yml.bak-pre104-20261208-1724`。
 - `updates/` 已挂载并生效，6 个文件全部就位（`latest-mac.yml`、`latest.yml`、dmg、zip、exe、exe.blockmap），经网关访问均返回 200。
 
 以下为 1.0.0 首次部署记录：
@@ -205,7 +207,7 @@ NAS 远程构建注意：
 
 - Docker 远程 tar 构建上下文 + `dockerfile: 子路径` 会错误请求 `http://…/Dockerfile`，必须用 `build.dockerfile_inline`。
 - Docker Hub 不可直连，基础镜像使用 `docker.m.daocloud.io/library/node:24-bookworm-slim`；node-gyp 头文件用 `npm_config_disturl=https://npmmirror.com/mirrors/node`；npm 11.21 的 allowScripts 门禁需 `npm ci --dangerously-allow-all-scripts`；apt 建议换 `mirrors.aliyun.com`。
-- 构建包由 Mac 临时 HTTP 服务提供，构建完成后已停止；该方式仅用于 1.0.0 首次部署。2026-12-08 起后续更新改为「Mac 构建 amd64 镜像 → 导出 tar.gz → NAS 导入」，见上文「更新发版」。
+- 构建包由 Mac 临时 HTTP 服务提供，构建完成后已停止；该方式仅用于 1.0.0 首次部署。2026-12-08 起后续更新改为「Mac 构建 amd64 镜像 → 导出 tar → NAS 导入」，见上文「更新发版」。
 - 2026-12-08 重建使用 `quicktalk-src-20261208-1234.tar.gz`，镜像 tag 改为 `quicktalk-gateway:1.0.0`；网关 `/health` 与管理后台「系统状态」的版本号已改为读取 `package.json`，后续发版只需更新版本号。
 - Mac 的 `/etc/hosts` 已把 `quicktalk.qianshu.ltd` 指向 `192.168.1.37`；如另有代理/fake-IP，仍需为该域名配置直连规则。
 - 已用本地 HTTP→NAS HTTPS 回环代理完成桌面端跨机验证：`admin2/123456` 登录成功并进入强制改密页（未改密）；NAS 上因此登记了 1 台 macOS 测试设备。
