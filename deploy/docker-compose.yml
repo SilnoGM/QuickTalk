@@ -3,7 +3,7 @@ services:
     build:
       context: ..
       dockerfile: gateway/Dockerfile
-    image: quicktalk-gateway:0.1.0
+    image: quicktalk-gateway:1.0.0
     container_name: quicktalk-gateway
     restart: unless-stopped
     env_file:
@@ -35,7 +35,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/caddy/Dockerfile
-    image: quicktalk-caddy:0.1.0
+    image: quicktalk-caddy:1.0.0
     container_name: quicktalk-caddy
     restart: unless-stopped
     depends_on:

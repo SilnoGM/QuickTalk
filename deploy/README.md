@@ -118,20 +118,21 @@ docker build -f deploy/caddy/Dockerfile -t quicktalk-caddy:test .
 
 ## NAS 实机现状
 
-2026-12-06 在飞牛 NAS 上通过 Docker UI 创建项目 `quicktalk-app4`：
+2026-12-06 在飞牛 NAS 上通过 Docker UI 创建项目 `quicktalk-app4`，2026-12-08 重建为 1.0.0：
 
 - Compose 文件：`/vol1/1000/QuickTalkApp4/docker-compose.yml`
-- 网关镜像：`quicktalk-app4-gateway`；容器：`quicktalk-gateway`、`quicktalk-caddy`
+- 网关镜像：`quicktalk-gateway:1.0.0`（Compose 服务名 `gateway2`）；容器：`quicktalk-gateway`、`quicktalk-caddy`
 - 网络：`quicktalk-app4_default`；端口：`192.168.1.37:8443`
 - 数据卷仍为 `/vol1/1000/QuickTalk/{data,cache,users}`
-- 验证结果：`https://quicktalk.qianshu.ltd:8443/health` 返回 ok；`/admin/` 与静态资源 200；种子管理员登录成功并返回 `must_change_password=true`（改密前管理接口返回 `PASSWORD_CHANGE_REQUIRED`）。
+- 验证结果：`https://quicktalk.qianshu.ltd:8443/health` 返回 `{"status":"ok","version":"1.0.0"}`；`/admin/` 与静态资源 200；登录接口返回参数校验错误而非 404。2026-12-06 另已验证种子管理员登录成功并返回 `must_change_password=true`（改密前管理接口返回 `PASSWORD_CHANGE_REQUIRED`）。
 
 NAS 远程构建注意：
 
 - Docker 远程 tar 构建上下文 + `dockerfile: 子路径` 会错误请求 `http://…/Dockerfile`，必须用 `build.dockerfile_inline`。
 - Docker Hub 不可直连，基础镜像使用 `docker.m.daocloud.io/library/node:24-bookworm-slim`；node-gyp 头文件用 `npm_config_disturl=https://npmmirror.com/mirrors/node`；npm 11.21 的 allowScripts 门禁需 `npm ci --dangerously-allow-all-scripts`；apt 建议换 `mirrors.aliyun.com`。
 - 构建包由 Mac 临时 HTTP 服务提供，构建完成后已停止；后续重新构建需重新启动该服务或改用 NAS 本地源码目录。
-- Mac 当前把 `quicktalk.qianshu.ltd` 解析到公网/代理地址（198.18.0.243），长期使用仍需在 hosts 中把该域名指向 `192.168.1.37`。
+- 2026-12-08 重建使用 `quicktalk-src-20261208-1234.tar.gz`，镜像 tag 改为 `quicktalk-gateway:1.0.0`；网关 `/health` 与管理后台「系统状态」的版本号已改为读取 `package.json`，后续发版只需更新版本号。
+- Mac 的 `/etc/hosts` 已把 `quicktalk.qianshu.ltd` 指向 `192.168.1.37`；如另有代理/fake-IP，仍需为该域名配置直连规则。
 - 已用本地 HTTP→NAS HTTPS 回环代理完成桌面端跨机验证：`admin2/123456` 登录成功并进入强制改密页（未改密）；NAS 上因此登记了 1 台 macOS 测试设备。
 - 四个失败项目 `quicktalk`、`quicktalk-app`、`quicktalk-app2`、`quicktalk-app3` 已删除；列表只剩运行中的 `quicktalk-app4` 和已停止的旧项目 `quicktalk-caddy`，旧项目容器已改名 `quicktalk-caddy-legacy`，不要误启动。
 
