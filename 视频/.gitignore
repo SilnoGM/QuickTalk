@@ -1,0 +1,10 @@
+# 渲染产物
+renders/
+
+# 依赖
+node_modules/
+
+# 工具本地状态
+.hyperframes/
+.DS_Store
+*.log

@@ -1,0 +1,13 @@
+{
+  "name": "quicktalk-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx --yes hyperframes@0.10.21 preview",
+    "check": "npx --yes hyperframes@0.10.21 check",
+    "render": "npx --yes hyperframes@0.10.21 render",
+    "share": "npx --yes hyperframes@0.10.21 share",
+    "render:promo": "npx --yes hyperframes@0.10.21 render -c index.html -o renders/宣传片.mp4",
+    "render:tutorial": "npx --yes hyperframes@0.10.21 render -c compositions/tutorial.html -o renders/教学视频.mp4"
+  }
+}

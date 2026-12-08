@@ -1,0 +1,1995 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>QuickTalk 使用教学</title>
+    <link rel="stylesheet" href="../assets/qt-ui.css" />
+    <style>
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        font-family: "Noto Sans SC", sans-serif;
+      }
+      .bg-lesson {
+        background: radial-gradient(900px 600px at 88% 12%, rgba(37, 99, 235, 0.1), transparent 60%),
+          #f1f5f9;
+      }
+      .bg-lesson::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image: radial-gradient(rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+        background-size: 30px 30px;
+      }
+
+      /* 顶部与底部固定框 */
+      .lesson-top {
+        position: absolute;
+        left: 64px;
+        top: 40px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        z-index: 20;
+      }
+      .lesson-top .mark {
+        width: 34px;
+        height: 34px;
+        border-radius: 22%;
+        overflow: hidden;
+        background: linear-gradient(145deg, #3b82f6, #2563eb);
+      }
+      .lesson-top .mark svg {
+        width: 100%;
+        height: 100%;
+      }
+      .lesson-top b {
+        font-size: 19px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .lesson-top span {
+        font-size: 15px;
+        color: #64748b;
+      }
+      .dots {
+        position: absolute;
+        right: 64px;
+        top: 50px;
+        display: flex;
+        gap: 10px;
+        z-index: 20;
+      }
+      .dot {
+        width: 26px;
+        height: 4px;
+        border-radius: 999px;
+        background: #cbd5e1;
+      }
+      .dot.on {
+        background: #2563eb;
+      }
+      .capbar {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: 1920px;
+        height: 92px;
+        background: rgba(255, 255, 255, 0.94);
+        border-top: 1px solid #e2e8f0;
+        display: flex;
+        align-items: center;
+        padding: 0 64px;
+        z-index: 20;
+      }
+      .cap {
+        position: absolute;
+        left: 64px;
+        top: 26px;
+        font-size: 25px;
+        font-weight: 500;
+        color: #1e293b;
+        opacity: 0;
+      }
+      .cap.on {
+        opacity: 1;
+      }
+      .cap b {
+        color: #2563eb;
+        font-weight: 600;
+        margin-right: 10px;
+      }
+      .cap-no {
+        position: absolute;
+        right: 64px;
+        top: 30px;
+        font-size: 15px;
+        letter-spacing: 0.16em;
+        color: #94a3b8;
+      }
+
+      /* 左侧讲解栏 */
+      .side {
+        position: absolute;
+        left: 80px;
+        top: 150px;
+        width: 880px;
+      }
+      .side.compact {
+        top: 128px;
+      }
+      .side.compact .side-num {
+        font-size: 96px;
+      }
+      .side.compact .side-title {
+        font-size: 40px;
+        margin-top: 2px;
+      }
+      .side.compact .side-sub {
+        font-size: 20px;
+        margin-top: 10px;
+      }
+      .side.compact .steps {
+        margin-top: 26px;
+        gap: 12px;
+      }
+      .side.compact .step {
+        font-size: 24px;
+      }
+      .side.compact .tip {
+        display: none;
+      }
+      .side-num {
+        font-size: 150px;
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: -0.06em;
+        color: rgba(37, 99, 235, 0.12);
+      }
+      .side-title {
+        margin-top: 6px;
+        font-size: 48px;
+        font-weight: 600;
+        letter-spacing: -0.03em;
+        color: #0f172a;
+      }
+      .side-sub {
+        margin-top: 14px;
+        font-size: 22px;
+        color: #64748b;
+        line-height: 1.6;
+      }
+      .steps {
+        margin-top: 46px;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      .step {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        font-size: 26px;
+        line-height: 1.45;
+        color: #334155;
+      }
+      .step i {
+        flex: 0 0 30px;
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        background: #dbeafe;
+        color: #1d4ed8;
+        font-style: normal;
+        font-size: 15px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-top: 3px;
+      }
+      .step.on {
+        color: #0f172a;
+        font-weight: 600;
+      }
+      .step.on i {
+        background: #2563eb;
+        color: #fff;
+      }
+      .tip {
+        margin-top: 44px;
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        height: 56px;
+        padding: 0 22px;
+        border-radius: 12px;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 4px 10px -6px rgba(15, 23, 42, 0.25);
+        font-size: 20px;
+        color: #334155;
+      }
+      .tip svg {
+        width: 20px;
+        height: 20px;
+        color: #2563eb;
+      }
+      .tip kbd {
+        font-family: inherit;
+        font-size: 18px;
+        font-weight: 600;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        padding: 2px 8px;
+      }
+
+      /* 安装窗口 */
+      .inst {
+        position: absolute;
+        left: 1000px;
+        top: 228px;
+        width: 820px;
+        height: 470px;
+        background: #fff;
+        border-radius: 14px;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        box-shadow: 0 24px 48px -24px rgba(15, 23, 42, 0.45);
+        overflow: hidden;
+      }
+      .inst-bar {
+        height: 48px;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 18px;
+        font-size: 14px;
+        color: #64748b;
+      }
+      .inst-bar i {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        background: #e2e8f0;
+      }
+      .inst-body {
+        padding: 42px 54px;
+        display: flex;
+        gap: 34px;
+      }
+      .inst-icon {
+        width: 116px;
+        height: 116px;
+        border-radius: 22%;
+        overflow: hidden;
+        flex: 0 0 116px;
+        box-shadow: 0 12px 24px -16px rgba(37, 99, 235, 0.6);
+      }
+      .inst-icon svg {
+        width: 100%;
+        height: 100%;
+      }
+      .inst-main {
+        flex: 1;
+      }
+      .inst-main h3 {
+        font-size: 26px;
+        font-weight: 600;
+      }
+      .inst-main p {
+        margin-top: 10px;
+        font-size: 16px;
+        color: #64748b;
+      }
+      .bar {
+        margin-top: 30px;
+        height: 10px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        overflow: hidden;
+      }
+      .bar div {
+        height: 100%;
+        width: 0;
+        background: #2563eb;
+        border-radius: 999px;
+      }
+      .inst-state {
+        margin-top: 16px;
+        display: flex;
+        justify-content: space-between;
+        font-size: 15px;
+        color: #64748b;
+      }
+      .inst-done {
+        margin-top: 26px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 18px;
+        border-radius: 8px;
+        background: #dcfce7;
+        color: #15803d;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .inst-done svg {
+        width: 15px;
+        height: 15px;
+      }
+
+      /* 登录与改密卡片 */
+      .card {
+        position: absolute;
+        background: #fff;
+        border-radius: 16px;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        box-shadow: 0 24px 48px -24px rgba(15, 23, 42, 0.45);
+        padding: 36px 40px;
+      }
+      .login-card {
+        left: 1150px;
+        top: 186px;
+        width: 480px;
+      }
+      .card-brand {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+      }
+      .card-brand .mark {
+        width: 64px;
+        height: 64px;
+        border-radius: 22%;
+        overflow: hidden;
+        background: linear-gradient(145deg, #3b82f6, #2563eb);
+      }
+      .card-brand .mark svg {
+        width: 100%;
+        height: 100%;
+      }
+      .card-brand b {
+        font-size: 20px;
+        font-weight: 600;
+      }
+      .card-brand span {
+        font-size: 14px;
+        color: #64748b;
+        margin-top: -6px;
+      }
+      .fld {
+        margin-top: 22px;
+      }
+      .fld label {
+        display: block;
+        font-size: 14px;
+        font-weight: 500;
+        color: #334155;
+        margin-bottom: 8px;
+      }
+      .fld .box {
+        height: 46px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        padding: 0 14px;
+        font-size: 16px;
+        color: #0f172a;
+        letter-spacing: 0.02em;
+      }
+      .fld .box.mono {
+        letter-spacing: 0.28em;
+        font-size: 18px;
+      }
+      .dotp {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #0f172a;
+        opacity: 0;
+      }
+      .fld .box .ph {
+        color: #94a3b8;
+        letter-spacing: 0;
+        font-size: 15px;
+      }
+      .btn-pri {
+        margin-top: 30px;
+        height: 48px;
+        border-radius: 8px;
+        background: #2563eb;
+        color: #fff;
+        font-size: 16px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 10px -6px rgba(15, 23, 42, 0.25);
+      }
+      .login-hint {
+        margin-top: 16px;
+        text-align: center;
+        font-size: 13px;
+        color: #94a3b8;
+      }
+
+      .pwd-card {
+        left: 1140px;
+        top: 150px;
+        width: 500px;
+      }
+      .pwd-note {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 46px;
+        padding: 0 14px;
+        border-radius: 8px;
+        background: #fef3c7;
+        border: 1px solid #fde68a;
+        color: #92400e;
+        font-size: 14px;
+        font-weight: 500;
+        margin-bottom: 6px;
+      }
+      .pwd-note svg {
+        width: 16px;
+        height: 16px;
+        flex: 0 0 16px;
+      }
+      .rules {
+        margin-top: 14px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .rule {
+        font-size: 12px;
+        color: #64748b;
+        background: #f1f5f9;
+        border-radius: 999px;
+        padding: 4px 10px;
+      }
+      .rule.bad {
+        color: #b91c1c;
+        background: #fee2e2;
+        text-decoration: line-through;
+      }
+
+      /* 聊天输入框片段 */
+      .snip {
+        position: absolute;
+        left: 120px;
+        top: 660px;
+        width: 580px;
+        height: 300px;
+        background: #fff;
+        border-radius: 14px;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        box-shadow: 0 24px 48px -24px rgba(15, 23, 42, 0.45);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .snip-head {
+        height: 64px;
+        flex: 0 0 64px;
+        border-bottom: 1px solid #f1f5f9;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 20px;
+      }
+      .snip-head .av {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: #fef3c7;
+        color: #92400e;
+        font-size: 16px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .snip-head b {
+        font-size: 17px;
+        font-weight: 600;
+      }
+      .snip-head span {
+        font-size: 12px;
+        color: #0f7a36;
+        margin-left: 4px;
+      }
+      .snip-body {
+        flex: 1;
+        background: #f8fafc;
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+      }
+      .snip-msg {
+        align-self: flex-start;
+        max-width: 80%;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        border-top-left-radius: 4px;
+        padding: 11px 14px;
+        font-size: 17px;
+        color: #334155;
+      }
+      .snip-composer {
+        border-top: 1px solid #f1f5f9;
+        padding: 12px 16px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .snip-box {
+        flex: 1;
+        min-height: 52px;
+        border-radius: 10px;
+        background: #f1f5f9;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 4px 12px;
+        overflow: hidden;
+      }
+      .snip-box .ph {
+        font-size: 15px;
+        color: #64748b;
+      }
+      .snip-box .img {
+        width: 44px;
+        height: 44px;
+        border-radius: 6px;
+        overflow: hidden;
+        flex: 0 0 44px;
+      }
+      .snip-box .img svg {
+        width: 100%;
+        height: 100%;
+      }
+      .snip-box .txt {
+        font-size: 15px;
+        color: #1e293b;
+        line-height: 1.4;
+      }
+      .snip-send {
+        flex: 0 0 auto;
+        height: 40px;
+        padding: 0 16px;
+        border-radius: 8px;
+        background: #2563eb;
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+      }
+
+      /* 目录树浮层（面板内） */
+      .tree {
+        position: absolute;
+        right: 16px;
+        top: 92px;
+        width: 260px;
+        border-radius: 12px;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 12px 24px -16px rgba(15, 23, 42, 0.35);
+        padding: 8px;
+        z-index: 8;
+        opacity: 0;
+      }
+      .tree-path {
+        font-size: 12px;
+        color: #64748b;
+        padding: 4px 8px 8px;
+      }
+      .tnode {
+        height: 32px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 8px;
+        border-radius: 8px;
+        font-size: 13px;
+        color: #334155;
+      }
+      .tnode.on {
+        background: #eff6ff;
+        color: #1e40af;
+        font-weight: 600;
+      }
+      .tnode svg {
+        width: 16px;
+        height: 16px;
+        color: #64748b;
+      }
+      .tnode .ind {
+        width: 14px;
+      }
+
+      /* 区域高亮 */
+      .spot {
+        position: absolute;
+        border: 2px solid #2563eb;
+        border-radius: 12px;
+        background: rgba(37, 99, 235, 0.07);
+        opacity: 0;
+        z-index: 12;
+      }
+      .spot-label {
+        position: absolute;
+        left: auto;
+        right: calc(100% + 12px);
+        top: 50%;
+        transform: translateY(-50%);
+        height: 30px;
+        padding: 0 12px;
+        border-radius: 8px;
+        background: #2563eb;
+        color: #fff;
+        font-size: 15px;
+        font-weight: 600;
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+      }
+
+      /* 话术编辑页 */
+      .editor {
+        position: absolute;
+        inset: 0;
+        background: #fff;
+        z-index: 9;
+        display: flex;
+        flex-direction: column;
+        transform: translateX(480px);
+        opacity: 0;
+      }
+      .ed-bar {
+        height: 48px;
+        flex: 0 0 48px;
+        border-bottom: 1px solid #f1f5f9;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 16px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .ed-bar svg {
+        width: 18px;
+        height: 18px;
+        color: #475569;
+      }
+      .ed-body {
+        flex: 1;
+        padding: 18px 16px;
+      }
+      .ed-field {
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-size: 14px;
+        color: #0f172a;
+      }
+      .ed-area {
+        margin-top: 12px;
+        min-height: 132px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-size: 14px;
+        line-height: 1.7;
+        color: #0f172a;
+      }
+      .ed-hint {
+        margin-top: 10px;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 12px;
+        color: #64748b;
+      }
+      .ed-hint svg {
+        width: 14px;
+        height: 14px;
+        color: #2563eb;
+      }
+      .ed-actions {
+        height: 56px;
+        flex: 0 0 56px;
+        border-top: 1px solid #f1f5f9;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 0 16px;
+      }
+
+      /* 片头与片尾 */
+      .title-wrap {
+        position: absolute;
+        left: 140px;
+        top: 250px;
+      }
+      .title-big {
+        font-size: 96px;
+        font-weight: 700;
+        letter-spacing: -0.05em;
+        line-height: 1.1;
+      }
+      .title-sub {
+        margin-top: 22px;
+        font-size: 30px;
+        color: #475569;
+      }
+      .chips4 {
+        margin-top: 52px;
+        display: flex;
+        gap: 14px;
+      }
+      .chip4 {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 58px;
+        padding: 0 22px;
+        border-radius: 12px;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+        font-size: 20px;
+        color: #334155;
+      }
+      .chip4 b {
+        font-size: 14px;
+        color: #2563eb;
+        letter-spacing: 0.1em;
+      }
+      .recap {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .recap .mark {
+        width: 110px;
+        height: 110px;
+        border-radius: 22%;
+        overflow: hidden;
+        background: linear-gradient(145deg, #3b82f6, #2563eb);
+      }
+      .recap .mark svg {
+        width: 100%;
+        height: 100%;
+      }
+      .recap h2 {
+        margin-top: 24px;
+        font-size: 68px;
+        font-weight: 700;
+        letter-spacing: -0.04em;
+      }
+      .recap p {
+        margin-top: 16px;
+        font-size: 26px;
+        color: #475569;
+      }
+      .recap-line {
+        margin-top: 40px;
+        display: flex;
+        gap: 10px;
+      }
+      .recap-line span {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 48px;
+        padding: 0 18px;
+        border-radius: 999px;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        font-size: 18px;
+        color: #334155;
+      }
+      .recap-line svg {
+        width: 16px;
+        height: 16px;
+        color: #16a34a;
+      }
+
+      /* 首次启动初始化向导 */
+      .setupcard {
+        left: 1080px;
+        top: 140px;
+        width: 640px;
+        padding: 32px 36px 26px;
+      }
+      .setup-stepno {
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0.14em;
+        color: #94a3b8;
+      }
+      .setupcard h3 {
+        margin-top: 8px;
+        font-size: 24px;
+        font-weight: 600;
+      }
+      .setupcard > p {
+        margin-top: 10px;
+        font-size: 15px;
+        line-height: 1.65;
+        color: #64748b;
+      }
+      .setup-fields {
+        margin-top: 22px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px 18px;
+      }
+      .setup-fields .fld {
+        margin-top: 0;
+      }
+      .setup-fields .fld.full {
+        grid-column: 1 / -1;
+      }
+      .setup-rows {
+        margin-top: 20px;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .setup-row {
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 14px;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 14px;
+      }
+      .setup-row:last-child {
+        border-bottom: none;
+      }
+      .setup-row span {
+        color: #64748b;
+      }
+      .setup-row b {
+        font-weight: 600;
+        color: #0f172a;
+      }
+      .setup-run {
+        margin-top: 14px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px;
+        border-radius: 8px;
+        background: #eff6ff;
+        color: #1d4ed8;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .setup-ok {
+        margin-top: 14px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px;
+        border-radius: 8px;
+        background: #dcfce7;
+        color: #15803d;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .setup-ok svg {
+        width: 15px;
+        height: 15px;
+        flex: 0 0 15px;
+      }
+      .setup-status {
+        margin-top: 20px;
+        display: flex;
+        gap: 12px;
+        padding: 14px;
+        border-radius: 10px;
+        background: #fef3c7;
+        border: 1px solid #fde68a;
+      }
+      .setup-status.ok {
+        background: #dcfce7;
+        border-color: #bbf7d0;
+      }
+      .setup-status .ic {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: #d97706;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 24px;
+      }
+      .setup-status.ok .ic {
+        background: #16a34a;
+      }
+      .setup-status .ic svg {
+        width: 13px;
+        height: 13px;
+      }
+      .setup-status b {
+        display: block;
+        font-size: 15px;
+        color: #92400e;
+      }
+      .setup-status.ok b {
+        color: #15803d;
+      }
+      .setup-status span {
+        font-size: 13px;
+        color: #64748b;
+      }
+      .setup-btns {
+        margin-top: 16px;
+        display: flex;
+        gap: 10px;
+      }
+      .setup-btn {
+        height: 40px;
+        padding: 0 16px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        background: #fff;
+        color: #334155;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+      }
+      .setup-foot {
+        margin-top: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .setup-foot span {
+        font-size: 13px;
+        color: #94a3b8;
+      }
+      .setupcard .btn-pri,
+      .setupcard .setup-btn {
+        flex: 0 0 auto;
+        white-space: nowrap;
+      }
+      .setup-btns .btn-pri,
+      .setup-foot .btn-pri {
+        margin-top: 0;
+        height: 40px;
+        padding: 0 18px;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute; overflow: hidden" aria-hidden="true">
+      <defs>
+        <linearGradient id="qtGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#3B82F6" />
+          <stop offset="1" stop-color="#2563EB" />
+        </linearGradient>
+      </defs>
+      <symbol id="qt-mark" viewBox="0 0 64 64">
+        <rect width="64" height="64" rx="14" fill="url(#qtGrad)" />
+        <circle cx="22" cy="32" r="11.5" fill="none" stroke="#FFFFFF" stroke-width="6.2" />
+        <path d="M29.5 39.5 35.5 45.5" fill="none" stroke="#BFDBFE" stroke-width="6.2" stroke-linecap="round" />
+        <path d="M38.2 20.6h17" fill="none" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round" />
+        <path d="M46.7 20.6v22.8" fill="none" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round" />
+      </symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.7" cy="10.7" r="6.3"/><path d="M15.4 15.4 20 20"/></g></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3.8v4.6M9 14.8v5.4M15.4 3.8v2.4M15.4 12.4v7.8"/><circle cx="9" cy="11.6" r="2.3" fill="currentColor" stroke="none"/><circle cx="15.4" cy="9.4" r="2.3" fill="currentColor" stroke="none"/></g></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 6.6 17.4 17.4M17.4 6.6 6.6 17.4"/></g></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4A2.4 2.4 0 0 1 5.6 6h3.3l2.1 2.3h7.4a2.4 2.4 0 0 1 2.4 2.4v7.1a2.4 2.4 0 0 1-2.4 2.4H5.6a2.4 2.4 0 0 1-2.4-2.4z"/></g></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.6" y="3.6" width="7" height="7" rx="2"/><rect x="13.4" y="3.6" width="7" height="7" rx="2"/><rect x="3.6" y="13.4" width="7" height="7" rx="2"/><rect x="13.4" y="13.4" width="7" height="7" rx="2"/></g></symbol>
+      <symbol id="i-filter" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 5.2h16.8l-6.5 7.6v6l-3.8-2.2v-3.8z"/></g></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.8 2.5 5 5.5.8-4 3.9.95 5.5L12 16.4l-4.95 2.6.95-5.5-4-3.9 5.5-.8z"/></g></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M9 7.5v9l7.5-4.5z" fill="currentColor"/></symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9.2 6.5 5.5 5.5-5.5 5.5"/></g></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 6.8"/></g></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8.4" y="8.4" width="11.2" height="11.2" rx="2.6"/><path d="M15.6 8.4V6.4A2.4 2.4 0 0 0 13.2 4H6.4A2.4 2.4 0 0 0 4 6.4v6.8a2.4 2.4 0 0 0 2.4 2.4h2"/></g></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.6" y="10.4" width="14.8" height="9.6" rx="2.6"/><path d="M8 10.4V7.8a4 4 0 0 1 8 0v2.6"/></g></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.3"/><path d="M12 7.8V12l3 1.8"/></g></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="4.4" width="17.6" height="15.2" rx="3.2"/><circle cx="8.7" cy="9.7" r="1.5"/><path d="M4.6 17.4l4.2-4.2 2.6 2.6 3.5-3.5 4.7 4.7"/></g></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></g></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"/><path d="M12 11v5.4"/><circle cx="12" cy="7.7" r="1.05" fill="currentColor" stroke="none"/></g></symbol>
+      <symbol id="i-keyboard" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="6.4" width="18.8" height="11.2" rx="3"/><path d="M6.4 10h.01M9.8 10h.01M13.2 10h.01M16.6 10h.01M8 14h8"/></g></symbol>
+    </svg>
+
+    <div id="root" data-composition-id="tutorial" data-start="0" data-duration="237" data-width="1920" data-height="1080" data-fps="30">
+      <div class="scene clip bg-lesson" id="lesson-bg" data-start="0" data-duration="237" data-track-index="0"></div>
+
+      <!-- 片头 -->
+      <div class="scene clip" id="intro" data-start="0" data-duration="9" data-track-index="1">
+        <div class="title-wrap">
+          <div class="fx" id="in-kicker" style="font-size: 17px; font-weight: 600; letter-spacing: 0.2em; color: #2563eb; margin-bottom: 18px">
+            QUICKTALK · 使用教学
+          </div>
+          <div class="title-big fx" id="in-title">四分钟，<br />把素材和话术<br />送进聊天窗口。</div>
+          <div class="title-sub fx" id="in-sub">按顺序看一遍，跟着做一遍，就能上手。</div>
+          <div class="chips4">
+            <div class="chip4 fx" id="in-c1"><b>01</b>安装与登录</div>
+            <div class="chip4 fx" id="in-c2"><b>02</b>认识界面</div>
+            <div class="chip4 fx" id="in-c3"><b>03</b>取素材</div>
+            <div class="chip4 fx" id="in-c4"><b>04</b>快捷语</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 第 1 章 安装与登录 -->
+      <div class="scene clip" id="ch1" data-start="8.6" data-duration="80.4" data-track-index="2">
+        <!-- 安装器 -->
+        <div class="inst fx" id="instWin">
+          <div class="inst-bar"><i></i><i></i><i></i><span style="margin-left: 8px">QuickTalk-1.0.0 · 安装程序</span></div>
+          <div class="inst-body">
+            <div class="inst-icon"><svg><use href="#qt-mark" /></svg></div>
+            <div class="inst-main">
+              <h3>QuickTalk-千树聊单助手</h3>
+              <p>正在安装到「应用程序」，请稍候。</p>
+              <div class="bar"><div id="instBar"></div></div>
+              <div class="inst-state"><span id="instPct">0%</span><span>约 12 MB</span></div>
+              <div class="inst-done fx" id="instDone"><svg><use href="#i-check" /></svg>安装完成，启动 QuickTalk</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 登录 -->
+        <div class="card login-card fx" id="loginCard">
+          <div class="card-brand">
+            <span class="mark"><svg><use href="#qt-mark" /></svg></span>
+            <b>QuickTalk-千树聊单助手</b>
+            <span>用管理员分配的账号登录</span>
+          </div>
+          <div class="fld">
+            <label>用户名</label>
+            <div class="box" id="userBox">
+              <span class="ph" id="userPh">请输入用户名</span>
+              <span id="userTyped" style="display: flex">
+                <span id="userTyped0" style="opacity: 0">z</span><span id="userTyped1" style="opacity: 0">h</span><span id="userTyped2" style="opacity: 0">a</span><span id="userTyped3" style="opacity: 0">n</span><span id="userTyped4" style="opacity: 0">g</span><span id="userTyped5" style="opacity: 0">s</span><span id="userTyped6" style="opacity: 0">a</span><span id="userTyped7" style="opacity: 0">n</span>
+              </span>
+            </div>
+          </div>
+          <div class="fld">
+            <label>密码</label>
+            <div class="box mono" id="pwdBox">
+              <span class="ph" id="pwdPh">请输入密码</span>
+              <span id="pwdTyped" style="display: flex; gap: 6px">
+                <span id="pwdTyped0" class="dotp"></span><span id="pwdTyped1" class="dotp"></span><span id="pwdTyped2" class="dotp"></span><span id="pwdTyped3" class="dotp"></span><span id="pwdTyped4" class="dotp"></span><span id="pwdTyped5" class="dotp"></span><span id="pwdTyped6" class="dotp"></span><span id="pwdTyped7" class="dotp"></span>
+              </span>
+            </div>
+          </div>
+          <div class="btn-pri" id="loginBtn">登录</div>
+          <div class="login-hint">初始密码由管理员提供，首次登录须修改</div>
+        </div>
+
+        <!-- 强制改密 -->
+        <div class="card pwd-card fx" id="pwdCard">
+          <div class="card-brand" style="align-items: flex-start">
+            <b style="font-size: 22px">修改密码</b>
+            <span style="margin-top: 2px">首次登录需要设置自己的密码</span>
+          </div>
+          <div class="pwd-note" style="margin-top: 18px">
+            <svg><use href="#i-info" /></svg>请先修改初始密码 123456
+          </div>
+          <div class="fld">
+            <label>当前密码</label>
+            <div class="box mono"><span id="oldPwd"><span id="oldPwd0">•</span><span id="oldPwd1">•</span><span id="oldPwd2">•</span><span id="oldPwd3">•</span><span id="oldPwd4">•</span><span id="oldPwd5">•</span></span></div>
+          </div>
+          <div class="fld">
+            <label>新密码</label>
+            <div class="box mono"><span id="newPwd"><span id="newPwd0">•</span><span id="newPwd1">•</span><span id="newPwd2">•</span><span id="newPwd3">•</span><span id="newPwd4">•</span><span id="newPwd5">•</span><span id="newPwd6">•</span><span id="newPwd7">•</span></span></div>
+          </div>
+          <div class="fld">
+            <label>确认新密码</label>
+            <div class="box mono"><span id="newPwd2"><span id="newPwd20">•</span><span id="newPwd21">•</span><span id="newPwd22">•</span><span id="newPwd23">•</span><span id="newPwd24">•</span><span id="newPwd25">•</span><span id="newPwd26">•</span><span id="newPwd27">•</span></span></div>
+          </div>
+          <div class="rules">
+            <span class="rule">至少 8 位</span>
+            <span class="rule bad">不能是 123456</span>
+            <span class="rule">不能与用户名相同</span>
+          </div>
+          <div class="btn-pri" id="pwdBtn">确认修改</div>
+        </div>
+
+        <!-- 首次启动初始化向导（3 步） -->
+        <div id="setupStage" style="display: none">
+          <div class="card setupcard fx" id="setCard1" style="display: none">
+            <div class="setup-stepno">初始化 · 第 1 / 3 步</div>
+            <h3>配置域名解析</h3>
+            <p>QuickTalk 通过局域网域名连接 NAS。这一步会修改本机 hosts，并验证域名解析和端口连通性。</p>
+            <div class="setup-fields">
+              <div class="fld full">
+                <label>域名</label>
+                <div class="box">quicktalk.qianshu.ltd</div>
+              </div>
+              <div class="fld">
+                <label>端口</label>
+                <div class="box">8443</div>
+              </div>
+              <div class="fld">
+                <label>NAS IP</label>
+                <div class="box">192.168.1.37</div>
+              </div>
+            </div>
+            <div class="btn-pri" id="setRun">执行并检测</div>
+            <div class="setup-run fx" id="setRunning">正在执行并检测…</div>
+            <div class="setup-ok fx" id="setOk1"><svg><use href="#i-check" /></svg>hosts 映射、域名解析和端口检查均通过</div>
+            <div class="setup-foot">
+              <span>第 1 / 3 步</span>
+              <div class="btn-pri" id="setNext1">下一步</div>
+            </div>
+          </div>
+
+          <div class="card setupcard fx" id="setCard2" style="display: none">
+            <div class="setup-stepno">初始化 · 第 2 / 3 步</div>
+            <h3>NAS 连接信息</h3>
+            <p>以下信息来自第 1 步。确认无误后测试连接；失败时返回上一步修改域名、IP 或端口。</p>
+            <div class="setup-rows">
+              <div class="setup-row"><span>域名</span><b>quicktalk.qianshu.ltd</b></div>
+              <div class="setup-row"><span>NAS IP</span><b>192.168.1.37</b></div>
+              <div class="setup-row"><span>端口</span><b>8443</b></div>
+              <div class="setup-row"><span>访问地址</span><b>https://quicktalk.qianshu.ltd:8443</b></div>
+            </div>
+            <div class="btn-pri" id="setTest">测试连接</div>
+            <div class="setup-ok fx" id="setOk2"><svg><use href="#i-check" /></svg>连接成功，网关可用</div>
+            <div class="setup-foot">
+              <span>第 2 / 3 步</span>
+              <div class="btn-pri" id="setNext2">下一步</div>
+            </div>
+          </div>
+
+          <div class="card setupcard fx" id="setCard3" style="display: none">
+            <div class="setup-stepno">初始化 · 第 3 / 3 步 · macOS</div>
+            <h3>授予辅助功能权限</h3>
+            <p>QuickTalk 需要辅助功能权限来恢复聊天窗口并发送粘贴快捷键；权限仅用于取用，不会记录键盘内容。Windows 版没有这一步。</p>
+            <div style="position: relative; margin-top: 20px; height: 96px">
+              <div class="setup-status" id="setWarn" style="position: absolute; inset: 0; margin: 0">
+                <span class="ic"><svg><use href="#i-close" /></svg></span>
+                <div><b>尚未授权</b><span>未授权时取用只会复制，不会自动粘贴</span></div>
+              </div>
+              <div class="setup-status ok fx" id="setStatusOk" style="position: absolute; inset: 0; margin: 0">
+                <span class="ic"><svg><use href="#i-check" /></svg></span>
+                <div><b>已授权</b><span>取用后可以自动粘贴到聊天窗口</span></div>
+              </div>
+            </div>
+            <div class="setup-btns">
+              <div class="btn-pri" id="setGrant">去授权</div>
+              <div class="setup-btn">打开系统设置</div>
+              <div class="setup-btn">重新检查</div>
+            </div>
+            <div class="setup-foot">
+              <span>第 3 / 3 步</span>
+              <div class="btn-pri" id="setFinish">完成</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 左侧讲解 -->
+        <div class="side" id="side1">
+          <div class="side-num">01</div>
+          <div class="side-title">安装与首次登录</div>
+          <div class="side-sub">装好之后先登录，系统会强制你换掉初始密码。</div>
+          <div class="steps">
+            <div class="step" id="st1-1"><i>1</i>双击安装包，等待安装完成</div>
+            <div class="step" id="st1-2"><i>2</i>用管理员给的账号密码登录</div>
+            <div class="step" id="st1-3"><i>3</i>首次登录必须修改初始密码</div>
+          </div>
+          <div class="tip fx" id="tip1"><svg><use href="#i-lock" /></svg>改密后其他设备会退出，需要重新登录</div>
+        </div>
+
+        <div class="side" id="sideSetup" style="display: none">
+          <div class="side-num">01</div>
+          <div class="side-title">首次启动初始化</div>
+          <div class="side-sub">装好后第一次打开，先完成三步向导，才能进入登录页。</div>
+          <div class="steps">
+            <div class="step" id="stS1"><i>1</i>配置域名解析：域名 / 端口 / NAS IP</div>
+            <div class="step" id="stS2"><i>2</i>确认 NAS 连接信息并测试</div>
+            <div class="step" id="stS3"><i>3</i>授予辅助功能权限（macOS）</div>
+          </div>
+        </div>
+
+        <div class="toast" id="pwdToast" style="left: 1180px; top: 760px"><i><svg><use href="#i-check" /></svg></i>密码已修改</div>
+      </div>
+
+      <!-- 第 2/3/4 章共用的演示界面 -->
+      <div id="demoStage" style="position: absolute; inset: 0">
+        <div class="p-wrap" id="panelWrap" style="left: 1150px; top: 96px; opacity: 0">
+          <div class="p-panel">
+            <div class="p-title">
+              <svg class="p-mark"><use href="#qt-mark" /></svg>
+              <span class="p-name">QuickTalk-千树聊单助手</span>
+              <span class="p-status"><i></i>在线</span>
+              <span class="p-gap"></span>
+              <span class="p-icon"><svg><use href="#i-settings" /></svg></span>
+              <span class="p-icon"><svg><use href="#i-close" /></svg></span>
+            </div>
+            <div class="p-tabs">
+              <div class="p-tabbar">
+                <div class="p-tabstate" id="t-tabMat">
+                  <div class="p-tab on">素材</div>
+                  <div class="p-tab">快捷语</div>
+                </div>
+                <div class="p-tabstate fx" id="t-tabPhrase">
+                  <div class="p-tab">素材</div>
+                  <div class="p-tab on">快捷语</div>
+                </div>
+              </div>
+            </div>
+            <div class="p-statewrap">
+              <!-- 素材 -->
+              <div class="p-state" id="t-matState">
+                <div class="p-search">
+                  <div class="p-input"><svg><use href="#i-search" /></svg><span>搜索素材、标签…</span></div>
+                  <span class="p-btn"><svg><use href="#i-folder" /></svg></span>
+                  <span class="p-btn"><svg><use href="#i-grid" /></svg></span>
+                </div>
+                <div class="p-crumb">
+                  <span class="p-crumb-old" id="crumbOld"><b>全部</b></span>
+                  <span class="p-crumb-new fx" id="crumbNew" style="display: flex; align-items: center; gap: 3px">
+                    <b>全部</b><svg><use href="#i-chevron-right" /></svg><b>售前</b><svg><use href="#i-chevron-right" /></svg><span>报价</span>
+                  </span>
+                  <span style="margin-left: auto; font-size: 11px">12 项</span>
+                </div>
+                <div class="p-chips">
+                  <div class="p-chip on">全部</div>
+                  <div class="p-chip">售前</div>
+                  <div class="p-chip">价格</div>
+                  <div class="p-chip">物流</div>
+                  <div class="p-filter"><svg><use href="#i-filter" /></svg>筛选</div>
+                </div>
+                <div class="p-body">
+                  <div class="p-grid">
+                    <div class="p-card" id="t-card1">
+                      <div class="p-thumb">
+                        <svg class="thumbart" viewBox="0 0 218 164">
+                          <defs>
+                            <linearGradient id="tbg1" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0" stop-color="#F1F5F9" /><stop offset="1" stop-color="#E2E8F0" />
+                            </linearGradient>
+                          </defs>
+                          <rect width="218" height="164" fill="url(#tbg1)" />
+                          <ellipse cx="109" cy="140" rx="46" ry="8" fill="#0F172A" opacity=".1" />
+                          <rect x="88" y="44" width="42" height="94" rx="12" fill="#D97706" />
+                          <rect x="98" y="26" width="22" height="22" rx="6" fill="#B45309" />
+                          <rect x="96" y="70" width="26" height="34" rx="4" fill="#FEF3C7" opacity=".9" />
+                        </svg>
+                        <div class="selbox" id="t-sel1"></div>
+                      </div>
+                      <div class="p-meta">产品主图-01.jpg</div>
+                    </div>
+                    <div class="p-card">
+                      <div class="p-thumb">
+                        <svg class="thumbart" viewBox="0 0 218 164">
+                          <rect width="218" height="164" fill="#EFF6FF" />
+                          <circle cx="109" cy="82" r="42" fill="none" stroke="#2563EB" stroke-width="10" />
+                          <circle cx="109" cy="82" r="18" fill="#BFDBFE" />
+                        </svg>
+                      </div>
+                      <div class="p-meta">细节图-04.jpg</div>
+                    </div>
+                    <div class="p-card">
+                      <div class="p-thumb">
+                        <svg class="thumbart" viewBox="0 0 218 164">
+                          <rect width="218" height="164" fill="#0F172A" />
+                          <circle cx="109" cy="82" r="52" fill="rgba(37,99,235,.28)" />
+                        </svg>
+                        <div class="p-play"><span><svg><use href="#i-play" /></svg></span></div>
+                        <div class="p-dur">00:12</div>
+                      </div>
+                      <div class="p-meta">展示视频.mp4</div>
+                    </div>
+                    <div class="p-card">
+                      <div class="p-thumb">
+                        <svg class="thumbart" viewBox="0 0 218 164">
+                          <rect width="218" height="164" fill="#F8FAFC" />
+                          <g transform="rotate(-3 109 82)">
+                            <rect x="58" y="30" width="102" height="118" rx="6" fill="#FFFFFF" stroke="#E2E8F0" />
+                            <rect x="72" y="46" width="52" height="8" rx="4" fill="#CBD5E1" />
+                            <rect x="72" y="64" width="74" height="5" rx="2.5" fill="#E2E8F0" />
+                            <rect x="72" y="78" width="66" height="5" rx="2.5" fill="#E2E8F0" />
+                            <rect x="72" y="92" width="70" height="5" rx="2.5" fill="#E2E8F0" />
+                            <rect x="72" y="118" width="34" height="16" rx="4" fill="#FEE2E2" />
+                            <text x="89" y="130" font-size="10" font-weight="700" fill="#DC2626" text-anchor="middle">PDF</text>
+                          </g>
+                        </svg>
+                      </div>
+                      <div class="p-meta">报价单-2026-12.pdf</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="p-actions">
+                  <div class="p-primary">取用</div>
+                  <div class="p-ghost">仅复制</div>
+                  <div class="p-star"><svg><use href="#i-star" /></svg></div>
+                  <span class="p-count">12 项素材</span>
+                </div>
+              </div>
+
+              <!-- 快捷语 -->
+              <div class="p-state fx" id="t-phraseState">
+                <div class="p-search">
+                  <div class="p-input"><svg><use href="#i-search" /></svg><span>搜索话术…</span></div>
+                  <span class="p-btn"><svg><use href="#i-folder" /></svg></span>
+                </div>
+                <div class="p-crumb">
+                  <b>全部</b><svg><use href="#i-chevron-right" /></svg><b>售前</b>
+                  <span style="margin-left: auto; font-size: 11px">24 条</span>
+                </div>
+                <div class="p-chips">
+                  <div class="p-chip on">全部</div>
+                  <div class="p-chip">問候</div>
+                  <div class="p-chip">價格</div>
+                  <div class="p-chip">物流</div>
+                  <div class="p-filter" style="gap: 10px"><svg><use href="#i-star" /></svg><svg><use href="#i-filter" /></svg></div>
+                </div>
+                <div class="p-body">
+                  <div class="p-rows">
+                    <div class="p-row">
+                      <div class="p-row-main">
+                        <div class="p-row-title">首次問候</div>
+                        <div class="p-row-sum">您好，很高興為您服務，請問需要哪一款？</div>
+                        <div class="p-tags"><span class="p-tag">問候</span><span class="p-tag">售前</span></div>
+                      </div>
+                      <div class="p-take" id="t-take1">取用</div>
+                    </div>
+                    <div class="p-row">
+                      <div class="p-row-main">
+                        <div class="p-row-title">價格與付款</div>
+                        <div class="p-row-sum">我們的價格包含運費與基本安裝，可先幫您保留。</div>
+                        <div class="p-tags"><span class="p-tag">價格</span></div>
+                      </div>
+                      <div class="p-take">取用</div>
+                    </div>
+                    <div class="p-row">
+                      <div class="p-row-main">
+                        <div class="p-row-title">物流時效</div>
+                        <div class="p-row-sum">今天下單，預計 2–3 個工作天送達。</div>
+                        <div class="p-tags"><span class="p-tag">物流</span></div>
+                      </div>
+                      <div class="p-take">取用</div>
+                    </div>
+                    <div class="p-row">
+                      <div class="p-row-main">
+                        <div class="p-row-title">付款方式</div>
+                        <div class="p-row-sum">支援信用卡與銀行轉帳，付款後即刻安排出貨。</div>
+                        <div class="p-tags"><span class="p-tag">付款</span></div>
+                      </div>
+                      <div class="p-take">取用</div>
+                    </div>
+                    <div class="p-row" style="border-bottom: none">
+                      <div class="p-row-main">
+                        <div class="p-row-title">售後保固</div>
+                        <div class="p-row-sum">保固一年，非人為損壞可免費維修。</div>
+                        <div class="p-tags"><span class="p-tag">售後</span></div>
+                      </div>
+                      <div class="p-take">取用</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="p-actions">
+                  <div class="p-ghost" id="t-newBtn">新建话术</div>
+                  <span class="p-count">共 24 条</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 目录树浮层 -->
+            <div class="tree" id="tree">
+              <div class="tree-path">全部 / 售前</div>
+              <div class="tnode"><svg><use href="#i-chevron-right" /></svg><svg><use href="#i-folder" /></svg>全部</div>
+              <div class="tnode"><svg><use href="#i-chevron-right" /></svg><svg><use href="#i-folder" /></svg>售前</div>
+              <div class="tnode" style="padding-left: 28px"><span class="ind"></span><svg><use href="#i-folder" /></svg>报价</div>
+              <div class="tnode" style="padding-left: 28px"><span class="ind"></span><svg><use href="#i-folder" /></svg>产品图</div>
+              <div class="tnode"><svg><use href="#i-chevron-right" /></svg><svg><use href="#i-folder" /></svg>售后</div>
+            </div>
+
+            <!-- 预览层 -->
+            <div class="p-modal" id="previewModal" style="opacity: 0; display: none">
+              <div class="p-preview">
+                <div class="p-preview-img">
+                  <svg viewBox="0 0 218 164">
+                    <rect width="218" height="164" fill="#0F172A" />
+                    <rect x="88" y="44" width="42" height="94" rx="12" fill="#D97706" />
+                    <rect x="98" y="26" width="22" height="22" rx="6" fill="#B45309" />
+                    <rect x="96" y="70" width="26" height="34" rx="4" fill="#FEF3C7" opacity=".9" />
+                  </svg>
+                </div>
+                <div class="p-preview-info"><b>产品主图-01.jpg</b><span>售前 / 报价</span></div>
+                <div class="p-preview-ops">
+                  <div class="p-primary" id="previewTake">取用</div>
+                  <div class="p-ghost">仅复制</div>
+                  <div class="p-star"><svg><use href="#i-star" /></svg></div>
+                </div>
+              </div>
+              <div class="p-close"><svg><use href="#i-close" /></svg></div>
+            </div>
+
+            <!-- 新建话术编辑页 -->
+            <div class="editor" id="editor">
+              <div class="ed-bar"><svg><use href="#i-back" /></svg>新建话术</div>
+              <div class="ed-body">
+                <div class="ed-field">首次問候</div>
+                <div class="ed-area" id="edText"><span id="ed0" style="opacity: 0">您</span><span id="ed1" style="opacity: 0">好</span><span id="ed2" style="opacity: 0">，</span><span id="ed3" style="opacity: 0">很</span><span id="ed4" style="opacity: 0">高</span><span id="ed5" style="opacity: 0">兴</span><span id="ed6" style="opacity: 0">为</span><span id="ed7" style="opacity: 0">您</span><span id="ed8" style="opacity: 0">服</span><span id="ed9" style="opacity: 0">务</span><span id="ed10" style="opacity: 0">，</span><span id="ed11" style="opacity: 0">请</span><span id="ed12" style="opacity: 0">问</span><span id="ed13" style="opacity: 0">需</span><span id="ed14" style="opacity: 0">要</span><span id="ed15" style="opacity: 0">哪</span><span id="ed16" style="opacity: 0">一</span><span id="ed17" style="opacity: 0">款</span><span id="ed18" style="opacity: 0">？</span></div>
+                <div class="ed-hint"><svg><use href="#i-info" /></svg>保存后自动转为繁体（台湾）</div>
+              </div>
+              <div class="ed-actions"><div class="p-primary" id="edSave">保存</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 聊天输入框片段 -->
+        <div class="snip fx" id="snip">
+          <div class="snip-head"><div class="av">林</div><b>林小姐</b><span>在线</span></div>
+          <div class="snip-body"><div class="snip-msg">請問這款還有現貨嗎？</div></div>
+          <div class="snip-composer">
+            <div class="snip-box">
+              <span class="ph" id="t-snipPh">输入消息…</span>
+              <span class="img fx" id="t-snipImg">
+                <svg viewBox="0 0 218 164">
+                  <rect width="218" height="164" fill="#F1F5F9" />
+                  <ellipse cx="109" cy="140" rx="46" ry="8" fill="#0F172A" opacity=".1" />
+                  <rect x="88" y="44" width="42" height="94" rx="12" fill="#D97706" />
+                  <rect x="98" y="26" width="22" height="22" rx="6" fill="#B45309" />
+                  <rect x="96" y="70" width="26" height="34" rx="4" fill="#FEF3C7" opacity=".9" />
+                </svg>
+              </span>
+              <span class="txt fx" id="t-snipText">您好，很高興為您服務，請問需要哪一款？</span>
+            </div>
+            <span class="snip-send">发送</span>
+          </div>
+        </div>
+
+        <!-- 区域高亮 -->
+        <div class="spot" id="spot"><div class="spot-label" id="spotLabel"></div></div>
+
+        <!-- 悬浮球 -->
+        <div class="ann fx" id="t-ballNote" style="left: 1352px; top: 414px; width: 268px; opacity: 0">
+        <b>常驻悬浮球</b>
+        <span style="font-size: 22px">拖动到任意位置<br />贴边自动收起</span>
+      </div>
+      <div class="ball" id="t-ball" style="left: 1660px; top: 500px; width: 80px; height: 80px; opacity: 0">
+          <svg><use href="#qt-mark" /></svg>
+        </div>
+
+        <!-- 飞入输入框的素材 -->
+        <div id="t-fly" style="position: absolute; left: 1172px; top: 355px; width: 294px; height: 221px; border-radius: 12px; overflow: hidden; transform-origin: top left; opacity: 0; box-shadow: 0 12px 24px -16px rgba(15,23,42,.35)">
+          <svg viewBox="0 0 218 164" style="width: 100%; height: 100%">
+            <rect width="218" height="164" fill="#F1F5F9" />
+            <ellipse cx="109" cy="140" rx="46" ry="8" fill="#0F172A" opacity=".1" />
+            <rect x="88" y="44" width="42" height="94" rx="12" fill="#D97706" />
+            <rect x="98" y="26" width="22" height="22" rx="6" fill="#B45309" />
+            <rect x="96" y="70" width="26" height="34" rx="4" fill="#FEF3C7" opacity=".9" />
+          </svg>
+        </div>
+
+        <div class="toast" id="t-toastPaste" style="left: 180px; top: 540px"><i><svg><use href="#i-check" /></svg></i>已粘贴</div>
+        <div class="toast" id="t-toastCopied" style="left: 180px; top: 540px"><i><svg><use href="#i-check" /></svg></i>已保存，已转为繁体</div>
+
+        <!-- 第 2 章左侧 -->
+        <div class="side" id="side2" style="display: none">
+          <div class="side-num">02</div>
+          <div class="side-title">认识悬浮球与主面板</div>
+          <div class="side-sub">悬浮球常驻桌面，面板里有四块区域。</div>
+          <div class="steps">
+            <div class="step" id="st2-1"><i>1</i>点悬浮球或按 <span style="font-weight: 600">Alt+Space</span> 打开面板</div>
+            <div class="step" id="st2-2"><i>2</i>标题栏看在线状态，右侧进设置</div>
+            <div class="step" id="st2-3"><i>3</i>搜索、目录树、分类都能找素材</div>
+            <div class="step" id="st2-4"><i>4</i>底部「取用」把内容送进聊天</div>
+          </div>
+          <div class="tip fx" id="tip2"><svg><use href="#i-keyboard" /></svg>随时按 <kbd>Alt</kbd> + <kbd>Space</kbd> 唤出或收起</div>
+        </div>
+
+        <!-- 第 3 章左侧 -->
+        <div class="side compact" id="side3" style="display: none">
+          <div class="side-num">03</div>
+          <div class="side-title">从 NAS 取素材</div>
+          <div class="side-sub">目录树跨分支跳转，选中后一步送到聊天。</div>
+          <div class="steps">
+            <div class="step" id="st3-1"><i>1</i>打开「目录」树，跳到 售前 / 报价</div>
+            <div class="step" id="st3-2"><i>2</i>单击素材，先预览大图</div>
+            <div class="step" id="st3-3"><i>3</i>点「取用」，自动粘贴到输入框</div>
+            <div class="step" id="st3-4"><i>4</i>不自动发送，确认后自己按回车</div>
+          </div>
+          <div class="tip fx" id="tip3"><svg><use href="#i-copy" /></svg>只想复制不切换窗口？点「仅复制」</div>
+        </div>
+
+        <!-- 第 4 章左侧 -->
+        <div class="side compact" id="side4" style="display: none">
+          <div class="side-num">04</div>
+          <div class="side-title">快捷语</div>
+          <div class="side-sub">话术只存自己的；输入简体，保存自动转繁体。</div>
+          <div class="steps">
+            <div class="step" id="st4-1"><i>1</i>切到「快捷语」，用目录和标签找话术</div>
+            <div class="step" id="st4-2"><i>2</i>点行尾「取用」，直接送达聊天</div>
+            <div class="step" id="st4-3"><i>3</i>新建时输入简体，保存自动转繁体</div>
+            <div class="step" id="st4-4"><i>4</i>右键还能编辑、收藏、删除</div>
+          </div>
+          <div class="tip fx" id="tip4"><svg><use href="#i-star" /></svg>常用话术点星标，下次一眼找到</div>
+        </div>
+
+        <div class="cursor" id="t-cur">
+          <svg viewBox="0 0 26 34">
+            <path d="M3 2.5 22.5 18 13 20.4 9.6 30.5z" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.6" stroke-linejoin="round" />
+          </svg>
+          <div class="cursor-ring" id="t-ring"></div>
+        </div>
+      </div>
+
+      <!-- 片尾 -->
+      <div class="scene clip" id="outro" data-start="229" data-duration="8" data-track-index="8">
+        <div class="recap">
+          <span class="mark fx" id="out-mark"><svg><use href="#qt-mark" /></svg></span>
+          <h2 class="fx" id="out-title">装好，会用，出单更快。</h2>
+          <p class="fx" id="out-sub">素材在 NAS，话术在指尖，一键送进聊天。</p>
+          <div class="recap-line">
+            <span class="fx" id="out-l1"><svg><use href="#i-check" /></svg>不自动发送</span>
+            <span class="fx" id="out-l2"><svg><use href="#i-check" /></svg>失败自动复制</span>
+            <span class="fx" id="out-l3"><svg><use href="#i-check" /></svg>只在局域网</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 固定框：顶栏 / 进度点 / 字幕条 -->
+      <div id="frame" style="position: absolute; inset: 0; z-index: 20">
+        <div class="lesson-top">
+          <span class="mark"><svg><use href="#qt-mark" /></svg></span>
+          <b>QuickTalk 使用教学</b>
+          <span id="topTag">· 约 4 分钟</span>
+        </div>
+        <div class="dots">
+          <div class="dot on" id="dot1"></div>
+          <div class="dot" id="dot2"></div>
+          <div class="dot" id="dot3"></div>
+          <div class="dot" id="dot4"></div>
+        </div>
+        <div class="capbar">
+          <div class="cap on" id="cap0">QUICKTALK 使用教学 · 约 4 分钟</div>
+          <div class="cap" id="cap1"><b>第 1 章</b>安装 → 登录 → 首次登录强制改密</div>
+          <div class="cap" id="capSetup"><b>初始化</b>域名解析 → NAS 连接 → 辅助功能授权</div>
+          <div class="cap" id="cap2"><b>第 2 章</b>悬浮球、面板分区与快捷键，一次认全</div>
+          <div class="cap" id="cap3"><b>第 3 章</b>目录树 → 预览 → 取用 → 粘贴，四步完成</div>
+          <div class="cap" id="cap4"><b>第 4 章</b>搜索话术、一键取用，简体保存自动转繁体</div>
+          <div class="cap" id="cap5"><b>完成</b>装好、会用，剩下的交给每天的使用</div>
+          <div class="cap-no" id="capNo" style="opacity: 0">01 / 04</div>
+        </div>
+      </div>
+
+      <!-- 普通话配音（Edge TTS 云希） -->
+      <audio id="vo-t01" src="../assets/配音/t01.m4a" data-start="0.8" data-duration="6.192" data-volume="1"></audio>
+      <audio id="vo-t02" src="../assets/配音/t02.m4a" data-start="11.0" data-duration="5.376" data-volume="1"></audio>
+      <audio id="vo-s01" src="../assets/配音/s01.m4a" data-start="27.9" data-duration="3.912" data-volume="1"></audio>
+      <audio id="vo-s02" src="../assets/配音/s02.m4a" data-start="30.9" data-duration="5.544" data-volume="1"></audio>
+      <audio id="vo-s03" src="../assets/配音/s03.m4a" data-start="37.0" data-duration="5.16" data-volume="1"></audio>
+      <audio id="vo-s04" src="../assets/配音/s04.m4a" data-start="43.6" data-duration="4.392" data-volume="1"></audio>
+      <audio id="vo-s05" src="../assets/配音/s05.m4a" data-start="48.15" data-duration="4.728" data-volume="1"></audio>
+      <audio id="vo-s06" src="../assets/配音/s06.m4a" data-start="53.0" data-duration="4.776" data-volume="1"></audio>
+      <audio id="vo-t02b" src="../assets/配音/t02b.m4a" data-start="23.6" data-duration="3.864" data-volume="1"></audio>
+      <audio id="vo-t03" src="../assets/配音/t03.m4a" data-start="58.6" data-duration="3.36" data-volume="1"></audio>
+      <audio id="vo-t04" src="../assets/配音/t04.m4a" data-start="69.9" data-duration="5.952" data-volume="1"></audio>
+      <audio id="vo-t05" src="../assets/配音/t05.m4a" data-start="75.9" data-duration="4.08" data-volume="1"></audio>
+      <audio id="vo-t06" src="../assets/配音/t06.m4a" data-start="81.2" data-duration="3.432" data-volume="1"></audio>
+      <audio id="vo-t07" src="../assets/配音/t07.m4a" data-start="89.6" data-duration="2.616" data-volume="1"></audio>
+      <audio id="vo-t08" src="../assets/配音/t08.m4a" data-start="92.3" data-duration="6.432" data-volume="1"></audio>
+      <audio id="vo-t09" src="../assets/配音/t09.m4a" data-start="99.4" data-duration="5.496" data-volume="1"></audio>
+      <audio id="vo-t10" src="../assets/配音/t10.m4a" data-start="105.4" data-duration="4.128" data-volume="1"></audio>
+      <audio id="vo-t11" src="../assets/配音/t11.m4a" data-start="109.6" data-duration="4.2" data-volume="1"></audio>
+      <audio id="vo-t12" src="../assets/配音/t12.m4a" data-start="113.85" data-duration="4.008" data-volume="1"></audio>
+      <audio id="vo-t13" src="../assets/配音/t13.m4a" data-start="117.9" data-duration="4.248" data-volume="1"></audio>
+      <audio id="vo-t14" src="../assets/配音/t14.m4a" data-start="123.0" data-duration="4.056" data-volume="1"></audio>
+      <audio id="vo-t15" src="../assets/配音/t15.m4a" data-start="134.8" data-duration="3.864" data-volume="1"></audio>
+      <audio id="vo-t16" src="../assets/配音/t16.m4a" data-start="138.7" data-duration="4.824" data-volume="1"></audio>
+      <audio id="vo-t17" src="../assets/配音/t17.m4a" data-start="145.4" data-duration="3.384" data-volume="1"></audio>
+      <audio id="vo-t18" src="../assets/配音/t18.m4a" data-start="152.8" data-duration="5.952" data-volume="1"></audio>
+      <audio id="vo-t19" src="../assets/配音/t19.m4a" data-start="163.6" data-duration="5.208" data-volume="1"></audio>
+      <audio id="vo-t20" src="../assets/配音/t20.m4a" data-start="172.0" data-duration="3.312" data-volume="1"></audio>
+      <audio id="vo-t21" src="../assets/配音/t21.m4a" data-start="176.0" data-duration="3.168" data-volume="1"></audio>
+      <audio id="vo-t22" src="../assets/配音/t22.m4a" data-start="179.6" data-duration="2.712" data-volume="1"></audio>
+      <audio id="vo-t23" src="../assets/配音/t23.m4a" data-start="182.4" data-duration="5.376" data-volume="1"></audio>
+      <audio id="vo-t24" src="../assets/配音/t24.m4a" data-start="190.4" data-duration="4.2" data-volume="1"></audio>
+      <audio id="vo-t25" src="../assets/配音/t25.m4a" data-start="199.4" data-duration="3.744" data-volume="1"></audio>
+      <audio id="vo-t26" src="../assets/配音/t26.m4a" data-start="203.4" data-duration="3.696" data-volume="1"></audio>
+      <audio id="vo-t27" src="../assets/配音/t27.m4a" data-start="215.4" data-duration="5.088" data-volume="1"></audio>
+      <audio id="vo-t28" src="../assets/配音/t28.m4a" data-start="220.6" data-duration="5.808" data-volume="1"></audio>
+      <audio id="vo-t29" src="../assets/配音/t29.m4a" data-start="229.6" data-duration="6.144" data-volume="1"></audio>
+
+      <div class="progress" id="t-progress"></div>
+    </div>
+
+    <script src="../assets/gsap.min.js"></script>
+    <script>
+      const raw = gsap.timeline({ paused: true });
+
+      /* 把编写时的紧凑时间映射成成片节奏：片头保持原速，
+         四章各自按阅读与操作需要拉长，避免“一闪而过”。 */
+      const MARKS = [
+        [0, 0],
+        [8.6, 8.6],
+        [33.0, 58.0],
+        [53.2, 103.0],
+        [68.0, 148.0],
+        [85.4, 198.0],
+        [87.0, 201.0],
+      ];
+      /* 初始化向导插在安装之后，旧内容整体后移 31s */
+      const SHIFT = 31;
+      function S(t) {
+        let base = t;
+        if (t > MARKS[0][0]) {
+          base = MARKS[MARKS.length - 1][1] + (t - 87);
+          for (let i = 0; i < MARKS.length - 1; i++) {
+            const [a, b] = MARKS[i];
+            const [c, d] = MARKS[i + 1];
+            if (t <= c) {
+              base = b + ((t - a) * (d - b)) / (c - a);
+              break;
+            }
+          }
+        }
+        return base + (t >= 18 ? SHIFT : 0);
+      }
+      const tl = {
+        to: (a, b, t) => raw.to(a, b, S(t)),
+        fromTo: (a, b, c, t) => raw.fromTo(a, b, c, S(t)),
+        set: (a, b, t) => raw.set(a, b, S(t)),
+        call: (fn, params, t) => raw.call(fn, params, S(t)),
+      };
+
+      function enter(sel, t, dur = 0.6, dist = 24) {
+        tl.fromTo(sel, { opacity: 0, y: dist }, { opacity: 1, y: 0, duration: dur, ease: "power3.out" }, t);
+      }
+      function out(sel, t, dur = 0.4) {
+        tl.to(sel, { opacity: 0, duration: dur, ease: "power2.in" }, t);
+      }
+      function pulse(t) {
+        tl.set("#t-ring", { scale: 0.35, opacity: 0.85 }, t);
+        tl.to("#t-ring", { scale: 1.6, opacity: 0, duration: 0.5, ease: "power2.out" }, t + 0.01);
+      }
+      function chars(sel, t, arr, step = 0.09) {
+        arr.forEach((ch, i) => {
+          tl.fromTo(sel + i, { opacity: 0 }, { opacity: 1, duration: 0.12 }, t + i * step);
+        });
+      }
+      function caption(n, t) {
+        tl.to(".cap", { opacity: 0, duration: 0.3 }, t - 0.25);
+        tl.to("#cap" + n, { opacity: 1, duration: 0.3 }, t);
+      }
+      function chapterTag(text, t) {
+        tl.to("#topTag", { opacity: 0, duration: 0.2 }, t - 0.15);
+        tl.call(() => { document.getElementById("topTag").textContent = "· " + text; }, null, t);
+        tl.to("#topTag", { opacity: 1, duration: 0.25 }, t);
+      }
+      function dot(n, t) {
+        tl.to(".dot", { backgroundColor: "#cbd5e1", duration: 0.2 }, t);
+        tl.to("#dot" + n, { backgroundColor: "#2563eb", duration: 0.2 }, t);
+      }
+
+      /* ---------- 片头 ---------- */
+      enter("#in-kicker", 0.4, 0.6, 14);
+      enter("#in-title", 0.7, 0.9, 36);
+      enter("#in-sub", 1.25, 0.7, 20);
+      enter("#in-c1", 1.9, 0.45, 16);
+      enter("#in-c2", 2.05, 0.45, 16);
+      enter("#in-c3", 2.2, 0.45, 16);
+      enter("#in-c4", 2.35, 0.45, 16);
+      out("#in-kicker", 7.6, 0.4);
+      out("#in-title", 7.5, 0.45);
+      out("#in-sub", 7.5, 0.45);
+      out("#in-c1", 7.4, 0.35);
+      out("#in-c2", 7.4, 0.35);
+      out("#in-c3", 7.4, 0.35);
+      out("#in-c4", 7.4, 0.35);
+
+      /* ---------- 首次启动初始化（3 步） ---------- */
+      raw.to("#side1", { opacity: 0, duration: 0.3 }, 27.6);
+      raw.set("#setupStage", { display: "block" }, 27.7);
+      raw.set("#sideSetup", { display: "block" }, 27.7);
+      raw.fromTo("#sideSetup", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5 }, 27.7);
+      raw.to(".cap", { opacity: 0, duration: 0.25 }, 27.6);
+      raw.to("#capSetup", { opacity: 1, duration: 0.3 }, 27.7);
+      raw.call(() => { document.getElementById("topTag").textContent = "· 首次启动初始化"; }, null, 27.7);
+
+      raw.set("#setCard1", { display: "block" }, 27.9);
+      raw.fromTo("#setCard1", { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.5, ease: "power3.out" }, 27.9);
+      raw.to("#stS1", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 28.4);
+      raw.fromTo("#setRunning", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 32.0);
+      raw.to("#setRunning", { opacity: 0, duration: 0.2 }, 34.3);
+      raw.fromTo("#setOk1", { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.3 }, 34.5);
+      raw.to("#setNext1", { scale: 0.97, duration: 0.12 }, 36.55);
+      raw.to("#setNext1", { scale: 1, duration: 0.2 }, 36.7);
+      raw.to("#setCard1", { opacity: 0, x: -30, duration: 0.35 }, 36.8);
+      raw.set("#setCard1", { display: "none" }, 37.2);
+
+      raw.set("#setCard2", { display: "block" }, 37.0);
+      raw.fromTo("#setCard2", { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.45 }, 37.0);
+      raw.to("#stS2", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 37.4);
+      raw.to("#setTest", { scale: 0.97, duration: 0.12 }, 40.0);
+      raw.to("#setTest", { scale: 1, duration: 0.2 }, 40.15);
+      raw.fromTo("#setOk2", { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.3 }, 42.0);
+      raw.to("#setNext2", { scale: 0.97, duration: 0.12 }, 43.0);
+      raw.to("#setNext2", { scale: 1, duration: 0.2 }, 43.15);
+      raw.to("#setCard2", { opacity: 0, x: -30, duration: 0.3 }, 42.9);
+      raw.set("#setCard2", { display: "none" }, 43.25);
+
+      raw.set("#setCard3", { display: "block" }, 43.4);
+      raw.fromTo("#setCard3", { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.45 }, 43.4);
+      raw.to("#stS3", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 44.3);
+      raw.to("#setGrant", { scale: 0.97, duration: 0.12 }, 46.5);
+      raw.to("#setGrant", { scale: 1, duration: 0.2 }, 46.65);
+      raw.to("#setGrant", { opacity: 0, duration: 0.2 }, 51.9);
+      raw.to("#setWarn", { opacity: 0, duration: 0.25 }, 51.9);
+      raw.to("#setStatusOk", { opacity: 1, duration: 0.3 }, 51.9);
+      raw.to("#setFinish", { scale: 0.97, duration: 0.12 }, 55.4);
+      raw.to("#setFinish", { scale: 1, duration: 0.2 }, 55.55);
+      raw.to("#setCard3", { opacity: 0, x: -30, duration: 0.3 }, 55.8);
+      raw.to("#setupStage", { opacity: 0, duration: 0.4 }, 56.1);
+      raw.set("#setupStage", { display: "none" }, 56.6);
+      raw.to("#sideSetup", { opacity: 0, duration: 0.3 }, 56.2);
+      raw.to("#side1", { opacity: 1, duration: 0.4 }, 56.8);
+      raw.to("#capSetup", { opacity: 0, duration: 0.25 }, 56.5);
+      raw.to("#cap1", { opacity: 1, duration: 0.3 }, 56.7);
+      raw.call(() => { document.getElementById("topTag").textContent = "· 安装与首次登录"; }, null, 56.7);
+
+      /* ---------- 第 1 章 ---------- */
+      out("#cap0", 8.5, 0.4);
+      tl.to("#cap1", { opacity: 1, duration: 0.3 }, 8.9);
+      chapterTag("安装与首次登录", 9.0);
+      tl.to("#capNo", { opacity: 1, duration: 0.3 }, 8.9);
+      enter("#side1", 9.0, 0.7, 30);
+      enter("#instWin", 9.3, 0.65, 26);
+
+      /* 安装进度 */
+      tl.fromTo("#instBar", { width: 0 }, { width: 480, duration: 11, ease: "power1.inOut" }, 10.2);
+      tl.fromTo("#instPct", { opacity: 1 }, { opacity: 1, duration: 0.01 }, 10.2);
+      tl.call(() => { document.getElementById("instPct").textContent = "36%"; }, null, 12.0);
+      tl.call(() => { document.getElementById("instPct").textContent = "72%"; }, null, 13.6);
+      tl.call(() => { document.getElementById("instPct").textContent = "100%"; }, null, 15.7);
+      enter("#instDone", 15.9, 0.45, 12);
+      enter("#st1-1", 15.9, 0.4, 10);
+      tl.to("#st1-1", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 15.9);
+      out("#instWin", 17.6, 0.4);
+
+      /* 登录 */
+      enter("#loginCard", 18.0, 0.6, 24);
+      enter("#st1-2", 18.4, 0.4, 10);
+      tl.to("#st1-2", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 18.4);
+      tl.to("#userPh", { opacity: 0, duration: 0.1 }, 19.2);
+      chars("#userTyped", 19.2, Array.from("zhangsan"), 0.08);
+      tl.to("#pwdPh", { opacity: 0, duration: 0.1 }, 20.9);
+      for (let i = 0; i < 8; i++) {
+        tl.to("#pwdTyped" + i, { opacity: 1, duration: 0.08 }, 21.0 + i * 0.1);
+      }
+      pulse(22.4);
+      tl.to("#loginBtn", { scale: 0.97, duration: 0.12 }, 22.4);
+      tl.to("#loginBtn", { scale: 1, duration: 0.25, ease: "back.out(2)" }, 22.55);
+      out("#loginCard", 23.2, 0.4);
+
+      /* 改密 */
+      enter("#pwdCard", 23.5, 0.6, 24);
+      enter("#st1-3", 23.9, 0.4, 10);
+      tl.to("#st1-3", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 23.9);
+      chars("#oldPwd", 24.5, Array.from("••••••"), 0.07);
+      chars("#newPwd", 25.4, Array.from("••••••••"), 0.06);
+      chars("#newPwd2", 26.3, Array.from("••••••••"), 0.06);
+      enter("#tip1", 27.2, 0.5, 12);
+      pulse(28.2);
+      tl.to("#pwdBtn", { scale: 0.97, duration: 0.12 }, 28.2);
+      tl.to("#pwdBtn", { scale: 1, duration: 0.25, ease: "back.out(2)" }, 28.35);
+      tl.fromTo("#pwdToast", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.35, ease: "back.out(1.6)" }, 28.7);
+      out("#pwdToast", 31.4, 0.4);
+      out("#pwdCard", 32.0, 0.5);
+      out("#tip1", 32.0, 0.4);
+
+      /* ---------- 第 2 章 ---------- */
+      caption(2, 33.0);
+      chapterTag("认识界面", 33.0);
+      dot(2, 33.0);
+      tl.call(() => { document.getElementById("capNo").textContent = "02 / 04"; }, null, 33.0);
+
+      out("#side1", 32.9, 0.4);
+      tl.call(() => { document.getElementById("side2").style.display = "block"; }, null, 33.1);
+      enter("#side2", 33.3, 0.7, 24);
+
+      /* 悬浮球单独出现 */
+      tl.fromTo("#t-ball", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.6)" }, 33.2);
+      enter("#t-ballNote", 33.6, 0.5, 14);
+      tl.fromTo("#t-cur", { x: 900, y: 760, opacity: 0 }, { opacity: 1, duration: 0.3, ease: "none" }, 35.4);
+      tl.to("#t-cur", { x: 1686, y: 524, duration: 0.8, ease: "power2.inOut" }, 35.5);
+      pulse(36.4);
+      tl.to("#t-ball", { scale: 0.96, duration: 0.12 }, 36.4);
+      tl.to("#t-ball", { scale: 1, duration: 0.25, ease: "back.out(2)" }, 36.55);
+      out("#t-ballNote", 36.6, 0.3);
+      tl.to("#t-ball", { opacity: 0, x: 60, duration: 0.45, ease: "power2.in" }, 36.7);
+
+      /* 面板滑入 */
+      tl.set("#panelWrap", { scale: 1.35 }, 0);
+      tl.fromTo("#panelWrap", { opacity: 0, x: 140 }, { opacity: 1, x: 0, duration: 0.65, ease: "power4.out" }, 36.9);
+      enter("#st2-1", 33.7, 0.4, 10);
+      enter("#st2-2", 34.0, 0.4, 10);
+      enter("#st2-3", 34.3, 0.4, 10);
+      enter("#st2-4", 34.6, 0.4, 10);
+      tl.to("#st2-1", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 37.6);
+
+      /* 区域高亮 */
+      function spotTo(id, label, x, y, w, h, t, hold) {
+        tl.set("#spotLabel", { textContent: label }, t);
+        if (!hold) {
+          tl.fromTo("#spot", { opacity: 0, x: x, y: y, width: w, height: h }, { opacity: 1, duration: 0.3 }, t);
+        } else {
+          tl.to("#spot", { opacity: 1, x: x, y: y, width: w, height: h, duration: 0.45, ease: "power2.out" }, t);
+        }
+      }
+
+      tl.set("#spot", { opacity: 0, x: 1150, y: 96, width: 648, height: 65 }, 0);
+      spotTo(null, "在线状态 · 设置 · 关闭", 1150, 96, 648, 65, 39.2);
+      tl.to("#st2-2", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 39.4);
+      spotTo(null, "素材 / 快捷语", 1150, 161, 648, 54, 41.2, true);
+      spotTo(null, "搜索 · 目录树 · 视图切换", 1150, 215, 648, 59, 42.8, true);
+      tl.to("#st2-3", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 42.9);
+      spotTo(null, "面包屑与分类筛选", 1150, 274, 648, 81, 44.4, true);
+      spotTo(null, "内容区：网格 / 列表", 1150, 355, 648, 529, 46.0, true);
+      tl.to("#st2-4", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 46.2);
+      spotTo(null, "取用 / 仅复制 / 收藏", 1150, 884, 648, 76, 47.8, true);
+
+      /* 目录树与快捷键 */
+      tl.to("#tree", { opacity: 1, duration: 0.35, ease: "power2.out" }, 49.2);
+      out("#spot", 49.0, 0.3);
+      enter("#tip2", 50.2, 0.5, 12);
+      out("#tree", 51.6, 0.3);
+
+      /* ---------- 第 3 章 ---------- */
+      caption(3, 53.2);
+      chapterTag("从 NAS 取素材", 53.2);
+      dot(3, 53.2);
+      tl.call(() => { document.getElementById("capNo").textContent = "03 / 04"; }, null, 53.2);
+      out("#side2", 53.1, 0.4);
+      tl.call(() => { document.getElementById("side3").style.display = "block"; }, null, 53.2);
+      enter("#side3", 53.4, 0.7, 24);
+      enter("#snip", 53.6, 0.6, 24);
+
+      tl.to("#t-cur", { x: 1702, y: 242, duration: 0.7, ease: "power2.inOut" }, 54.2);
+      pulse(55.0);
+      tl.to("#tree", { opacity: 1, duration: 0.3 }, 55.1);
+      enter("#st3-1", 55.4, 0.4, 10);
+      tl.to("#st3-1", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 55.4);
+      tl.to("#t-cur", { x: 1500, y: 366, duration: 0.8, ease: "power2.inOut" }, 56.0);
+      pulse(56.9);
+      tl.to("#tree", { opacity: 0, duration: 0.3 }, 57.05);
+      tl.to("#crumbOld", { opacity: 0, duration: 0.25 }, 57.05);
+      tl.to("#crumbNew", { opacity: 1, duration: 0.3 }, 57.05);
+      enter("#st3-2", 57.6, 0.4, 10);
+      tl.to("#st3-2", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 57.6);
+
+      /* 预览 */
+      tl.to("#t-cur", { x: 1318, y: 464, duration: 0.8, ease: "power2.inOut" }, 58.4);
+      pulse(59.2);
+      tl.set("#previewModal", { display: "flex" }, 59.25);
+      tl.fromTo("#previewModal", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 59.25);
+      tl.to("#t-sel1", { opacity: 1, duration: 0.2 }, 59.25);
+      enter("#st3-3", 60.0, 0.4, 10);
+      tl.to("#st3-3", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 60.0);
+
+      /* 取用 */
+      tl.to("#t-cur", { x: 1228, y: 758, duration: 0.8, ease: "power2.inOut" }, 60.7);
+      pulse(61.6);
+      tl.set("#t-fly", { opacity: 1, x: 0, y: 0, scale: 1 }, 61.65);
+      tl.to("#t-fly", { x: -1038, y: 523, scale: 0.15, duration: 0.7, ease: "power2.inOut" }, 61.7);
+      tl.to("#t-fly", { opacity: 0, duration: 0.1 }, 62.35);
+      tl.to("#t-snipPh", { opacity: 0, duration: 0.15 }, 62.3);
+      tl.fromTo("#t-snipImg", { opacity: 0, scale: 0.5 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }, 62.35);
+      tl.fromTo("#t-toastPaste", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.35 }, 62.7);
+      out("#t-toastPaste", 67.2, 0.4);
+      out("#previewModal", 64.6, 0.35);
+      tl.call(() => { document.getElementById("previewModal").style.display = "none"; }, null, 65.0);
+
+      enter("#st3-4", 65.2, 0.4, 10);
+      tl.to("#st3-4", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 65.2);
+      enter("#tip3", 66.0, 0.5, 12);
+
+      /* ---------- 第 4 章 ---------- */
+      caption(4, 68.0);
+      chapterTag("快捷语", 68.0);
+      dot(4, 68.0);
+      tl.call(() => { document.getElementById("capNo").textContent = "04 / 04"; }, null, 68.0);
+      out("#side3", 67.9, 0.4);
+      tl.to("#t-snipImg", { opacity: 0, duration: 0.25 }, 68.1);
+      tl.call(() => { document.getElementById("side4").style.display = "block"; }, null, 68.0);
+      enter("#side4", 68.2, 0.7, 24);
+      out("#tip3", 68.0, 0.4);
+
+      tl.to("#t-cur", { x: 1626, y: 186, duration: 0.7, ease: "power2.inOut" }, 68.6);
+      pulse(69.4);
+      out("#t-tabMat", 69.45, 0.3);
+      tl.to("#t-tabPhrase", { opacity: 1, duration: 0.3 }, 69.45);
+      out("#t-matState", 69.45, 0.32);
+      tl.to("#t-phraseState", { opacity: 1, duration: 0.32 }, 69.45);
+      enter("#st4-1", 70.2, 0.4, 10);
+      tl.to("#st4-1", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 70.2);
+
+      /* 取用话术 */
+      tl.to("#t-cur", { x: 1738, y: 404, duration: 0.8, ease: "power2.inOut" }, 71.0);
+      pulse(71.9);
+      tl.to("#t-snipImg", { opacity: 0, duration: 0.2 }, 71.95);
+      tl.to("#t-snipPh", { opacity: 0, duration: 0.2 }, 71.95);
+      tl.fromTo("#t-snipText", { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.4 }, 72.05);
+      enter("#st4-2", 72.4, 0.4, 10);
+      tl.to("#st4-2", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 72.4);
+      enter("#tip4", 73.0, 0.5, 12);
+
+      /* 新建话术与简转繁 */
+      tl.to("#t-cur", { x: 1222, y: 922, duration: 0.8, ease: "power2.inOut" }, 74.0);
+      pulse(74.8);
+      tl.fromTo("#editor", { x: 480, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: "power3.out" }, 75.0);
+      enter("#st4-3", 75.5, 0.4, 10);
+      tl.to("#st4-3", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 75.5);
+
+      /* 逐字输入简体 */
+      const simple = "您好，很高兴为您服务，请问需要哪一款？";
+      for (let i = 0; i < simple.length; i++) {
+        tl.to("#ed" + i, { opacity: 1, duration: 0.05 }, 76.4 + i * 0.055);
+      }
+
+      pulse(80.4);
+      tl.call(() => {
+        const box = document.getElementById("edText");
+        box.style.color = "#1e40af";
+        box.textContent = "您好，很高興為您服務，請問需要哪一款？";
+      }, null, 80.55);
+      tl.fromTo("#t-toastCopied", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.35 }, 80.8);
+      out("#t-toastCopied", 82.6, 0.4);
+      enter("#st4-4", 81.4, 0.4, 10);
+      tl.to("#st4-4", { color: "#0f172a", fontWeight: 600, duration: 0.2 }, 81.4);
+
+      /* 收尾：演示层退场 */
+      out("#side4", 84.4, 0.5);
+      out("#tip4", 84.2, 0.4);
+      tl.to("#demoStage", { opacity: 0, duration: 0.6, ease: "power2.in" }, 84.4);
+
+      /* ---------- 片尾 ---------- */
+      caption(5, 85.4);
+      chapterTag("完成", 85.4);
+      tl.call(() => { document.getElementById("capNo").textContent = "已完成"; }, null, 85.4);
+      tl.fromTo("#out-mark", { opacity: 0, scale: 0.5 }, { opacity: 1, scale: 1, duration: 0.7, ease: "back.out(1.5)" }, 85.6);
+      enter("#out-title", 85.9, 0.8, 26);
+      enter("#out-sub", 86.3, 0.7, 18);
+      enter("#out-l1", 86.9, 0.45, 12);
+      enter("#out-l2", 87.0, 0.45, 12);
+      enter("#out-l3", 87.1, 0.45, 12);
+
+      /* 顶栏点与进度条 */
+      raw.to("#dot1", { backgroundColor: "#2563eb", duration: 0.01 }, 0);
+      raw.fromTo("#t-progress", { width: 0 }, { width: 1920, duration: 237, ease: "none" }, 0);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["tutorial"] = raw;
+      raw.seek(0);
+    </script>
+  </body>
+</html>
