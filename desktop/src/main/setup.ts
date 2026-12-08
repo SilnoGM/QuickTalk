@@ -54,7 +54,8 @@ function psQuote(value: string) {
 
 async function readRunResult(file: string): Promise<SetupRunResult | null> {
   try {
-    const text = await fs.readFile(file, 'utf8');
+    // 去掉 UTF-8 BOM：Windows 侧用 .NET 写 UTF-8 时可能带 BOM。
+    const text = (await fs.readFile(file, 'utf8')).replace(/^\uFEFF/, '');
     const match = [...text.matchAll(/QT_EXIT:(\d+)/g)].pop();
     const exitCode = match ? Number(match[1]) : null;
     const output = text.replace(/\r?\n?QT_EXIT:\d+\s*$/g, '').trim();
@@ -139,13 +140,30 @@ async function runWindowsHostsSetup(script: string, input: SetupHostsInput): Pro
   const stamp = `${process.pid}-${Date.now()}`;
   const wrapper = path.join(app.getPath('temp'), `quicktalk-hosts-${stamp}.ps1`);
   const resultFile = path.join(app.getPath('temp'), `quicktalk-hosts-${stamp}.log`);
+  const staged = path.join(app.getPath('temp'), `quicktalk-setup-hosts-${stamp}.ps1`);
+  // Windows PowerShell 5.1 读取无 BOM 的 .ps1 时按系统 ANSI 代码页解码，
+  // 安装路径含中文会被读成乱码导致“无法将 ... 项识别为 cmdlet”。
+  // 这里把脚本复制到纯 ASCII 的临时目录执行，同时包装脚本自身写成带 BOM 的 UTF-8。
+  await fs.copyFile(script, staged);
+
+  // 用 *>&1 汇总所有输出流（含 Write-Host 的信息流）后以 UTF-8 落盘，
+  // 避免重定向默认写 UTF-16LE、Node 按 utf8 读取出现乱码或匹配不到 QT_EXIT。
   const body = [
     `$ErrorActionPreference = 'Continue'`,
-    `& '${psQuote(script)}' -Domain '${psQuote(input.domain)}' -Address '${psQuote(input.ip)}' -Port ${input.port} -NonInteractive -Strict *> '${psQuote(resultFile)}'`,
-    `"QT_EXIT:$LASTEXITCODE" | Out-File -LiteralPath '${psQuote(resultFile)}' -Append -Encoding UTF8`,
+    `$code = 1`,
+    `$out = ''`,
+    `try {`,
+    `  $out = & '${psQuote(staged)}' -Domain '${psQuote(input.domain)}' -Address '${psQuote(input.ip)}' -Port ${input.port} -NonInteractive -Strict *>&1 | Out-String -Width 4096`,
+    `  if ($null -ne $LASTEXITCODE) { $code = $LASTEXITCODE }`,
+    `} catch {`,
+    `  $out = $out + ($_ | Out-String -Width 4096)`,
+    `  $code = 1`,
+    `}`,
+    `$utf8 = New-Object System.Text.UTF8Encoding($false)`,
+    `[System.IO.File]::WriteAllText('${psQuote(resultFile)}', $out + "\`r\`nQT_EXIT:$code\`r\`n", $utf8)`,
     `exit 0`
   ].join('\r\n');
-  await fs.writeFile(wrapper, body, 'utf8');
+  await fs.writeFile(wrapper, `\uFEFF${body}`, 'utf8');
 
   const launcher = [
     `$p = Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -PassThru -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File','${psQuote(wrapper)}')`,
@@ -157,7 +175,7 @@ async function runWindowsHostsSetup(script: string, input: SetupHostsInput): Pro
     await runFile(
       'powershell.exe',
       ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', launcher],
-      { timeout: 120_000, maxBuffer: 2 * 1024 * 1024 }
+      { timeout: 120_000, maxBuffer: 2 * 1024 * 1024, windowsHide: true }
     );
     const result = await readRunResult(resultFile);
     return result ?? { ok: false, exitCode: null, output: '未读取到 hosts 脚本的执行结果' };
@@ -169,7 +187,8 @@ async function runWindowsHostsSetup(script: string, input: SetupHostsInput): Pro
   } finally {
     await Promise.all([
       fs.rm(wrapper, { force: true }).catch(() => undefined),
-      fs.rm(resultFile, { force: true }).catch(() => undefined)
+      fs.rm(resultFile, { force: true }).catch(() => undefined),
+      fs.rm(staged, { force: true }).catch(() => undefined)
     ]);
   }
 }
