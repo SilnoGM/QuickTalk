@@ -14,7 +14,12 @@ import {
 import { ensureDeviceId, registerIpcHandlers, restoreSession } from './api.js';
 import { getGatewayUrl, loadGatewayConfig } from './gatewayConfig.js';
 import { registerSetupIpc } from './setup.js';
-import { captureForeground, isCaptureSuppressed } from './paste.js';
+import {
+  captureForeground,
+  isCaptureSuppressed,
+  startPasteTargetWatcher,
+  stopPasteTargetWatcher
+} from './paste.js';
 import {
   checkForUpdates,
   getUpdateState,
@@ -112,12 +117,21 @@ function createWindow() {
     positionMainWindow();
     window.show();
   });
-  let captureTimer: NodeJS.Timeout | null = null;
+  let closeTimer: NodeJS.Timeout | null = null;
+  let captureRetryTimer: NodeJS.Timeout | null = null;
   window.on('blur', () => {
-    if (captureTimer) clearTimeout(captureTimer);
-    captureTimer = setTimeout(async () => {
+    if (closeTimer) clearTimeout(closeTimer);
+    // 失焦瞬间先记录一次，避免 250ms 防抖窗口内点话术仍落到旧窗口；
+    // 目标应用激活可能略晚于 blur，150ms 后再补捕一次兜底。
+    // captureForeground 会过滤掉自己，补捕失败时保留旧目标，不会误覆盖。
+    void captureForeground();
+    if (captureRetryTimer) clearTimeout(captureRetryTimer);
+    captureRetryTimer = setTimeout(() => {
+      captureRetryTimer = null;
+      void captureForeground();
+    }, 150);
+    closeTimer = setTimeout(() => {
       if (window.isFocused()) return;
-      await captureForeground();
       if (getPreferences().clickOutsideClose && !panelPinned && !isCaptureSuppressed() && !quitting) {
         window.hide();
       }
@@ -125,13 +139,15 @@ function createWindow() {
   });
   window.on('focus', () => {
     lastMainFocusAt = Date.now();
-    if (captureTimer) {
-      clearTimeout(captureTimer);
-      captureTimer = null;
+    // 只取消“点外面自动关闭”，不取消目标捕获：捕获已带自身 PID 过滤。
+    if (closeTimer) {
+      clearTimeout(closeTimer);
+      closeTimer = null;
     }
   });
   window.on('closed', () => {
-    if (captureTimer) clearTimeout(captureTimer);
+    if (closeTimer) clearTimeout(closeTimer);
+    if (captureRetryTimer) clearTimeout(captureRetryTimer);
     stopWindowDrag();
   });
   window.on('hide', stopWindowDrag);
@@ -427,6 +443,8 @@ app.whenReady().then(async () => {
   if (getGatewayUrl()) await restoreSession();
   registerIpcHandlers();
   registerSetupIpc();
+  // 面板隐藏时用户切换前台没有 blur 事件，靠定时轮询补齐目标。
+  startPasteTargetWatcher();
   createWindow();
   if (getPreferences().showBall) await createBallWindow();
   if (getPreferences().showTray) createTray();
@@ -546,6 +564,7 @@ app.on('before-quit', () => {
 
 app.on('will-quit', () => {
   stopWindowDrag();
+  stopPasteTargetWatcher();
   globalShortcut.unregisterAll();
   ballWindow?.destroy();
   ballWindow = null;

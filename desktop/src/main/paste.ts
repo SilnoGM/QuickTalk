@@ -33,6 +33,13 @@ type Win32Api = {
 let target: PasteTarget | null = null;
 let win32: Win32Api | null = null;
 let captureSuppressed = false;
+let foregroundPollTimer: NodeJS.Timeout | null = null;
+let pollCaptureInFlight = false;
+
+// macOS 每次查询要拉起 helper 子进程（约 10ms），1s 足够跟上切换；
+// Windows 是进程内 API 调用，500ms 的开销可忽略。
+const MAC_FOREGROUND_POLL_MS = 1000;
+const WINDOWS_FOREGROUND_POLL_MS = 500;
 
 function helperPath() {
   const base = app.isPackaged
@@ -100,11 +107,9 @@ function initWin32() {
   };
 }
 
-async function captureMac(): Promise<PasteTarget | null> {
-  const result = await runMacHelper(['foreground']);
-  if (!result.ok || !result.stdout) return null;
+function parseMacForeground(text: string): PasteTarget | null {
   try {
-    const info = JSON.parse(result.stdout) as {
+    const info = JSON.parse(text) as {
       pid?: number;
       bundleId?: string;
       name?: string;
@@ -119,6 +124,12 @@ async function captureMac(): Promise<PasteTarget | null> {
   } catch {
     return null;
   }
+}
+
+async function captureMac(): Promise<PasteTarget | null> {
+  const result = await runMacHelper(['foreground']);
+  if (!result.ok || !result.stdout) return null;
+  return parseMacForeground(result.stdout);
 }
 
 function captureWindows(): PasteTarget | null {
@@ -266,6 +277,13 @@ export function isCaptureSuppressed() {
   return captureSuppressed;
 }
 
+function applyCapturedTarget(next: PasteTarget | null) {
+  if (!next) return;
+  // 弹系统文件选择框等场景前台会短暂变化，此时不能覆盖聊天目标。
+  if (captureSuppressed) return;
+  target = next;
+}
+
 export async function captureForeground(): Promise<PasteTarget | null> {
   if (captureSuppressed) return target;
   try {
@@ -277,11 +295,54 @@ export async function captureForeground(): Promise<PasteTarget | null> {
       next = captureWindows();
     }
     // 取不到新目标时保留上一次成功记录，避免一次临时失焦清空。
-    if (next) target = next;
+    applyCapturedTarget(next);
   } catch {
     // 平台 API/helper 不可用时保留已有目标，取用会回退为复制。
   }
   return target;
+}
+
+// helper 异常时会等满 4s 超时，避免轮询堆积子进程。
+function pollMacForeground() {
+  if (pollCaptureInFlight) return;
+  pollCaptureInFlight = true;
+  void captureForeground().finally(() => {
+    pollCaptureInFlight = false;
+  });
+}
+
+function startWindowsForegroundPolling() {
+  if (foregroundPollTimer) return;
+  initWin32();
+  foregroundPollTimer = setInterval(() => {
+    applyCapturedTarget(captureWindows());
+  }, WINDOWS_FOREGROUND_POLL_MS);
+  foregroundPollTimer.unref();
+}
+
+function startMacForegroundPolling() {
+  if (foregroundPollTimer) return;
+  foregroundPollTimer = setInterval(pollMacForeground, MAC_FOREGROUND_POLL_MS);
+  foregroundPollTimer.unref();
+}
+
+/**
+ * 常驻跟踪前台窗口：面板隐藏或点击悬浮球激活 QuickTalk 时没有 blur 事件，
+ * 靠轮询补齐，保证取用时用的是最近一次前台目标。
+ */
+export function startPasteTargetWatcher() {
+  if (process.platform === 'darwin') {
+    startMacForegroundPolling();
+  } else if (process.platform === 'win32') {
+    startWindowsForegroundPolling();
+  }
+}
+
+export function stopPasteTargetWatcher() {
+  if (foregroundPollTimer) {
+    clearInterval(foregroundPollTimer);
+    foregroundPollTimer = null;
+  }
 }
 
 export async function restoreAndPaste(): Promise<{
