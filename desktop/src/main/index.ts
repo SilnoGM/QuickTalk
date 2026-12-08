@@ -1,17 +1,35 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen, Tray } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  globalShortcut,
+  ipcMain,
+  Menu,
+  nativeImage,
+  screen,
+  Tray,
+  type MenuItemConstructorOptions
+} from 'electron';
 import { ensureDeviceId, registerIpcHandlers, restoreSession } from './api.js';
 import { getGatewayUrl, loadGatewayConfig } from './gatewayConfig.js';
 import { registerSetupIpc } from './setup.js';
 import { captureForeground, isCaptureSuppressed } from './paste.js';
+import {
+  checkForUpdates,
+  getUpdateState,
+  initUpdater,
+  installUpdate,
+  registerUpdateIpc,
+  scheduleAutoUpdateCheck
+} from './updater.js';
 import {
   getPreferences,
   loadPreferences,
   updatePreferences,
   type LocalPreferences
 } from './preferences.js';
-import type { AppPreferences, PreferenceKey } from '../shared/types.js';
+import type { AppPreferences, PreferenceKey, UpdateState } from '../shared/types.js';
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -282,27 +300,79 @@ async function openGuide() {
   }
 }
 
+function trayMenuTemplate(): MenuItemConstructorOptions[] {
+  const update = getUpdateState();
+  const items: MenuItemConstructorOptions[] = [
+    { label: '打开面板', click: () => void showWindow(false) },
+    { label: '引导教程', click: () => void openGuide() },
+    { type: 'separator' }
+  ];
+  if (update.status === 'downloaded') {
+    items.push({
+      label: `重启并安装 v${update.version ?? '新版本'}`,
+      click: () => {
+        installUpdate();
+      }
+    });
+  } else if (update.status === 'downloading') {
+    items.push({
+      label: `正在下载更新${typeof update.percent === 'number' ? ` ${update.percent}%` : ''}…`,
+      enabled: false
+    });
+  } else if (update.status === 'checking' || update.status === 'available') {
+    items.push({ label: '正在检查更新…', enabled: false });
+  } else {
+    items.push({
+      label: '检查更新',
+      click: () => void checkForUpdates(true)
+    });
+  }
+  items.push(
+    { type: 'separator' },
+    {
+      label: '退出 QuickTalk',
+      click: () => {
+        quitting = true;
+        app.quit();
+      }
+    }
+  );
+  return items;
+}
+
+let trayMenuSignature = '';
+
+function refreshTrayMenu() {
+  if (!tray) return;
+  const update = getUpdateState();
+  // download-progress 事件很密，只在状态、版本或整数百分比变化时重建菜单。
+  const signature = `${update.status}:${update.version ?? ''}:${update.percent ?? ''}`;
+  if (signature === trayMenuSignature) return;
+  trayMenuSignature = signature;
+  tray.setContextMenu(Menu.buildFromTemplate(trayMenuTemplate()));
+  tray.setToolTip(
+    update.status === 'downloaded'
+      ? `QuickTalk-千树聊单助手 · 可更新到 v${update.version ?? '新版本'}`
+      : 'QuickTalk-千树聊单助手'
+  );
+}
+
+function broadcastUpdateState(state: UpdateState) {
+  refreshTrayMenu();
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send('update:state', state);
+  }
+}
+
 function createTray() {
   if (tray) return;
   const image = nativeImage.createFromPath(trayPath());
   if (image.isEmpty()) return;
   if (process.platform === 'darwin') image.setTemplateImage(true);
   tray = new Tray(image);
-  tray.setToolTip('QuickTalk-千树聊单助手');
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: '打开面板', click: () => void showWindow(false) },
-      { label: '引导教程', click: () => void openGuide() },
-      { type: 'separator' },
-      {
-        label: '退出 QuickTalk',
-        click: () => {
-          quitting = true;
-          app.quit();
-        }
-      }
-    ])
-  );
+  // 新建托盘时强制重建一次菜单，避免沿用上一个托盘的签名而被跳过。
+  trayMenuSignature = '';
+  refreshTrayMenu();
   if (process.platform === 'win32') {
     // Windows 左键默认没有菜单，左键只弹出菜单，不直接显示面板。
     tray.on('click', () => tray?.popUpContextMenu());
@@ -360,6 +430,12 @@ app.whenReady().then(async () => {
   createWindow();
   if (getPreferences().showBall) await createBallWindow();
   if (getPreferences().showTray) createTray();
+
+  initUpdater(broadcastUpdateState, () => {
+    quitting = true;
+  });
+  registerUpdateIpc();
+  scheduleAutoUpdateCheck();
 
   ipcMain.handle('prefs:set', async (_event, key: PreferenceKey, value: boolean) => {
     if (!preferenceKeys.includes(key) || typeof value !== 'boolean') {

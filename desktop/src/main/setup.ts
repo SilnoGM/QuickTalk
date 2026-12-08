@@ -11,6 +11,7 @@ import {
   saveGatewayConfig
 } from './gatewayConfig.js';
 import { resetSessionForGatewayChange } from './api.js';
+import { checkForUpdates } from './updater.js';
 import type {
   GatewayTestResult,
   SetupHostsInput,
@@ -287,6 +288,8 @@ export function registerSetupIpc() {
         return fail('请先授予辅助功能权限');
       }
       await markSetupCompleted();
+      // 首次初始化完成后再触发一次检查：此前没有网关地址，自动检查会跳过。
+      void checkForUpdates(false);
       return ok(setupState());
     } catch (error) {
       return fail(error instanceof Error ? error.message : '完成初始化失败');

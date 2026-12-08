@@ -8,6 +8,7 @@
 deploy/
 ├── docker-compose.yml
 ├── .env.example
+├── release-gateway.sh
 ├── windows/
 │   ├── setup-hosts.cmd
 │   ├── setup-hosts.ps1
@@ -96,6 +97,54 @@ docker build -f deploy/caddy/Dockerfile -t quicktalk-caddy:test .
 - 网关镜像启动、迁移、健康检查、登录成功。
 - Caddy 镜像反代 `/health` 与 `/api/v1/auth/login` 成功；管理后台静态页由网关提供，`/admin/`、SPA 子路由和静态资源均返回 200。
 
+## 更新发版（Mac 构建，NAS 只导入镜像）
+
+无镜像仓库，后续更新不再在 NAS 上重新构建，改用本机构建 amd64 镜像后导入：
+
+```bash
+# 1. 改 gateway/package.json 与 admin/package.json 的版本号
+# 2. 构建、容器内校验、导出
+bash deploy/release-gateway.sh
+# 产物：~/QuickTalk-releases/quicktalk-gateway-<version>-linux-amd64.tar.gz
+```
+
+NAS 侧：
+
+1. 备份 `/vol1/1000/QuickTalk/data/quicktalk.db`；
+2. 飞牛 Docker → 镜像 → 导入 tar.gz；
+3. Compose 的 `image` 改为新版本，并删除 gateway 的 `build` 段；
+4. 重新部署，容器启动时自动迁移数据库；
+5. 验证 `/health` 版本号、`/admin/`、登录与素材取用。
+
+`--skip-build` 可跳过构建，只校验并导出已有镜像。回滚即把 `image` 改回旧版本并重新部署。
+
+### 桌面端应用内更新
+
+网关镜像已包含 `/updates/` 只读静态服务（`UPDATES_DIR`，默认挂载 `${QT_ROOT}/updates`），桌面端 `electron-updater` 从自己的网关地址拉取更新：
+
+```bash
+npm --prefix desktop run release:mac   # 签名 + 公证 + dmg/zip
+npm --prefix desktop run dist:win      # Windows 安装包
+npm --prefix desktop run stage:updates # 暂存到 ~/QuickTalk-releases/updates/
+```
+
+把暂存目录上传到 NAS 的 `/vol1/1000/QuickTalk/updates/` 即可；脚本保留最近 3 个版本。验证：
+
+```bash
+curl -sk https://quicktalk.qianshu.ltd:8443/updates/latest-mac.yml
+```
+
+Compose 需要为 gateway 增加：
+
+```yaml
+environment:
+  UPDATES_DIR: /updates
+volumes:
+  - ${QT_ROOT:-/vol1/1000/QuickTalk}/updates:/updates:ro
+```
+
+Windows 安装包当前未签名，更新器已关闭发布者签名校验；首次手工安装仍可能触发 SmartScreen。
+
 ## Windows 客户端 hosts
 
 没有域控、不能用 GPO 时，使用 `deploy/windows/` 下的一次性脚本：
@@ -130,7 +179,7 @@ NAS 远程构建注意：
 
 - Docker 远程 tar 构建上下文 + `dockerfile: 子路径` 会错误请求 `http://…/Dockerfile`，必须用 `build.dockerfile_inline`。
 - Docker Hub 不可直连，基础镜像使用 `docker.m.daocloud.io/library/node:24-bookworm-slim`；node-gyp 头文件用 `npm_config_disturl=https://npmmirror.com/mirrors/node`；npm 11.21 的 allowScripts 门禁需 `npm ci --dangerously-allow-all-scripts`；apt 建议换 `mirrors.aliyun.com`。
-- 构建包由 Mac 临时 HTTP 服务提供，构建完成后已停止；后续重新构建需重新启动该服务或改用 NAS 本地源码目录。
+- 构建包由 Mac 临时 HTTP 服务提供，构建完成后已停止；该方式仅用于 1.0.0 首次部署。2026-12-08 起后续更新改为「Mac 构建 amd64 镜像 → 导出 tar.gz → NAS 导入」，见上文「更新发版」。
 - 2026-12-08 重建使用 `quicktalk-src-20261208-1234.tar.gz`，镜像 tag 改为 `quicktalk-gateway:1.0.0`；网关 `/health` 与管理后台「系统状态」的版本号已改为读取 `package.json`，后续发版只需更新版本号。
 - Mac 的 `/etc/hosts` 已把 `quicktalk.qianshu.ltd` 指向 `192.168.1.37`；如另有代理/fake-IP，仍需为该域名配置直连规则。
 - 已用本地 HTTP→NAS HTTPS 回环代理完成桌面端跨机验证：`admin2/123456` 登录成功并进入强制改密页（未改密）；NAS 上因此登记了 1 台 macOS 测试设备。

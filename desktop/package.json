@@ -13,9 +13,11 @@
     "dist:mac:dir": "electron-builder --mac dir --arm64 --publish never",
     "dist:win": "node scripts/dist-win.mjs",
     "release:mac": "bash scripts/release-mac.sh",
-    "release:win": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1"
+    "release:win": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1",
+    "stage:updates": "node scripts/stage-updates.mjs"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "koffi": "^3.4.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"

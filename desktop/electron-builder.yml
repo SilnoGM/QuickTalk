@@ -26,6 +26,12 @@ extraResources:
 npmRebuild: false
 artifactName: QuickTalk-${version}-${arch}.${ext}
 
+# 更新源在运行时按客户端配置的网关地址覆盖为 <gateway>/updates；
+# 这里保留默认值，供 electron-builder 生成 app-update.yml 与 latest*.yml。
+publish:
+  provider: generic
+  url: https://quicktalk.qianshu.ltd:8443/updates/
+
 mac:
   category: public.app-category.business
   icon: resources/icon.icns

@@ -55,6 +55,19 @@ export function buildApp({ config, db, logger = false }: BuildAppOptions) {
     });
   }
 
+  // 桌面端更新包由管理员放到 NAS 的 updates 目录，网关只读提供 /updates/。
+  // 关闭缓存，避免客户端拿到过期的 latest*.yml 清单。
+  const updatesDir = config.updatesDir ? path.resolve(config.updatesDir) : null;
+  if (updatesDir && existsSync(updatesDir)) {
+    app.register(fastifyStatic, {
+      root: updatesDir,
+      prefix: '/updates/',
+      index: false,
+      cacheControl: false,
+      decorateReply: false
+    });
+  }
+
   app.register(
     async (instance) => {
       registerAuthRoutes(instance, config, db);

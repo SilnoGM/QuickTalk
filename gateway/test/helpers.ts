@@ -34,7 +34,7 @@ export type TestContext = {
   }) => Promise<{ statusCode: number; json: () => unknown }>;
 };
 
-export async function createTestContext(): Promise<TestContext> {
+export async function createTestContext(overrides: Partial<AppConfig> = {}): Promise<TestContext> {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'quicktalk-gateway-'));
   const usersRoot = path.join(dir, 'users');
   await mkdir(usersRoot);
@@ -54,7 +54,8 @@ export async function createTestContext(): Promise<TestContext> {
     initialPassword,
     jwtSecret: randomBytes(48).toString('base64url'),
     accessTokenTtlSeconds: 900,
-    refreshTokenTtlDays: 7
+    refreshTokenTtlDays: 7,
+    ...overrides
   };
   const app = buildApp({ config, db: client.db });
 

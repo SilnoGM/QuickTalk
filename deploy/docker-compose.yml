@@ -16,11 +16,13 @@ services:
       NAS_USERS_ROOT: /nas/users
       CACHE_DIR: /cache
       CADDY_CERT_PATH: /caddy-certs/fullchain.pem
+      UPDATES_DIR: /updates
     volumes:
       - ${QT_ROOT:-/vol1/1000/QuickTalk}/data:/data
       - ${QT_ROOT:-/vol1/1000/QuickTalk}/cache:/cache
       - ${QT_ROOT:-/vol1/1000/QuickTalk}/users:/nas/users
       - ${QT_ROOT:-/vol1/1000/QuickTalk}/caddy/certs:/caddy-certs:ro
+      - ${QT_ROOT:-/vol1/1000/QuickTalk}/updates:/updates:ro
     healthcheck:
       test:
         - CMD

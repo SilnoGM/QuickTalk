@@ -158,6 +158,24 @@ export type AppPreferences = {
 
 export type PreferenceKey = 'showBall' | 'showTray' | 'autoPaste' | 'clickOutsideClose';
 
+export type UpdateStatus =
+  | 'disabled'
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'up-to-date'
+  | 'error';
+
+export type UpdateState = {
+  status: UpdateStatus;
+  currentVersion: string;
+  version?: string;
+  percent?: number;
+  message?: string;
+};
+
 export type SetupDefaults = {
   domain: string;
   ip: string;
@@ -263,4 +281,8 @@ export type QuickTalkApi = {
   createFolder: (path: string, name: string) => Promise<ApiResult<FolderEntry>>;
   renameFolder: (path: string, name: string) => Promise<ApiResult<FolderEntry>>;
   deleteFolder: (path: string) => Promise<ApiResult<{ deleted: true }>>;
+  getUpdateState: () => Promise<ApiResult<UpdateState>>;
+  checkForUpdates: () => Promise<ApiResult<UpdateState>>;
+  installUpdate: () => Promise<ApiResult<{ installing: true }>>;
+  onUpdateState: (listener: (state: UpdateState) => void) => () => void;
 };

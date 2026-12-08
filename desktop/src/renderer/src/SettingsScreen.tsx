@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AppPreferences, PreferenceKey, SessionView } from '../../shared/types';
+import type { AppPreferences, PreferenceKey, SessionView, UpdateState } from '../../shared/types';
 import { Icon } from './Icons';
 import { ONBOARDING_STEP_COUNT } from './Onboarding';
 
@@ -22,6 +22,7 @@ export default function SettingsScreen({
   const [autoPaste, setAutoPaste] = useState(true);
   const [clickOutsideClose, setClickOutsideClose] = useState(false);
   const [version, setVersion] = useState('0.1.0');
+  const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [notice, setNotice] = useState('');
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
@@ -46,7 +47,67 @@ export default function SettingsScreen({
       }
       applyPreferences(result.data);
     });
+    void window.quicktalk.getUpdateState().then((result) => {
+      if (result.ok) setUpdateState(result.data);
+    });
+    return window.quicktalk.onUpdateState(setUpdateState);
   }, []);
+
+  const updateBusy =
+    updateState?.status === 'checking' ||
+    updateState?.status === 'available' ||
+    updateState?.status === 'downloading';
+
+  let updateLabel = '正在读取…';
+  if (updateState) {
+    switch (updateState.status) {
+      case 'disabled':
+        updateLabel = updateState.message ?? '当前不可用';
+        break;
+      case 'idle':
+        updateLabel = '自动检查已开启';
+        break;
+      case 'checking':
+        updateLabel = '正在检查更新…';
+        break;
+      case 'available':
+        updateLabel = `发现新版本 v${updateState.version ?? ''}`;
+        break;
+      case 'downloading':
+        updateLabel = `正在下载 v${updateState.version ?? ''}${
+          typeof updateState.percent === 'number' ? `（${updateState.percent}%）` : ''
+        }`;
+        break;
+      case 'downloaded':
+        updateLabel = `v${updateState.version ?? ''} 已下载，重启后安装`;
+        break;
+      case 'up-to-date':
+        updateLabel = '已是最新版本';
+        break;
+      case 'error':
+        updateLabel = `检查失败：${updateState.message ?? '未知错误'}`;
+        break;
+    }
+  }
+
+  async function checkUpdate() {
+    setNotice('');
+    const result = await window.quicktalk.checkForUpdates();
+    if (!result.ok) {
+      setNotice(result.error.message);
+      return;
+    }
+    setUpdateState(result.data);
+    if (result.data.status === 'up-to-date') {
+      setNotice(`当前已是最新版本 v${result.data.currentVersion}`);
+    }
+  }
+
+  async function installUpdateNow() {
+    setNotice('');
+    const result = await window.quicktalk.installUpdate();
+    if (!result.ok) setNotice(result.error.message);
+  }
 
   async function toggleLaunchAtLogin() {
     const next = !launchAtLogin;
@@ -239,6 +300,25 @@ export default function SettingsScreen({
           <div className="setrow">
             <div className="grow">版本</div>
             <span className="settingvalue">v{version}</span>
+          </div>
+          <div className="setrow">
+            <div className="grow">
+              更新
+              <div className="sub2">{updateLabel}</div>
+            </div>
+            {updateState?.status === 'downloaded' ? (
+              <button className="secondary small" onClick={installUpdateNow}>
+                重启并安装
+              </button>
+            ) : (
+              <button
+                className="secondary small"
+                onClick={checkUpdate}
+                disabled={updateBusy || updateState?.status === 'disabled'}
+              >
+                {updateBusy ? '处理中…' : '检查更新'}
+              </button>
+            )}
           </div>
         </div>
 
