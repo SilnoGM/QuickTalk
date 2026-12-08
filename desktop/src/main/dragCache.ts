@@ -59,6 +59,17 @@ function insideCacheRoot(target: string) {
   return relative.length > 0 && !relative.startsWith('..') && !path.isAbsolute(relative);
 }
 
+/**
+ * 判断路径是否落在拖拽缓存里：拖出后的临时文件不能再被“拖入上传”回去。
+ * 传入的路径来自拖放事件，只做绝对路径比较，不做文件读取。
+ */
+export function isDragCachePath(filePath: string) {
+  if (!path.isAbsolute(filePath)) return false;
+  const root = path.resolve(cacheDir());
+  const target = path.resolve(filePath);
+  return target === root || target.startsWith(root + path.sep);
+}
+
 function entryDirectory(input: DragFileInput) {
   return path.join(cacheDir(), `${input.fileId}-${versionTag(input.version)}`);
 }

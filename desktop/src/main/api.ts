@@ -17,6 +17,7 @@ import {
 import { describePasteTarget, restoreAndPaste, setCaptureSuppressed } from './paste.js';
 import {
   ensureDragFile,
+  isDragCachePath,
   MAX_DRAG_BYTES,
   pinDragFile,
   startDragCache,
@@ -1373,7 +1374,12 @@ export function registerIpcHandlers() {
         ) {
           throw new GatewayError('INVALID_FILE', '拖入的文件不合法', 400);
         }
-        return ok(await runUploadBatch(progressSender(event), directory, filePaths));
+        // 拖出用的是原生拖拽，拖回面板时会带着缓存路径，必须挡掉，避免把临时文件再上传一份。
+        const uploadable = filePaths.filter((filePath) => !isDragCachePath(filePath));
+        if (uploadable.length === 0) {
+          throw new GatewayError('DRAG_CACHE_DROP', '这是刚从面板拖出的素材，不能再次上传', 400);
+        }
+        return ok(await runUploadBatch(progressSender(event), directory, uploadable));
       } catch (error) {
         return fail(error);
       }

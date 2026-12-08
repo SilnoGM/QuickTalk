@@ -346,12 +346,23 @@ function MainScreen({
   const [anchorId, setAnchorId] = useState<string | null>(null);
   const [pinned, setPinned] = useState(false);
   const prefetchTimer = useRef<number | null>(null);
+  const draggingOutRef = useRef(false);
+  const draggingOutTimer = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (prefetchTimer.current) window.clearTimeout(prefetchTimer.current);
+      if (draggingOutTimer.current) window.clearTimeout(draggingOutTimer.current);
     };
   }, []);
+
+  function clearDragOut() {
+    draggingOutRef.current = false;
+    if (draggingOutTimer.current) {
+      window.clearTimeout(draggingOutTimer.current);
+      draggingOutTimer.current = null;
+    }
+  }
 
   function dragInput(file: FileEntry) {
     return {
@@ -394,8 +405,18 @@ function MainScreen({
       setNotice('当前离线，无法拖拽素材');
       return;
     }
+    // 原生拖拽事件同样带 Files 类型，标记“这是自家拖出”，避免面板把它当成外部拖入。
+    draggingOutRef.current = true;
+    if (draggingOutTimer.current) window.clearTimeout(draggingOutTimer.current);
+    draggingOutTimer.current = window.setTimeout(() => {
+      draggingOutTimer.current = null;
+      draggingOutRef.current = false;
+    }, 8000);
     void window.quicktalk.dragFile(dragInput(file)).then((result) => {
-      if (!result.ok) setNotice(result.error.message || '拖拽失败');
+      if (!result.ok) {
+        clearDragOut();
+        setNotice(result.error.message || '拖拽失败');
+      }
     });
   }
 
@@ -494,12 +515,16 @@ function MainScreen({
     const resetDrag = () => {
       dragDepth.current = 0;
       setDragActive(false);
+      clearDragOut();
     };
-    window.addEventListener('dragend', resetDrag);
+    // 不用 dragend：dragstart 被 preventDefault 后它可能立刻触发，会提前清掉“自家拖出”标记。
     window.addEventListener('drop', resetDrag);
+    window.addEventListener('pointerdown', resetDrag);
+    window.addEventListener('pointerup', resetDrag);
     return () => {
-      window.removeEventListener('dragend', resetDrag);
       window.removeEventListener('drop', resetDrag);
+      window.removeEventListener('pointerdown', resetDrag);
+      window.removeEventListener('pointerup', resetDrag);
     };
   }, []);
 
@@ -742,7 +767,8 @@ function MainScreen({
   }
 
   function handleDragEnter(event: DragEvent<HTMLDivElement>) {
-    if (!hasFileDrag(event)) return;
+    // 自家拖出的原生拖拽也会带 Files，不能当成外部文件显示上传层。
+    if (!hasFileDrag(event) || draggingOutRef.current) return;
     event.preventDefault();
     dragDepth.current += 1;
     setDragActive(true);
@@ -750,7 +776,9 @@ function MainScreen({
 
   function handleDragOver(event: DragEvent<HTMLDivElement>) {
     if (!hasFileDrag(event)) return;
+    // 无论是否自家拖出都阻止默认文件导航；自家拖出不显示“松开即可上传”。
     event.preventDefault();
+    if (draggingOutRef.current) return;
     event.dataTransfer.dropEffect = 'copy';
   }
 
@@ -764,6 +792,10 @@ function MainScreen({
     event.preventDefault();
     dragDepth.current = 0;
     setDragActive(false);
+    if (draggingOutRef.current) {
+      clearDragOut();
+      return;
+    }
     if (hasFileDrag(event)) void uploadDropped();
   }
 
