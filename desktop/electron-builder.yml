@@ -57,3 +57,21 @@ dmg:
       y: 220
       type: link
       path: /Applications
+
+win:
+  icon: resources/icon.ico
+  artifactName: QuickTalk-${version}-${arch}-setup.${ext}
+  target:
+    - target: nsis
+      arch:
+        - x64
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: QuickTalk-千树聊单助手
+  uninstallDisplayName: QuickTalk-千树聊单助手

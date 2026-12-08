@@ -10,7 +10,10 @@
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "dist:mac": "electron-builder --mac --arm64 --publish never",
-    "dist:mac:dir": "electron-builder --mac dir --arm64 --publish never"
+    "dist:mac:dir": "electron-builder --mac dir --arm64 --publish never",
+    "dist:win": "electron-builder --win --x64 --publish never",
+    "release:mac": "bash scripts/release-mac.sh",
+    "release:win": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1"
   },
   "dependencies": {
     "koffi": "^3.4.0",
