@@ -751,10 +751,18 @@ function MainScreen({
   async function cancelUpload() {
     if (!uploadBatchId || cancellingUpload) return;
     setCancellingUpload(true);
-    const result = await window.quicktalk.cancelUpload(uploadBatchId);
-    if (!result.ok) {
+    try {
+      const result = await window.quicktalk.cancelUpload(uploadBatchId);
+      if (!result.ok) {
+        setCancellingUpload(false);
+        setNotice(result.error.message);
+        return;
+      }
+      // 批次已结束或记录已过期时不会再有结果回来，直接恢复按钮，避免一直显示“取消中”。
+      if (!result.data.cancelled) setCancellingUpload(false);
+    } catch {
       setCancellingUpload(false);
-      setNotice(result.error.message);
+      setNotice('取消失败，请重试');
     }
   }
 

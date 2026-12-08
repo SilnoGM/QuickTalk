@@ -368,12 +368,17 @@ async function authorizedDownloadTo(route: string, targetPath: string) {
   }
 }
 
-function writeChunk(request: ClientRequest, chunk: Buffer): Promise<void> {
+function writeChunk(
+  request: ClientRequest,
+  chunk: Buffer,
+  signal?: AbortSignal
+): Promise<void> {
   return new Promise((resolve, reject) => {
     let settled = false;
     const cleanup = () => {
       request.off('drain', onDrain);
       request.off('error', onError);
+      request.off('close', onClose);
     };
     const finish = (error?: Error) => {
       if (settled) return;
@@ -384,13 +389,21 @@ function writeChunk(request: ClientRequest, chunk: Buffer): Promise<void> {
     };
     const onDrain = () => finish();
     const onError = (error: Error) => finish(error);
+    // request.destroy() 之后 'error' 可能先于这里注册就发完了，只等 drain 会永远挂住；
+    // 'close' 一定会在销毁后触发，用它兜底结束等待。
+    const onClose = () => finish(new Error('UPLOAD_ABORTED'));
     request.once('error', onError);
-    if (request.destroyed) {
+    request.once('close', onClose);
+    if (signal?.aborted || request.destroyed) {
       finish(new Error('UPLOAD_ABORTED'));
       return;
     }
-    if (request.write(chunk)) finish();
-    else request.once('drain', onDrain);
+    try {
+      if (request.write(chunk)) finish();
+      else request.once('drain', onDrain);
+    } catch (error) {
+      finish(error instanceof Error ? error : new Error('UPLOAD_ABORTED'));
+    }
   });
 }
 
@@ -446,12 +459,15 @@ async function uploadToGateway(
 
   let aborted = false;
   let timedOut = false;
+  let readStream: ReturnType<typeof createReadStream> | null = null;
   const timer = setTimeout(() => {
     timedOut = true;
     request.destroy(new Error('UPLOAD_TIMEOUT'));
   }, 5 * 60_000);
   const abort = () => {
     aborted = true;
+    // 先停掉本地读流，避免取消后继续把大文件读完。
+    readStream?.destroy();
     request.destroy(new Error('UPLOAD_ABORTED'));
   };
   if (signal) {
@@ -483,12 +499,15 @@ async function uploadToGateway(
   void responsePromise.catch(() => undefined);
 
   try {
-    await writeChunk(request, prefix);
-    const stream = createReadStream(filePath);
+    await writeChunk(request, prefix, signal);
+    readStream = createReadStream(filePath);
     let sent = 0;
-    for await (const chunk of stream) {
+    for await (const chunk of readStream) {
+      if (aborted || signal?.aborted) {
+        throw new GatewayError('UPLOAD_CANCELLED', '已取消上传', 0);
+      }
       const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-      await writeChunk(request, buffer);
+      await writeChunk(request, buffer, signal);
       sent += buffer.length;
       try {
         onProgress?.(sent, size);
@@ -496,7 +515,7 @@ async function uploadToGateway(
         // 进度回调异常不能中断上传。
       }
     }
-    await writeChunk(request, suffix);
+    await writeChunk(request, suffix, signal);
     request.end();
 
     const response = await responsePromise;
@@ -516,6 +535,7 @@ async function uploadToGateway(
     }
     return body as FileEntry;
   } catch (error) {
+    readStream?.destroy();
     request.destroy();
     if (aborted || signal?.aborted) {
       throw new GatewayError('UPLOAD_CANCELLED', '已取消上传', 0);
@@ -655,6 +675,13 @@ async function runUploadBatch(
   const names = filePaths.map((filePath) => path.basename(filePath));
   sendProgress(send, { batchId, phase: 'start', total: filePaths.length, items: names });
   const results: UploadBatchItem[] = [];
+  // 取消时不依赖底层 HTTP 清理一定及时返回：一旦 abort，批次立即按“已取消”收尾。
+  const cancelledPromise = new Promise<never>((_resolve, reject) => {
+    const onAbort = () => reject(new GatewayError('UPLOAD_CANCELLED', '已取消上传', 0));
+    if (controller.signal.aborted) onAbort();
+    else controller.signal.addEventListener('abort', onAbort, { once: true });
+  });
+  cancelledPromise.catch(() => undefined);
 
   for (let index = 0; index < filePaths.length; index += 1) {
     const filePath = filePaths[index]!;
@@ -695,7 +722,7 @@ async function runUploadBatch(
         throw new GatewayError('UNSUPPORTED_TYPE', '不支持的文件类型', 415);
       }
       let lastProgressAt = 0;
-      const file = await authorizedUpload(
+      const uploadPromise = authorizedUpload(
         filePath,
         directory,
         controller.signal,
@@ -717,6 +744,9 @@ async function runUploadBatch(
           });
         }
       );
+      // 被取消时底层上传可能还在清理，race 保证批次立刻结束；后台 Promise 单独吞掉。
+      uploadPromise.catch(() => undefined);
+      const file = await Promise.race([uploadPromise, cancelledPromise]);
       results.push({ name, ok: true, file });
       sendProgress(send, {
         batchId,
