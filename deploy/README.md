@@ -85,6 +85,24 @@ docker compose -f deploy/docker-compose.yml exec gateway \
 
 种子只创建缺失账号，不覆盖已有密码。
 
+## 批量创建用户目录（NAS 终端）
+
+管理后台“新建用户”只写数据库，要求 `users/` 下目录已存在。批量建目录用脚本：
+
+```bash
+# 从 Mac 传到 NAS，然后在 NAS 终端执行（需要能访问 docker）
+scp deploy/nas/create-folders.sh <NAS账号>@192.168.1.37:/tmp/
+ssh <NAS账号>@192.168.1.37
+sudo bash /tmp/create-folders.sh
+```
+
+- 默认创建脚本内置名单，目录名 = 用户名；也可追加参数只建指定目录：`bash /tmp/create-folders.sh alice bob`。
+- 目录在运行中的网关容器内创建，读取容器的 `NAS_USERS_ROOT`，与网关看到的路径一致；脚本同时打印对应宿主机路径。
+- 幂等：已存在的目录跳过；同名文件或符号链接报失败并以非 0 退出。
+- 目录建好后，在管理后台“新建用户”选择对应目录；用户名与目录名保持一致。
+- 容器按镜像名 `quicktalk-gateway` 自动查找，可用 `QT_GATEWAY_CONTAINER` 指定。
+- 目录由容器用户创建（当前镜像为 root）；若需要人工通过 SMB 往用户目录放素材，先在 NAS 上调整属主/权限。
+
 ## 本地验证
 
 ```bash
