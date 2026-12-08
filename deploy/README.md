@@ -171,7 +171,7 @@ Windows 安装包当前未签名，更新器已关闭发布者签名校验；首
 
 - 飞牛「启动」只 start 已有容器，不会按新 image 重建；换镜像必须删除旧容器或用新容器名部署。
 - 旧项目 `quicktalk-app4` 已停止并保留用于回滚。
-- `updates/` 已挂载并生效：`latest-mac.yml`、`latest.yml`、`QuickTalk-1.0.2-arm64.dmg` 已就位；`QuickTalk-1.0.2-arm64.zip`、`QuickTalk-1.0.2-x64-setup.exe` 和 `.blockmap` 待移入 `/vol1/1000/QuickTalk/updates/`。
+- `updates/` 已挂载并生效，6 个文件全部就位（`latest-mac.yml`、`latest.yml`、dmg、zip、exe、exe.blockmap），经网关访问均返回 200。
 
 以下为 1.0.0 首次部署记录：
 
