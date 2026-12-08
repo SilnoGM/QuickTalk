@@ -87,12 +87,12 @@ echo "== verify DMG =="
 hdiutil verify "$DMG" >/dev/null
 spctl -a -t open --context context:primary-signature -vv "$DMG"
 
-rm -f "dist/QuickTalk-${VERSION}-arm64.dmg.blockmap" "dist/QuickTalk-${VERSION}-arm64.zip.blockmap"
-EXTRA_ARTIFACTS=()
+# 保留 blockmap，应用内更新才能走差分下载。
+ARTIFACTS=("$DMG" "$ZIP")
 if [ -f "dist/QuickTalk-${VERSION}-x64-setup.exe" ]; then
-  EXTRA_ARTIFACTS+=("dist/QuickTalk-${VERSION}-x64-setup.exe")
+  ARTIFACTS+=("dist/QuickTalk-${VERSION}-x64-setup.exe")
 fi
-shasum -a 256 "$DMG" "$ZIP" "${EXTRA_ARTIFACTS[@]}" | tee "dist/SHA256SUMS-${VERSION}.txt"
+shasum -a 256 "${ARTIFACTS[@]}" | tee "dist/SHA256SUMS-${VERSION}.txt"
 
 echo "== done =="
 echo "$DMG"

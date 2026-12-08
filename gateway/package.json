@@ -1,6 +1,6 @@
 {
   "name": "quicktalk-gateway",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "QuickTalk 网关：认证、设备绑定、目录与文件读取",
