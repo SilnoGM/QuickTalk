@@ -167,6 +167,14 @@ Windows 安装包当前未签名，更新器已关闭发布者签名校验；首
 
 ## NAS 实机现状
 
+**当前运行（2026-12-08 起）**：项目 `quicktalk-app5`，`/vol1/1000/QuickTalkApp5/docker-compose.yml`，镜像 `quicktalk-gateway:1.0.2`，容器 `quicktalk-gateway-102`、`quicktalk-caddy-102`，网络 `quicktalk-app5_default`，端口 `192.168.1.37:8443`。`/health` 返回 1.0.2，`/admin/` 200。
+
+- 飞牛「启动」只 start 已有容器，不会按新 image 重建；换镜像必须删除旧容器或用新容器名部署。
+- 旧项目 `quicktalk-app4` 已停止并保留用于回滚。
+- `updates/` 已挂载并生效：`latest-mac.yml`、`latest.yml`、`QuickTalk-1.0.2-arm64.dmg` 已就位；`QuickTalk-1.0.2-arm64.zip`、`QuickTalk-1.0.2-x64-setup.exe` 和 `.blockmap` 待移入 `/vol1/1000/QuickTalk/updates/`。
+
+以下为 1.0.0 首次部署记录：
+
 2026-12-06 在飞牛 NAS 上通过 Docker UI 创建项目 `quicktalk-app4`，2026-12-08 重建为 1.0.0：
 
 - Compose 文件：`/vol1/1000/QuickTalkApp4/docker-compose.yml`
