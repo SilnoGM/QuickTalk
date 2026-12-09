@@ -109,7 +109,7 @@ echo
 echo "== 接下来在 NAS 上操作 =="
 cat <<EOF
 1. 备份数据库（活库用 sqlite backup，避免直接 cp 不一致）：
-   sudo docker exec quicktalk-gateway-104 node -e "require('better-sqlite3')('/data/quicktalk.db').backup('/data/quicktalk.db.bak-\$(date +%Y%m%d-%H%M)').then(()=>console.log('ok'))"
+   sudo docker exec quicktalk-gateway-105 node -e "require('better-sqlite3')('/data/quicktalk.db').backup('/data/quicktalk.db.bak-\$(date +%Y%m%d-%H%M)').then(()=>console.log('ok'))"
 2. 打开飞牛 Docker → 镜像 → 导入，选择：
    ${TARBALL}
 3. 编辑 Compose（当前项目 quicktalk-app5，/vol1/1000/QuickTalkApp5/docker-compose.yml）：

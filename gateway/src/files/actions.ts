@@ -283,8 +283,9 @@ export function registerFileActionRoutes(app: FastifyInstance, config: AppConfig
     const targetDirInput = input.path === undefined ? row.parentPath : parseRelativePath(input.path);
     const name = input.name === undefined ? row.name : safeEntryName(input.name);
     const ext = extensionOf(name);
-    if (!isSupportedUpload(ext)) {
-      throw new AppError(415, 'UNSUPPORTED_TYPE', '不支持的文件类型');
+    // 重命名只允许改主文件名；扩展名保持不变，避免误改格式或触发重新类型识别。
+    if (ext !== row.ext) {
+      throw new AppError(400, 'EXTENSION_LOCKED', '只能修改文件名，不能修改扩展名');
     }
 
     const rootReal = await userRootRealPath(config, db, userId);
@@ -317,7 +318,7 @@ export function registerFileActionRoutes(app: FastifyInstance, config: AppConfig
 
     const stat = await fs.stat(targetPath);
     const kind = fileKind(ext);
-    // 改扩展名可能改变类型（例如 png → mp4），旧封面/尺寸不能沿用。
+    // 扩展名已锁定，kind 正常情况下不会变；保留防御分支，避免索引不一致时沿用旧封面/尺寸。
     const kindChanged = kind !== row.kind;
     const keepsThumbnail = kind === 'image' || kind === 'video';
     try {

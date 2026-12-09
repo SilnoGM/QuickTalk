@@ -191,12 +191,12 @@ Windows 安装包当前未签名，更新器已关闭发布者签名校验；首
 
 ## NAS 实机现状
 
-**当前运行（2026-12-09 10:33 起）**：项目 `quicktalk-app5`，`/vol1/1000/QuickTalkApp5/docker-compose.yml`，镜像 `quicktalk-gateway:1.0.5`，容器 `quicktalk-gateway-105`、`quicktalk-caddy-102`，网络 `quicktalk-app5_default`，端口 `192.168.1.37:8443`。`/health` 返回 1.0.5，`/admin/` 200，`/api/v1/files/:id/download` 未授权返回 401（路由已生效）。
+**当前运行（2026-12-09 11:01 起）**：项目 `quicktalk-app5`，`/vol1/1000/QuickTalkApp5/docker-compose.yml`，镜像 `quicktalk-gateway:1.0.6`，容器 `quicktalk-gateway-106`、`quicktalk-caddy-102`，网络 `quicktalk-app5_default`，端口 `192.168.1.37:8443`。`/health` 返回 1.0.6，`/admin/` 200，`/api/v1/files/:id/download` 未授权返回 401（路由已生效）。
 
 - 飞牛「启动」只 start 已有容器，不会按新 image 重建；换镜像必须删除旧容器或用新容器名部署。
 - Caddy 的 `reverse_proxy` 必须指向服务名 `gateway2:8787`，不要写死容器名，否则换容器名后会 502。修改 `configs` 内联内容后需要 `docker compose up -d --force-recreate caddy` 才会生效。
-- 旧项目 `quicktalk-app4` 已停止并保留用于回滚；1.0.2 容器 `quicktalk-gateway-102` 已被 1.0.5 替换。部署前备份：`quicktalk.db.bak-20261209-1033`、`docker-compose.yml.bak-20261209-1033`。
-- `updates/` 已更新到 1.0.5：`latest-mac.yml`、`latest.yml` 与 dmg/zip/exe/blockmap 共 8 个文件，两个清单均含 `releaseNotes: 软件功能常规优化`；保留 1.0.2、1.0.3 旧包用于回滚。
+- 旧项目 `quicktalk-app4` 已停止并保留用于回滚；1.0.2 容器 `quicktalk-gateway-102` 已被 1.0.6 替换。部署前备份：`quicktalk.db.bak-20261209-1101`、`docker-compose.yml.bak-20261209-1101`。
+- `updates/` 已更新到 1.0.6：`latest-mac.yml`、`latest.yml` 与 dmg/zip/exe/blockmap 共 8 个文件，两个清单均含 `releaseNotes: 重命名文件时只允许修改文件名，扩展名保持不变`；保留 1.0.2、1.0.3、1.0.5 旧包用于回滚。
 
 以下为 1.0.0 首次部署记录：
 

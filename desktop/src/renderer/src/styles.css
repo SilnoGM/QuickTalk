@@ -1071,6 +1071,30 @@ button.entry:hover {
   outline: none;
 }
 
+.promptfield {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.promptfield .promptinput {
+  flex: 1;
+  min-width: 0;
+}
+
+.promptsuffix {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--qt-border);
+  border-radius: 8px;
+  background: #f8fafc;
+  color: var(--qt-text-disabled);
+  font-size: 12px;
+}
+
 .promptactions {
   display: flex;
   justify-content: flex-end;

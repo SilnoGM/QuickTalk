@@ -11,6 +11,8 @@ import {
 type PromptOptions = {
   title: string;
   initialValue?: string;
+  // 固定后缀（如 ".mp4"）：输入框只编辑主文件名，提交时自动拼回。
+  lockedSuffix?: string;
   placeholder?: string;
   confirmText?: string;
   cancelText?: string;
@@ -60,9 +62,15 @@ export function PromptProvider({ children }: { children: ReactNode }) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const next = value.trim();
+    const suffix = request?.lockedSuffix ?? '';
+    let next = value.trim();
     if (!next) return;
-    finish(next);
+    // 允许直接粘贴完整文件名；主名已带后缀时不再重复追加。
+    if (suffix && next.toLowerCase().endsWith(suffix.toLowerCase())) {
+      next = next.slice(0, -suffix.length).trim();
+      if (!next) return;
+    }
+    finish(`${next}${suffix}`);
   }
 
   return (
@@ -86,13 +94,20 @@ export function PromptProvider({ children }: { children: ReactNode }) {
         >
           <form className="promptcard" onSubmit={submit}>
             <h3>{request.title}</h3>
-            <input
-              ref={inputRef}
-              className="promptinput"
-              value={value}
-              placeholder={request.placeholder ?? ''}
-              onChange={(event) => setValue(event.target.value)}
-            />
+            <div className="promptfield">
+              <input
+                ref={inputRef}
+                className="promptinput"
+                value={value}
+                placeholder={request.placeholder ?? ''}
+                onChange={(event) => setValue(event.target.value)}
+              />
+              {request.lockedSuffix ? (
+                <span className="promptsuffix" title="扩展名不可修改">
+                  {request.lockedSuffix}
+                </span>
+              ) : null}
+            </div>
             <div className="promptactions">
               <button type="button" className="secondary small" onClick={() => finish(null)}>
                 {request.cancelText ?? '取消'}

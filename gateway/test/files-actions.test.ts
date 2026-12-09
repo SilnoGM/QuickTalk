@@ -222,6 +222,60 @@ describe('file index, thumbnail and actions', () => {
     expect(thumbAfter.statusCode).toBe(200);
   });
 
+  it('locks the extension when renaming', async () => {
+    const uploaded = await upload(ctx, token, uploadForm(png, 'lock.png'));
+    const file = uploaded.json() as { id: string };
+
+    const changedExt = await ctx.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/files/${file.id}`,
+      headers: authHeader(token),
+      payload: { name: 'lock.mp4' }
+    });
+    expect(changedExt.statusCode).toBe(400);
+    expect(changedExt.json()).toMatchObject({ code: 'EXTENSION_LOCKED' });
+
+    const removedExt = await ctx.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/files/${file.id}`,
+      headers: authHeader(token),
+      payload: { name: 'lock' }
+    });
+    expect(removedExt.statusCode).toBe(400);
+    expect(removedExt.json()).toMatchObject({ code: 'EXTENSION_LOCKED' });
+
+    const renamed = await ctx.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/files/${file.id}`,
+      headers: authHeader(token),
+      payload: { name: 'renamed.png' }
+    });
+    expect(renamed.statusCode).toBe(200);
+    expect(renamed.json()).toMatchObject({ name: 'renamed.png' });
+
+    // 已有非上传白名单文件只要扩展名不变，也应允许重命名。
+    await fs.writeFile(path.join(ctx.usersRoot, 'alice', 'archive.zip'), 'zip-bytes');
+    const listed = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/files',
+      headers: authHeader(token)
+    });
+    const archive = (listed.json() as { files: Array<{ id: string; name: string }> }).files.find(
+      (row) => row.name === 'archive.zip'
+    );
+    expect(archive).toBeTruthy();
+    if (!archive) throw new Error('archive.zip was not indexed');
+
+    const renamedArchive = await ctx.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/files/${archive.id}`,
+      headers: authHeader(token),
+      payload: { name: 'renamed.zip' }
+    });
+    expect(renamedArchive.statusCode).toBe(200);
+    expect(renamedArchive.json()).toMatchObject({ name: 'renamed.zip' });
+  });
+
   it('rejects unsupported names, duplicate paths and over-quota uploads', async () => {
     const unsupported = await upload(ctx, token, uploadForm(png, 'evil.exe'));
     expect(unsupported.statusCode).toBe(415);

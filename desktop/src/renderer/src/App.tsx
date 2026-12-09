@@ -115,6 +115,14 @@ function mediaUrl(file: FileEntry) {
   return `qtmedia://media/${file.id}?v=${encodeURIComponent(file.mtime)}`;
 }
 
+// 重命名只允许改主文件名；后缀从原文件名拆出并固定，保留原始大小写。
+function splitFileName(name: string) {
+  const index = name.lastIndexOf('.');
+  return index > 0
+    ? { base: name.slice(0, index), suffix: name.slice(index) }
+    : { base: name, suffix: '' };
+}
+
 function LoginScreen({ onSuccess }: { onSuccess: (session: SessionView) => void }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -911,9 +919,25 @@ function MainScreen({
 
   async function renameFile(file: FileEntry) {
     setMenu(null);
-    const name = await prompt({ title: '重命名文件', initialValue: file.name, placeholder: '输入文件名' });
-    if (!name?.trim() || name.trim() === file.name) return;
-    const result = await window.quicktalk.updateFile(file.id, { name: name.trim() });
+    const { base, suffix } = splitFileName(file.name);
+    const name = await prompt({
+      title: '重命名文件',
+      initialValue: base,
+      lockedSuffix: suffix,
+      placeholder: '输入文件名'
+    });
+    const next = name?.trim();
+    if (!next || next === file.name) return;
+    if (suffix) {
+      if (!next.toLowerCase().endsWith(suffix.toLowerCase())) {
+        setNotice('只能修改文件名，不能修改扩展名');
+        return;
+      }
+    } else if (next.includes('.')) {
+      setNotice('只能修改文件名，不能添加扩展名');
+      return;
+    }
+    const result = await window.quicktalk.updateFile(file.id, { name: next });
     if (!result.ok) {
       setNotice(result.error.message);
       return;
