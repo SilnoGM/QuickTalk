@@ -8,6 +8,7 @@ import { files, type FileRow } from '../db/schema.js';
 import type { AppDb } from '../db/types.js';
 import { AppError } from '../errors.js';
 import { removeQuietly, resolveFile } from './fs.js';
+import { extractVideoCover, probeVideo } from './media.js';
 
 async function imageSource(file: FileRow, rootReal: string) {
   if (file.kind !== 'image') {
@@ -55,7 +56,7 @@ export async function ensureThumbnail(
   file: FileRow,
   rootReal: string
 ) {
-  if (file.kind !== 'image') {
+  if (file.kind !== 'image' && file.kind !== 'video') {
     throw new AppError(415, 'THUMBNAIL_UNAVAILABLE', '该文件不支持缩略图');
   }
 
@@ -71,6 +72,28 @@ export async function ensureThumbnail(
 
   const source = await resolveFile(rootReal, file.relativePath);
   await fs.mkdir(path.dirname(target), { recursive: true });
+
+  if (file.kind === 'video') {
+    try {
+      const meta = await probeVideo(source.realPath);
+      await extractVideoCover(source.realPath, target, meta.durationMs);
+      db.update(files)
+        .set({
+          thumbStatus: 'ready',
+          width: meta.width,
+          height: meta.height,
+          durationMs: meta.durationMs
+        })
+        .where(eq(files.id, file.id))
+        .run();
+      return fs.readFile(target);
+    } catch (error) {
+      db.update(files).set({ thumbStatus: 'failed' }).where(eq(files.id, file.id)).run();
+      if (error instanceof AppError) throw error;
+      throw new AppError(500, 'THUMBNAIL_FAILED', '视频封面生成失败');
+    }
+  }
+
   const temp = path.join(path.dirname(target), `.${randomUUID()}.tmp`);
 
   try {

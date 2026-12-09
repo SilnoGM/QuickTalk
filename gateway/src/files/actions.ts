@@ -161,7 +161,7 @@ export function registerFileActionRoutes(app: FastifyInstance, config: AppConfig
           width: null,
           height: null,
           durationMs: null,
-          thumbStatus: kind === 'image' ? 'pending' : 'failed',
+          thumbStatus: kind === 'image' || kind === 'video' ? 'pending' : 'failed',
           indexedAt: now,
           deletedAt: null
         })
@@ -173,7 +173,7 @@ export function registerFileActionRoutes(app: FastifyInstance, config: AppConfig
             kind,
             sizeBytes: stat.size,
             mtime: stat.mtime.toISOString(),
-            thumbStatus: kind === 'image' ? 'pending' : 'failed',
+            thumbStatus: kind === 'image' || kind === 'video' ? 'pending' : 'failed',
             indexedAt: now,
             deletedAt: null
           }
@@ -317,6 +317,9 @@ export function registerFileActionRoutes(app: FastifyInstance, config: AppConfig
 
     const stat = await fs.stat(targetPath);
     const kind = fileKind(ext);
+    // 改扩展名可能改变类型（例如 png → mp4），旧封面/尺寸不能沿用。
+    const kindChanged = kind !== row.kind;
+    const keepsThumbnail = kind === 'image' || kind === 'video';
     try {
       db.update(files)
         .set({
@@ -326,10 +329,10 @@ export function registerFileActionRoutes(app: FastifyInstance, config: AppConfig
           ext,
           kind,
           mtime: stat.mtime.toISOString(),
-          thumbStatus: kind === 'image' ? row.thumbStatus : 'failed',
-          width: kind === 'image' ? row.width : null,
-          height: kind === 'image' ? row.height : null,
-          durationMs: kind === 'image' ? row.durationMs : null,
+          thumbStatus: keepsThumbnail ? (kindChanged ? 'pending' : row.thumbStatus) : 'failed',
+          width: keepsThumbnail && !kindChanged ? row.width : null,
+          height: keepsThumbnail && !kindChanged ? row.height : null,
+          durationMs: keepsThumbnail && !kindChanged ? row.durationMs : null,
           indexedAt: new Date().toISOString()
         })
         .where(eq(files.id, row.id))
@@ -339,7 +342,7 @@ export function registerFileActionRoutes(app: FastifyInstance, config: AppConfig
       throw error;
     }
 
-    if (kind !== 'image') {
+    if (!keepsThumbnail || kindChanged) {
       await removeQuietly(thumbnailPath(config, userId, row.id));
     }
     writeAudit(db, request, {

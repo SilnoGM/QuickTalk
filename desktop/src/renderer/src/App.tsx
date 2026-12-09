@@ -85,7 +85,9 @@ function FileThumb({ file, compact = false }: { file: FileEntry; compact?: boole
   const [src, setSrc] = useState<string | null>(null);
 
   useEffect(() => {
-    if (file.kind !== 'image' || file.thumb_status === 'failed') return undefined;
+    if ((file.kind !== 'image' && file.kind !== 'video') || file.thumb_status === 'failed') {
+      return undefined;
+    }
     let active = true;
     void window.quicktalk.getThumbnail(file.id, file.mtime).then((result) => {
       if (active && result.ok) setSrc(result.data);
@@ -95,9 +97,9 @@ function FileThumb({ file, compact = false }: { file: FileEntry; compact?: boole
     };
   }, [file.id, file.kind, file.mtime, file.thumb_status]);
 
-  if (file.kind === 'image' && src) {
+  if ((file.kind === 'image' || file.kind === 'video') && src) {
     return (
-      <span className={`thumb image ${compact ? 'compact' : ''}`}>
+      <span className={`thumb ${file.kind} ${compact ? 'compact' : ''}`}>
         <img src={src} alt="" draggable={false} />
       </span>
     );
@@ -107,6 +109,10 @@ function FileThumb({ file, compact = false }: { file: FileEntry; compact?: boole
       <FileIcon kind={file.kind} />
     </span>
   );
+}
+
+function mediaUrl(file: FileEntry) {
+  return `qtmedia://media/${file.id}?v=${encodeURIComponent(file.mtime)}`;
 }
 
 function LoginScreen({ onSuccess }: { onSuccess: (session: SessionView) => void }) {
@@ -325,6 +331,7 @@ function MainScreen({
   const [preview, setPreview] = useState<{
     file: FileEntry;
     src: string | null;
+    poster: string | null;
     loading: boolean;
     error: string;
   } | null>(null);
@@ -337,6 +344,7 @@ function MainScreen({
   } | null>(null);
   const [copying, setCopying] = useState(false);
   const [taking, setTaking] = useState(false);
+  const [preparingIds, setPreparingIds] = useState<Set<string>>(() => new Set());
   const [previewMessage, setPreviewMessage] = useState('');
   const [pasteTarget, setPasteTarget] = useState<{ name: string } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -394,7 +402,20 @@ function MainScreen({
   function prepareDragNow(file: FileEntry) {
     if (offline) return;
     cancelPrepareDrag();
-    void window.quicktalk.prepareDrag(dragInput(file));
+    setPreparingIds((current) => {
+      if (current.has(file.id)) return current;
+      const next = new Set(current);
+      next.add(file.id);
+      return next;
+    });
+    void window.quicktalk.prepareDrag(dragInput(file)).then(() => {
+      setPreparingIds((current) => {
+        if (!current.has(file.id)) return current;
+        const next = new Set(current);
+        next.delete(file.id);
+        return next;
+      });
+    });
   }
 
   function handleDragStart(event: DragEvent<HTMLElement>, file: FileEntry) {
@@ -547,6 +568,8 @@ function MainScreen({
   const netState = offline ? 'offline' : loading && !data ? 'connecting' : 'online';
   const netLabel = netState === 'offline' ? '离线' : netState === 'connecting' ? '连接中' : '在线';
   const selectedFiles = visibleFiles.filter((file) => selectedIds.has(file.id));
+  const selectedImages = selectedFiles.filter((file) => file.kind === 'image');
+  const selectedNonImages = selectedFiles.length - selectedImages.length;
   const activeUploadIndex = uploadRows.findIndex((row) => row.status === 'uploading');
   const finishedUploads = uploadRows.filter(
     (row) => row.status === 'done' || row.status === 'error'
@@ -598,11 +621,12 @@ function MainScreen({
   }
 
   async function takeSelected() {
-    const images = selectedFiles.filter((file) => file.kind === 'image');
+    const images = selectedImages;
     if (images.length === 0) {
-      setNotice('当前版本仅支持图片取用');
+      setNotice('视频/文件请直接拖到聊天窗口发送');
       return;
     }
+    const skipped = selectedFiles.length - images.length;
     if (images.length > 1 && !window.confirm(`将依次取用 ${images.length} 张图片，可能只保留最后一次粘贴结果，继续？`)) {
       return;
     }
@@ -624,15 +648,19 @@ function MainScreen({
     }
     setTaking(false);
     setReloadKey((value) => value + 1);
-    if (pasted) setNotice(images.length > 1 ? `已取用 ${images.length} 张图片` : '已粘贴到聊天窗口', 'ok');
+    if (pasted) {
+      const base = images.length > 1 ? `已取用 ${images.length} 张图片` : '已粘贴到聊天窗口';
+      setNotice(skipped > 0 ? `${base}；另有 ${skipped} 项请拖到聊天窗口` : base, 'ok');
+    }
   }
 
   async function copySelected() {
-    const images = selectedFiles.filter((file) => file.kind === 'image');
+    const images = selectedImages;
     if (images.length === 0) {
-      setNotice('当前版本仅支持图片复制');
+      setNotice('视频/文件请直接拖到聊天窗口发送');
       return;
     }
+    const skipped = selectedFiles.length - images.length;
     setCopying(true);
     setNotice('');
     for (const file of images) {
@@ -645,7 +673,8 @@ function MainScreen({
     }
     setCopying(false);
     setReloadKey((value) => value + 1);
-    setNotice(images.length > 1 ? `已复制 ${images.length} 张图片` : '已复制，请手动粘贴', 'ok');
+    const base = images.length > 1 ? `已复制 ${images.length} 张图片` : '已复制，请手动粘贴';
+    setNotice(skipped > 0 ? `${base}；另有 ${skipped} 项请拖到聊天窗口` : base, 'ok');
   }
 
   async function deleteSelected() {
@@ -814,15 +843,30 @@ function MainScreen({
   }
 
   async function openPreview(file: FileEntry) {
-    if (file.kind !== 'image') return;
+    if (file.kind !== 'image' && file.kind !== 'video') return;
     setNotice('');
     setPreviewMessage('');
     setZoom(100);
     setPasteTarget(null);
+
+    if (file.kind === 'video') {
+      // 视频直接走 Range 流式预览，不预热原文件，避免打开预览就整份下载。
+      setPreview({ file, src: mediaUrl(file), poster: null, loading: false, error: '' });
+      if (file.thumb_status !== 'failed') {
+        void window.quicktalk.getThumbnail(file.id, file.mtime).then((result) => {
+          if (!result.ok) return;
+          setPreview((current) =>
+            current && current.file.id === file.id ? { ...current, poster: result.data } : current
+          );
+        });
+      }
+      return;
+    }
+
     void window.quicktalk.getPasteTarget().then((result) => {
       if (result.ok) setPasteTarget(result.data);
     });
-    setPreview({ file, src: null, loading: true, error: '' });
+    setPreview({ file, src: null, poster: null, loading: true, error: '' });
     // 打开预览通常意味着接下来要取用或拖拽，顺手把原文件预热到缓存。
     prepareDragNow(file);
     const result = await window.quicktalk.getPreview(file.id, file.mtime);
@@ -995,14 +1039,18 @@ function MainScreen({
 
   useEffect(() => {
     if (!preview) return undefined;
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closePreview();
-      else if (event.key === '+' || event.key === '=') setZoom((value) => Math.min(200, value + 25));
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closePreview();
+        return;
+      }
+      if (preview.file.kind !== 'image') return;
+      if (event.key === '+' || event.key === '=') setZoom((value) => Math.min(200, value + 25));
       else if (event.key === '-') setZoom((value) => Math.max(50, value - 25));
       else if (event.key === '0') setZoom(100);
     };
-    window.addEventListener('keydown', escape);
-    return () => window.removeEventListener('keydown', escape);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [preview]);
 
   if (showPhrases) {
@@ -1247,6 +1295,9 @@ function MainScreen({
                       }}
                     >
                       <FileThumb file={file} />
+                      {preparingIds.has(file.id) ? (
+                        <span className="thumbprep">准备中</span>
+                      ) : null}
                       {selectedIds.has(file.id) ? (
                         <span className="thumbcheck"><Icon name="check" /></span>
                       ) : null}
@@ -1280,7 +1331,10 @@ function MainScreen({
                       <FileThumb file={file} compact />
                       <div className="lmain">
                         <div className="lname">{file.name}</div>
-                        <div className="lmeta">{formatBytes(file.size_bytes)} · {formatDate(file.mtime)}</div>
+                        <div className="lmeta">
+                          {formatBytes(file.size_bytes)} · {formatDate(file.mtime)}
+                          {preparingIds.has(file.id) ? ' · 准备中' : ''}
+                        </div>
                       </div>
                       {selectedIds.has(file.id) ? (
                         <span className="lcheck"><Icon name="check" /></span>
@@ -1297,16 +1351,27 @@ function MainScreen({
       <footer className="actionbar">
         {selectedFiles.length > 0 ? (
           <>
-            <button className="btn pri" onClick={takeSelected} disabled={taking || copying}>
-              {taking ? '取用中…' : selectedFiles.length > 1 ? '批量取用' : '取用'}
-            </button>
-            <button className="btn" onClick={copySelected} disabled={taking || copying}>
-              {copying ? '复制中…' : '仅复制'}
-            </button>
+            {selectedImages.length > 0 ? (
+              <>
+                <button className="btn pri" onClick={takeSelected} disabled={taking || copying}>
+                  {taking ? '取用中…' : selectedImages.length > 1 ? '批量取用' : '取用'}
+                </button>
+                <button className="btn" onClick={copySelected} disabled={taking || copying}>
+                  {copying ? '复制中…' : '仅复制'}
+                </button>
+              </>
+            ) : (
+              <span className="barhint">视频/文件请直接拖到聊天窗口发送</span>
+            )}
             {selectedFiles.length > 1 ? (
               <button className="btn danger" onClick={deleteSelected}>删除</button>
             ) : null}
-            <span className="cnt">已选 {selectedFiles.length} 项</span>
+            <span className="cnt">
+              已选 {selectedFiles.length} 项
+              {selectedImages.length > 0 && selectedNonImages > 0
+                ? ` · ${selectedNonImages} 项需拖拽`
+                : ''}
+            </span>
           </>
         ) : (
           <>
@@ -1454,6 +1519,24 @@ function MainScreen({
             <div className="pvimg">
               {preview.loading ? (
                 <span className="pvhint">正在加载预览…</span>
+              ) : preview.error ? (
+                <span className="pvhint">{preview.error}</span>
+              ) : preview.file.kind === 'video' && preview.src ? (
+                <video
+                  className="pvvideo"
+                  src={preview.src}
+                  poster={preview.poster ?? undefined}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  onError={() =>
+                    setPreview((current) =>
+                      current && current.file.id === preview.file.id
+                        ? { ...current, error: '无法在应用内播放（可能是编码不支持），关闭后可拖到聊天窗口发送' }
+                        : current
+                    )
+                  }
+                />
               ) : preview.src ? (
                 <img
                   className="pvimage"
@@ -1467,9 +1550,9 @@ function MainScreen({
                   style={{ transform: `scale(${zoom / 100})` }}
                 />
               ) : (
-                <span className="pvhint">{preview.error || '无法预览'}</span>
+                <span className="pvhint">无法预览</span>
               )}
-              {preview.src ? (
+              {preview.file.kind === 'image' && preview.src ? (
                 <div className="zoombar" aria-label="预览缩放">
                   <button
                     type="button"
@@ -1513,20 +1596,26 @@ function MainScreen({
               </span>
             </div>
             <div className="pvacts">
-              <button
-                className="btn pri"
-                onClick={() => takePreviewImage(preview.file)}
-                disabled={!preview.src || copying || taking}
-              >
-                {taking ? '取用中…' : '取用'}
-              </button>
-              <button
-                className="btn"
-                onClick={() => copyPreviewImage(preview.file)}
-                disabled={!preview.src || copying || taking}
-              >
-                {copying ? '复制中…' : '仅复制'}
-              </button>
+              {preview.file.kind === 'video' ? (
+                <span className="pvhint">关闭预览后，把卡片拖到聊天窗口发送</span>
+              ) : (
+                <>
+                  <button
+                    className="btn pri"
+                    onClick={() => takePreviewImage(preview.file)}
+                    disabled={!preview.src || copying || taking}
+                  >
+                    {taking ? '取用中…' : '取用'}
+                  </button>
+                  <button
+                    className="btn"
+                    onClick={() => copyPreviewImage(preview.file)}
+                    disabled={!preview.src || copying || taking}
+                  >
+                    {copying ? '复制中…' : '仅复制'}
+                  </button>
+                </>
+              )}
             </div>
             {previewMessage || pasteTarget ? (
               <div className="cardmessage">

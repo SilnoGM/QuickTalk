@@ -7,6 +7,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  protocol,
   screen,
   Tray,
   type MenuItemConstructorOptions
@@ -41,6 +42,14 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 }
+
+// 视频预览协议必须在 app ready 之前声明为特权协议，渲染层才能把它当作媒体源加载。
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'qtmedia',
+    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true }
+  }
+]);
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;

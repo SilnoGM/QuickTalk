@@ -104,7 +104,7 @@ export async function indexDirectory(
         width: null,
         height: null,
         durationMs: null,
-        thumbStatus: kind === 'image' ? 'pending' : 'failed',
+        thumbStatus: kind === 'image' || kind === 'video' ? 'pending' : 'failed',
         indexedAt: now,
         deletedAt: null
       });

@@ -12,6 +12,7 @@ import {
   dialog,
   ipcMain,
   nativeImage,
+  protocol,
   safeStorage
 } from 'electron';
 import { describePasteTarget, restoreAndPaste, setCaptureSuppressed } from './paste.js';
@@ -225,7 +226,7 @@ async function authorized<T>(
   }
 }
 
-async function requestBinary(route: string, token: string) {
+async function requestBinary(route: string, token: string, timeoutMs = 15_000) {
   const baseUrl = requireGatewayUrl();
   const url = new URL(route, baseUrl);
   if (url.origin !== baseUrl) {
@@ -237,7 +238,7 @@ async function requestBinary(route: string, token: string) {
       headers: { authorization: `Bearer ${token}` },
       redirect: 'error',
       credentials: 'omit',
-      signal: AbortSignal.timeout(15_000)
+      signal: AbortSignal.timeout(timeoutMs)
     });
   } catch {
     throw new GatewayError('NETWORK_ERROR', '无法连接网关，请检查局域网或联系管理员', 0);
@@ -262,13 +263,13 @@ async function requestBinary(route: string, token: string) {
   };
 }
 
-async function authorizedBinary(route: string) {
+async function authorizedBinary(route: string, timeoutMs = 15_000) {
   if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
   try {
-    return await requestBinary(route, session.accessToken);
+    return await requestBinary(route, session.accessToken, timeoutMs);
   } catch (error) {
     if (error instanceof GatewayError && error.status === 401 && (await refreshSession())) {
-      return requestBinary(route, session.accessToken);
+      return requestBinary(route, session.accessToken, timeoutMs);
     }
     throw error;
   }
@@ -888,7 +889,93 @@ function dragDownload(file: { fileId: string }) {
     authorizedDownloadTo(`/api/v1/files/${file.fileId}/download`, targetPath).then(() => undefined);
 }
 
+const mediaFileIdPattern = /^[0-9a-f-]{36}$/i;
+
+// 视频预览由渲染层通过 qtmedia:// 访问；主进程补上 Authorization 并转发 Range，
+// 避免把访问令牌放进 URL，也不需要网关提供匿名下载。
+async function fetchMediaRange(fileId: string, range: string | null, signal: AbortSignal) {
+  if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
+  const baseUrl = requireGatewayUrl();
+  const url = new URL(`/api/v1/files/${fileId}/download`, baseUrl);
+  if (url.origin !== baseUrl) {
+    throw new GatewayError('BAD_GATEWAY_URL', '网关地址不匹配', 0);
+  }
+
+  const run = (token: string) =>
+    fetch(url, {
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(range ? { range } : {})
+      },
+      redirect: 'error',
+      credentials: 'omit',
+      signal
+    });
+
+  let response: Response;
+  try {
+    response = await run(session.accessToken);
+  } catch {
+    throw new GatewayError('NETWORK_ERROR', '无法连接网关，请检查局域网或联系管理员', 0);
+  }
+  if (response.status === 401) {
+    await response.body?.cancel().catch(() => undefined);
+    if (await refreshSession()) {
+      try {
+        response = await run(session.accessToken);
+      } catch {
+        throw new GatewayError('NETWORK_ERROR', '无法连接网关，请检查局域网或联系管理员', 0);
+      }
+    }
+  }
+  return response;
+}
+
+function mediaResponseHeaders(upstream: Response) {
+  const headers = new Headers();
+  for (const name of ['content-type', 'content-length', 'content-range']) {
+    const value = upstream.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  headers.set('accept-ranges', 'bytes');
+  // URL 带 mtime 版本，同一版本内可缓存；拖动进度仍会带 Range 重新请求。
+  headers.set('cache-control', 'private, max-age=3600');
+  return headers;
+}
+
+function registerMediaProtocol() {
+  protocol.handle('qtmedia', async (request) => {
+    try {
+      const url = new URL(request.url);
+      const fileId = url.pathname.replace(/^\/+/, '');
+      if (url.hostname !== 'media' || !mediaFileIdPattern.test(fileId)) {
+        return new Response(null, { status: 404 });
+      }
+      const upstream = await fetchMediaRange(
+        fileId,
+        request.headers.get('range'),
+        request.signal
+      );
+      if (upstream.status === 416) {
+        return new Response(null, { status: 416, headers: mediaResponseHeaders(upstream) });
+      }
+      if (!upstream.ok) {
+        await upstream.body?.cancel().catch(() => undefined);
+        return new Response(null, { status: upstream.status });
+      }
+      return new Response(upstream.body, {
+        status: upstream.status,
+        headers: mediaResponseHeaders(upstream)
+      });
+    } catch (error) {
+      const status = error instanceof GatewayError && error.status >= 400 ? error.status : 502;
+      return new Response(null, { status });
+    }
+  });
+}
+
 export function registerIpcHandlers() {
+  registerMediaProtocol();
   ipcMain.handle('session:get', async () => ok(view()));
 
   ipcMain.handle('auth:login', async (_event, input: { username: string; password: string }) => {
@@ -990,7 +1077,8 @@ export function registerIpcHandlers() {
       const cached = thumbnailCache.get(cacheKey);
       if (cached) return ok(cached);
 
-      const image = await authorizedBinary(`/api/v1/files/${fileId}/thumb`);
+      // 视频封面要在网关侧跑 ffmpeg 抽帧，比图片缩略图慢，给足超时。
+      const image = await authorizedBinary(`/api/v1/files/${fileId}/thumb`, 30_000);
       const dataUrl = `data:${image.contentType};base64,${image.buffer.toString('base64')}`;
       if (thumbnailCache.size >= 200) {
         const oldest = thumbnailCache.keys().next().value;

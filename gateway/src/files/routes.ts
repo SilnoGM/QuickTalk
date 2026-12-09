@@ -53,6 +53,33 @@ function downloadContentDisposition(name: string, id: string, ext: string) {
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 }
 
+type ByteRange = { start: number; end: number };
+
+/**
+ * 解析单区间 Range。视频预览依赖它做进度拖动。
+ * 无法识别的写法（多区间、非 bytes 单位）按 RFC 忽略，回退整文件 200。
+ */
+function parseByteRange(header: string | undefined, size: number): ByteRange | 'invalid' | null {
+  if (!header) return null;
+  const match = header.trim().match(/^bytes=(\d*)-(\d*)$/);
+  if (!match) return null;
+  const rawStart = match[1] ?? '';
+  const rawEnd = match[2] ?? '';
+  if (!rawStart && !rawEnd) return 'invalid';
+
+  if (!rawStart) {
+    const suffix = Number(rawEnd);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return 'invalid';
+    return { start: Math.max(0, size - suffix), end: size - 1 };
+  }
+
+  const start = Number(rawStart);
+  if (!Number.isSafeInteger(start) || start < 0 || start >= size) return 'invalid';
+  const end = rawEnd ? Number(rawEnd) : size - 1;
+  if (!Number.isSafeInteger(end) || end < start) return 'invalid';
+  return { start, end: Math.min(end, size - 1) };
+}
+
 export function registerFileRoutes(app: FastifyInstance, config: AppConfig, db: AppDb) {
   const authGuard = createAuthGuard(config, db);
 
@@ -201,11 +228,37 @@ export function registerFileRoutes(app: FastifyInstance, config: AppConfig, db: 
     }
     const rootReal = await userRootRealPath(config, db, request.auth!.user.id);
     const source = await resolveFile(rootReal, file.relativePath);
+    const size = source.stat.size;
+    const range = parseByteRange(request.headers.range, size);
+
+    if (range === 'invalid') {
+      return reply
+        .code(416)
+        .header('content-range', `bytes */${size}`)
+        .header('accept-ranges', 'bytes')
+        .send();
+    }
+
+    const baseHeaders = {
+      'cache-control': 'private, no-store',
+      'content-type': downloadTypes[file.ext] ?? 'application/octet-stream',
+      'content-disposition': downloadContentDisposition(file.name, file.id, file.ext),
+      'accept-ranges': 'bytes'
+    };
+
+    if (range) {
+      return reply
+        .code(206)
+        .headers({
+          ...baseHeaders,
+          'content-length': String(range.end - range.start + 1),
+          'content-range': `bytes ${range.start}-${range.end}/${size}`
+        })
+        .send(createReadStream(source.realPath, { start: range.start, end: range.end }));
+    }
+
     return reply
-      .header('cache-control', 'private, no-store')
-      .header('content-type', downloadTypes[file.ext] ?? 'application/octet-stream')
-      .header('content-length', String(source.stat.size))
-      .header('content-disposition', downloadContentDisposition(file.name, file.id, file.ext))
+      .headers({ ...baseHeaders, 'content-length': String(size) })
       .send(createReadStream(source.realPath));
   });
 }

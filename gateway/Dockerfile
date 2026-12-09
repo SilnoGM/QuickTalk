@@ -23,7 +23,7 @@ ENV NODE_ENV=production
 ENV ADMIN_DIST_PATH=/app/public/admin
 
 COPY gateway/package.json gateway/package-lock.json ./
-RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ ffmpeg && rm -rf /var/lib/apt/lists/*
 RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=build /app/dist ./dist
