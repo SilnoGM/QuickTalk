@@ -3,7 +3,7 @@ services:
     build:
       context: ..
       dockerfile: gateway/Dockerfile
-    image: quicktalk-gateway:1.0.7
+    image: quicktalk-gateway:1.1.0
     container_name: quicktalk-gateway
     restart: unless-stopped
     env_file:
