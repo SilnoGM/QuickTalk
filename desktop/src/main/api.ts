@@ -38,6 +38,7 @@ import type {
   PhraseFolder,
   PhraseInput,
   PhraseTakeResult,
+  PhraseUploadProgress,
   SessionView,
   UploadBatchItem,
   UploadBatchResult,
@@ -582,10 +583,16 @@ async function authorizedUpload(
   );
 }
 
-async function authorizedPhraseImageUpload(filePath: string, hint: string) {
+async function authorizedPhraseImageUpload(
+  filePath: string,
+  hint: string,
+  onProgress?: (sentBytes: number, totalBytes: number) => void
+) {
   return authorizedUploadRequest(
     filePath,
-    `/api/v1/phrases/images?hint=${encodeURIComponent(hint)}`
+    `/api/v1/phrases/images?hint=${encodeURIComponent(hint)}`,
+    undefined,
+    onProgress
   );
 }
 
@@ -1383,7 +1390,7 @@ export function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle('phrases:upload-image', async (_event, hint: unknown) => {
+  ipcMain.handle('phrases:upload-image', async (event, hint: unknown) => {
     try {
       if (typeof hint !== 'string' || hint.length > 120) {
         throw new GatewayError('INVALID_HINT', '配图提示不合法', 400);
@@ -1406,11 +1413,36 @@ export function registerIpcHandlers() {
       if (picked.canceled || !picked.filePaths[0]) {
         return ok({ cancelled: true });
       }
-      const uploaded = await authorizedPhraseImageUpload(
-        picked.filePaths[0],
-        hint.trim() || '未命名话术'
-      );
-      return ok({ cancelled: false, uploaded });
+
+      const filePath = picked.filePaths[0];
+      const name = path.basename(filePath);
+      const send = (progress: PhraseUploadProgress) => {
+        if (!event.sender.isDestroyed()) {
+          event.sender.send('phrases:upload-progress', progress);
+        }
+      };
+
+      send({ phase: 'start', name, percent: 0 });
+      try {
+        const uploaded = await authorizedPhraseImageUpload(
+          filePath,
+          hint.trim() || '未命名话术',
+          (sentBytes, totalBytes) => {
+            const percent =
+              totalBytes > 0 ? Math.min(100, Math.round((sentBytes / totalBytes) * 100)) : 0;
+            send({ phase: 'progress', name, percent });
+          }
+        );
+        send({ phase: 'done', name, percent: 100 });
+        return ok({ cancelled: false, uploaded });
+      } catch (error) {
+        send({
+          phase: 'error',
+          name,
+          error: error instanceof GatewayError ? error.message : '上传失败'
+        });
+        throw error;
+      }
     } catch (error) {
       return fail(error);
     }

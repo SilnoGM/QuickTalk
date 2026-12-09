@@ -173,6 +173,13 @@ export type PhraseInput = {
   is_favorite?: boolean;
 };
 
+export type PhraseUploadProgress = {
+  phase: 'start' | 'progress' | 'done' | 'error';
+  name: string;
+  percent?: number;
+  error?: string;
+};
+
 export type PhraseTakeResult = {
   copied: boolean;
   pasted: boolean;
@@ -307,6 +314,7 @@ export type QuickTalkApi = {
   deletePhrase: (id: string) => Promise<ApiResult<{ deleted: true }>>;
   usePhrase: (id: string) => Promise<ApiResult<{ use_count: number }>>;
   uploadPhraseImage: (hint: string) => Promise<ApiResult<UploadResult>>;
+  onPhraseUploadProgress: (listener: (progress: PhraseUploadProgress) => void) => () => void;
   takePhraseBlocks: (blocks: PhraseBlockInput[]) => Promise<ApiResult<PhraseTakeResult>>;
   copyText: (text: string) => Promise<ApiResult<{ copied: true }>>;
   takeText: (text: string) => Promise<

@@ -127,6 +127,12 @@ export default function PhraseScreen({
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [phraseUpload, setPhraseUpload] = useState<{
+    name: string;
+    percent: number;
+    status: 'uploading' | 'done' | 'error';
+    error?: string;
+  } | null>(null);
   const [activeText, setActiveText] = useState<{ key: string; start: number; end: number } | null>(
     null
   );
@@ -168,6 +174,34 @@ export default function PhraseScreen({
       clearTimeout(timer);
     };
   }, [query, folderId, favoriteOnly, reloadKey]);
+
+  useEffect(() => {
+    return window.quicktalk.onPhraseUploadProgress((progress) => {
+      setPhraseUpload((current) => {
+        if (progress.phase === 'start') {
+          return { name: progress.name, percent: progress.percent ?? 0, status: 'uploading' };
+        }
+        if (!current || current.name !== progress.name) return current;
+        if (progress.phase === 'progress') {
+          return {
+            ...current,
+            percent: progress.percent ?? current.percent,
+            status: 'uploading'
+          };
+        }
+        if (progress.phase === 'done') {
+          return { ...current, percent: 100, status: 'done' };
+        }
+        return { ...current, status: 'error', error: progress.error ?? '上传失败' };
+      });
+    });
+  }, []);
+
+  useEffect(() => {
+    if (phraseUpload?.status !== 'done') return undefined;
+    const timer = setTimeout(() => setPhraseUpload(null), 2000);
+    return () => clearTimeout(timer);
+  }, [phraseUpload?.status]);
 
   async function ensureFolders() {
     const result = await window.quicktalk.listPhraseFolders();
@@ -288,6 +322,7 @@ export default function PhraseScreen({
     setSelected(null);
     setTagDraft('');
     setPickerOpen(false);
+    setPhraseUpload(null);
     setActiveText(null);
     setEditor({
       id: phrase?.id,
@@ -406,15 +441,27 @@ export default function PhraseScreen({
     );
     const hint = (firstText?.text ?? editor.title).trim().slice(0, 120);
     setUploading(true);
+    setPhraseUpload(null);
     setNotice('');
     try {
       const result = await window.quicktalk.uploadPhraseImage(hint || '未命名话术');
       if (!result.ok) {
         setNotice(result.error.message);
+        setPhraseUpload((current) =>
+          current ? { ...current, status: 'error', error: result.error.message } : null
+        );
         return;
       }
-      if (result.data.cancelled || !result.data.uploaded) return;
+      if (result.data.cancelled || !result.data.uploaded) {
+        setPhraseUpload(null);
+        return;
+      }
       insertImageBlock(result.data.uploaded);
+      setPhraseUpload({
+        name: result.data.uploaded.name,
+        percent: 100,
+        status: 'done'
+      });
       setNotice('配图已上传', 'ok');
     } finally {
       setUploading(false);
@@ -871,6 +918,37 @@ export default function PhraseScreen({
                   {uploading ? '上传中…' : '+ 上传图片'}
                 </button>
               </div>
+              {phraseUpload ? (
+                <div className="phraseupload" role="status" aria-live="polite">
+                  <div className="uhead">
+                    <b>
+                      {phraseUpload.status === 'done'
+                        ? '配图已上传'
+                        : phraseUpload.status === 'error'
+                          ? '配图上传失败'
+                          : '正在上传配图'}
+                    </b>
+                  </div>
+                  <div className={`urow ${phraseUpload.status}`}>
+                    <Icon name="upload" />
+                    <div className="umain">
+                      <div className="uname">{phraseUpload.name || '配图'}</div>
+                      {phraseUpload.status === 'error' ? (
+                        <div className="uerr">{phraseUpload.error ?? '上传失败'}</div>
+                      ) : (
+                        <div className="ubar">
+                          <i style={{ width: `${phraseUpload.percent}%` }} />
+                        </div>
+                      )}
+                    </div>
+                    {phraseUpload.status === 'done' ? (
+                      <span className="uok">✓</span>
+                    ) : phraseUpload.status === 'uploading' ? (
+                      <span className="upct">{phraseUpload.percent}%</span>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
             </div>
             <p className="edithint">保存后自动转为繁体（台湾）；取用时按块顺序逐段粘贴</p>
             <label className="field">

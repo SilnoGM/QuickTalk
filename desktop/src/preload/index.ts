@@ -1,5 +1,10 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type { QuickTalkApi, UpdateState, UploadProgress } from '../shared/types.js';
+import type {
+  PhraseUploadProgress,
+  QuickTalkApi,
+  UpdateState,
+  UploadProgress
+} from '../shared/types.js';
 
 // 拖拽上传时 File.path 已被 Electron 45 移除，只能在预加载脚本里用 webUtils 取真实路径。
 // 这里先捕获 drop 的路径，渲染层随后调用 uploadDropped 时再交给主进程。
@@ -93,6 +98,11 @@ const api: QuickTalkApi = {
   deletePhrase: (id) => ipcRenderer.invoke('phrases:delete', id),
   usePhrase: (id) => ipcRenderer.invoke('phrases:use', id),
   uploadPhraseImage: (hint) => ipcRenderer.invoke('phrases:upload-image', hint),
+  onPhraseUploadProgress: (listener) => {
+    const handler = (_event: unknown, progress: PhraseUploadProgress) => listener(progress);
+    ipcRenderer.on('phrases:upload-progress', handler);
+    return () => ipcRenderer.removeListener('phrases:upload-progress', handler);
+  },
   takePhraseBlocks: (blocks) => ipcRenderer.invoke('phrases:take-blocks', blocks),
   copyText: (text) => ipcRenderer.invoke('clipboard:copy-text', text),
   takeText: (text) => ipcRenderer.invoke('clipboard:take-text', text),

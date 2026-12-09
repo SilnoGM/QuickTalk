@@ -4301,11 +4301,14 @@ html.ball-mode body {
 
 .pickeroverlay {
   z-index: 80;
+  /* 固定宽度卡片放在 Grid 里时，auto 轨道会被 680px 撑开；
+     强制轨道跟随窗口宽度，避免右侧被面板裁掉。 */
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .pickercard {
-  width: 680px;
-  max-width: 100%;
+  width: 100%;
+  max-width: 680px;
   max-height: min(80vh, 640px);
   display: flex;
   flex-direction: column;
@@ -4426,4 +4429,21 @@ html.ball-mode body {
   margin-top: 10px;
   color: #94a3b8;
   font-size: 11px;
+}
+
+/* 话术配图上传进度：复用素材上传的 urow/ubar/upct 视觉 */
+.phraseupload {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--qt-border);
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.phraseupload .uhead {
+  margin-bottom: 2px;
+}
+
+.phraseupload .urow {
+  min-height: 28px;
 }
