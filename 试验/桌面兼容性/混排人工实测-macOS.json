@@ -1,0 +1,248 @@
+{
+  "capturedAt": "2026-12-09",
+  "testedOn": "macOS arm64, Electron 45.6.0",
+  "userStatement": "Mac 都成功（2026-12-09）",
+  "loggedApps": [
+    "微信",
+    "企业微信",
+    "LINE"
+  ],
+  "appsNotInLog": [
+    "Facebook 网页",
+    "Meta Business Suite 网页"
+  ],
+  "recommendedDelays": {
+    "textMs": 400,
+    "imageMs": 1000
+  },
+  "activateMode": "first",
+  "runs": [
+    {
+      "runId": "mix-2026-12-09T05-31-11-302Z",
+      "startedAt": "2026-12-09T05:31:11.303Z",
+      "app": "微信",
+      "bundleId": "com.tencent.xinWeChat",
+      "scenario": "text-image-text",
+      "scenarioLabel": "文字 A → 图片 1 → 文字 B",
+      "textDelayMs": 400,
+      "imageDelayMs": 1000,
+      "activateMode": "first",
+      "status": "completed",
+      "manualOutcome": "通过",
+      "manualNotes": "",
+      "steps": [
+        {
+          "label": "文字 A",
+          "type": "text",
+          "ok": true,
+          "durationMs": 424,
+          "foregroundOk": null,
+          "reactivated": false,
+          "command": "activate-paste"
+        },
+        {
+          "label": "图片 1（蓝底白 1）",
+          "type": "image",
+          "ok": true,
+          "durationMs": 159,
+          "foregroundOk": true,
+          "reactivated": false,
+          "command": "paste"
+        },
+        {
+          "label": "文字 B",
+          "type": "text",
+          "ok": true,
+          "durationMs": 120,
+          "foregroundOk": true,
+          "reactivated": false,
+          "command": "paste"
+        }
+      ]
+    },
+    {
+      "runId": "mix-2026-12-09T05-31-51-697Z",
+      "startedAt": "2026-12-09T05:31:51.697Z",
+      "app": "微信",
+      "bundleId": "com.tencent.xinWeChat",
+      "scenario": "text-3images-text",
+      "scenarioLabel": "文字 A → 图 1 → 图 2 → 图 1 → 文字 B",
+      "textDelayMs": 400,
+      "imageDelayMs": 1000,
+      "activateMode": "first",
+      "status": "completed",
+      "manualOutcome": null,
+      "manualNotes": null,
+      "steps": [
+        {
+          "label": "文字 A",
+          "type": "text",
+          "ok": true,
+          "durationMs": 426,
+          "foregroundOk": null,
+          "reactivated": false,
+          "command": "activate-paste"
+        },
+        {
+          "label": "图片 1（蓝底白 1）",
+          "type": "image",
+          "ok": true,
+          "durationMs": 139,
+          "foregroundOk": true,
+          "reactivated": false,
+          "command": "paste"
+        },
+        {
+          "label": "图片 2（橙底白 2）",
+          "type": "image",
+          "ok": true,
+          "durationMs": 141,
+          "foregroundOk": true,
+          "reactivated": false,
+          "command": "paste"
+        },
+        {
+          "label": "图片 1（蓝底白 1，重复）",
+          "type": "image",
+          "ok": true,
+          "durationMs": 158,
+          "foregroundOk": true,
+          "reactivated": false,
+          "command": "paste"
+        },
+        {
+          "label": "文字 B",
+          "type": "text",
+          "ok": true,
+          "durationMs": 133,
+          "foregroundOk": true,
+          "reactivated": false,
+          "command": "paste"
+        }
+      ]
+    },
+    {
+      "runId": "mix-2026-12-09T05-32-18-767Z",
+      "startedAt": "2026-12-09T05:32:18.767Z",
+      "app": "企业微信",
+      "bundleId": "com.tencent.WeWorkMac",
+      "scenario": "text-3images-text",
+      "scenarioLabel": "文字 A → 图 1 → 图 2 → 图 1 → 文字 B",
+      "textDelayMs": 400,
+      "imageDelayMs": 1000,
+      "activateMode": "first",
+      "status": "completed",
+      "manualOutcome": null,
+      "manualNotes": null,
+      "steps": [
+        {
+          "label": "文字 A",
+          "type": "text",
+          "ok": true,
+          "durationMs": 383,
+          "foregroundOk": null,
+          "reactivated": false,
+          "command": "activate-paste"
+        },
+        {
+          "label": "图片 1（蓝底白 1）",
+          "type": "image",
+          "ok": true,
+          "durationMs": 137,
+          "foregroundOk": true,
+          "reactivated": false,
+          "command": "paste"
+        },
+        {
+          "label": "图片 2（橙底白 2）",
+          "type": "image",
+          "ok": true,
+          "durationMs": 165,
+          "foregroundOk": true,
+          "reactivated": false,
+          "command": "paste"
+        },
+        {
+          "label": "图片 1（蓝底白 1，重复）",
+          "type": "image",
+          "ok": true,
+          "durationMs": 158,
+          "foregroundOk": true,
+          "reactivated": false,
+          "command": "paste"
+        },
+        {
+          "label": "文字 B",
+          "type": "text",
+          "ok": true,
+          "durationMs": 137,
+          "foregroundOk": true,
+          "reactivated": false,
+          "command": "paste"
+        }
+      ]
+    },
+    {
+      "runId": "mix-2026-12-09T05-32-50-770Z",
+      "startedAt": "2026-12-09T05:32:50.770Z",
+      "app": "LINE",
+      "bundleId": "jp.naver.line.mac",
+      "scenario": "text-3images-text",
+      "scenarioLabel": "文字 A → 图 1 → 图 2 → 图 1 → 文字 B",
+      "textDelayMs": 400,
+      "imageDelayMs": 1000,
+      "activateMode": "first",
+      "status": "completed",
+      "manualOutcome": null,
+      "manualNotes": null,
+      "steps": [
+        {
+          "label": "文字 A",
+          "type": "text",
+          "ok": true,
+          "durationMs": 386,
+          "foregroundOk": null,
+          "reactivated": false,
+          "command": "activate-paste"
+        },
+        {
+          "label": "图片 1（蓝底白 1）",
+          "type": "image",
+          "ok": true,
+          "durationMs": 139,
+          "foregroundOk": true,
+          "reactivated": false,
+          "command": "paste"
+        },
+        {
+          "label": "图片 2（橙底白 2）",
+          "type": "image",
+          "ok": true,
+          "durationMs": 132,
+          "foregroundOk": true,
+          "reactivated": false,
+          "command": "paste"
+        },
+        {
+          "label": "图片 1（蓝底白 1，重复）",
+          "type": "image",
+          "ok": true,
+          "durationMs": 138,
+          "foregroundOk": true,
+          "reactivated": false,
+          "command": "paste"
+        },
+        {
+          "label": "文字 B",
+          "type": "text",
+          "ok": true,
+          "durationMs": 135,
+          "foregroundOk": true,
+          "reactivated": false,
+          "command": "paste"
+        }
+      ]
+    }
+  ],
+  "note": "JSONL 仅留痕微信、企业微信、LINE 的部分场景；Facebook/Meta 按用户口述视为通过，建议在 Windows 侧补测浏览器目标。"
+}

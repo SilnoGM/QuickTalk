@@ -81,6 +81,40 @@
         font: inherit;
         resize: vertical;
       }
+      input[type="text"],
+      input[type="number"] {
+        padding: 6px 8px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        font: inherit;
+        font-size: 13px;
+        background: #fff;
+      }
+      .mixed-field {
+        flex: 1;
+        min-width: 240px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .mixed-field input,
+      .mixed-field select {
+        width: 100%;
+      }
+      .log {
+        white-space: pre-wrap;
+        background: #0f172a;
+        color: #e2e8f0;
+        border-radius: 8px;
+        padding: 10px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.55;
+        max-height: 240px;
+        overflow: auto;
+      }
     </style>
   </head>
   <body>
@@ -96,8 +130,91 @@
       <div class="hint">
         <strong>测试顺序：</strong>
         1）点击“复制测试图片”；2）切到目标聊天窗口输入框，按 Ctrl/Cmd+V；3）回到本窗口，拖动下方文件到目标窗口；
-        4）在表格中记录结果；5）点击“复制验证结果”保存 JSON。
+        4）在表格中记录结果；5）点击“复制验证结果”保存 JSON；6）用下方“混排顺序粘贴”验证文字与图片的逐段顺序。
       </div>
+
+      <section class="card" id="mixed-card" style="margin-top: 16px; border-color: #bfdbfe;">
+        <h2>混排顺序粘贴（文字 + 图片）</h2>
+        <div class="hint small">
+          验证“取用混排话术”时逐段写入剪贴板并模拟粘贴的顺序。先记录目标窗口，再把光标放到聊天输入框，点“开始混排粘贴”；
+          <strong>不要按发送键</strong>，只用草稿/测试账号。开始后不要切换窗口或标签页；窗口隐藏后按
+          <strong>Alt+Shift+S</strong> 回到试验窗口，<strong>Alt+Shift+X</strong> 中止。
+        </div>
+        <div class="row" style="margin-top: 8px;">
+          <span class="muted small">测试图：</span>
+          <img src="assets/test-image-1.png" alt="测试图 1（蓝底白 1）" style="width: 120px; border: 1px solid var(--border); border-radius: 6px;" />
+          <img src="assets/test-image-2.png" alt="测试图 2（橙底白 2）" style="width: 100px; border: 1px solid var(--border); border-radius: 6px;" />
+        </div>
+        <div class="row" style="margin-top: 10px;">
+          <button id="mixed-capture">3 秒后记录目标窗口</button>
+          <span id="mixed-target-info" class="muted small">尚未记录目标窗口</span>
+          <button id="mixed-top">切换置顶</button>
+        </div>
+        <div class="row" style="margin-top: 10px;">
+          <label class="small">场景
+            <select id="mixed-scenario"></select>
+          </label>
+          <label class="small">文字后等待
+            <input id="mixed-text-delay" type="number" min="0" max="5000" step="100" value="400" style="width: 80px;" /> ms
+          </label>
+          <label class="small">图片后等待
+            <input id="mixed-image-delay" type="number" min="0" max="5000" step="100" value="1000" style="width: 80px;" /> ms
+          </label>
+          <label class="small">开始倒计时
+            <input id="mixed-countdown" type="number" min="0" max="10" step="1" value="3" style="width: 60px;" /> 秒
+          </label>
+        </div>
+        <div class="row" style="margin-top: 8px;">
+          <label class="small">激活方式
+            <select id="mixed-mode">
+              <option value="first">首次激活，后续直接粘贴（推荐）</option>
+              <option value="each">每段都重新激活</option>
+            </select>
+          </label>
+          <label class="small"><input id="mixed-hide" type="checkbox" checked /> 开始后隐藏试验窗口</label>
+        </div>
+        <div class="row" style="margin-top: 10px;">
+          <div class="mixed-field">
+            <span>文字 A</span>
+            <input id="mixed-text-a" type="text" value="【QT-A】第一段测试文字" maxlength="5000" />
+          </div>
+          <div class="mixed-field">
+            <span>文字 B</span>
+            <input id="mixed-text-b" type="text" value="【QT-B】第二段测试文字" maxlength="5000" />
+          </div>
+        </div>
+        <div class="row" style="margin-top: 10px;">
+          <button class="primary" id="mixed-start">开始混排粘贴</button>
+          <button id="mixed-abort">中止（Alt+Shift+X）</button>
+          <button id="mixed-clear-log">清空日志</button>
+        </div>
+        <pre id="mixed-log" class="log" style="margin-top: 10px; min-height: 120px;"></pre>
+        <div id="mixed-status" class="status muted"></div>
+        <div class="row" style="margin-top: 12px;">
+          <label class="small">目标应用
+            <select id="mixed-app"></select>
+          </label>
+          <label class="small">结论
+            <select id="mixed-outcome">
+              <option>未评估</option>
+              <option>通过</option>
+              <option>顺序错误</option>
+              <option>文字被顶掉</option>
+              <option>图片未插入</option>
+              <option>后续粘贴被吞</option>
+              <option>其他</option>
+            </select>
+          </label>
+        </div>
+        <div class="mixed-field" style="margin-top: 8px;">
+          <span>备注</span>
+          <textarea id="mixed-notes" style="min-height: 60px;" placeholder="例如：微信第 2 次粘贴被吞，延迟 1500ms 后通过"></textarea>
+        </div>
+        <div class="row" style="margin-top: 8px;">
+          <button id="mixed-save">保存本次结论</button>
+          <span id="mixed-path" class="muted small"></span>
+        </div>
+      </section>
 
       <div class="grid" style="margin-top: 16px;">
         <section class="card">
@@ -239,6 +356,27 @@
           .join("");
       }
 
+      function describeTarget(target) {
+        if (!target) return "尚未记录目标窗口";
+        const name = target.name || target.title || "(未命名)";
+        const parts = [`${name} · pid=${target.pid}`];
+        if (target.bundleId) parts.push(target.bundleId);
+        if (target.hwnd) parts.push(`hwnd=${target.hwnd}`);
+        return parts.join(" · ");
+      }
+
+      function guessApp(name) {
+        const value = String(name || "").toLowerCase();
+        if (value.includes("facebook")) return "Facebook 网页";
+        if (value.includes("business") || value.includes("meta")) return "Meta Business Suite 网页";
+        if (value.includes("line")) return "LINE 桌面";
+        if (value.includes("企业微信") || value.includes("wecom") || value.includes("wxwork")) {
+          return "企业微信桌面";
+        }
+        if (value.includes("微信") || value.includes("wechat")) return "微信桌面";
+        return null;
+      }
+
       function collect() {
         const rows = [];
         for (const app of apps) {
@@ -261,6 +399,27 @@
         window.__spikeEnv = await window.spike.info();
         document.getElementById("env").textContent =
           `${window.__spikeEnv.platform} / ${window.__spikeEnv.arch} · Electron ${window.__spikeEnv.versions.electron} · Node ${window.__spikeEnv.versions.node}`;
+
+        const mixedScenarioSelect = document.getElementById("mixed-scenario");
+        const mixedScenarios = await window.spike.mixedScenarios();
+        mixedScenarioSelect.innerHTML = mixedScenarios
+          .map((scenario) => `<option value="${scenario.id}">${scenario.label}</option>`)
+          .join("");
+
+        const mixedAppSelect = document.getElementById("mixed-app");
+        mixedAppSelect.innerHTML =
+          apps.map((app) => `<option>${app}</option>`).join("") + "<option>其他</option>";
+
+        const existingTarget = await window.spike.targetInfo();
+        if (existingTarget) {
+          const text = describeTarget(existingTarget);
+          for (const id of ["target-info", "mixed-target-info"]) {
+            const el = document.getElementById(id);
+            if (el) el.textContent = text;
+          }
+          const guessed = guessApp(existingTarget.name || existingTarget.title);
+          if (guessed) mixedAppSelect.value = guessed;
+        }
 
         document.getElementById("copy-image").addEventListener("click", async () => {
           const result = await window.spike.copyImage();
@@ -371,27 +530,39 @@
         const restoreStatus = document.getElementById("restore-status");
         const targetInfo = document.getElementById("target-info");
 
-        document.getElementById("capture-target").addEventListener("click", () => {
+        function beginCapture(statusEl) {
           let left = 3;
-          restoreStatus.className = "status muted";
-          restoreStatus.textContent = `${left} 秒后记录前台窗口，请立刻切到目标应用`;
+          statusEl.className = "status muted";
+          statusEl.textContent = `${left} 秒后记录前台窗口，请立刻切到目标应用`;
           const timer = setInterval(async () => {
             left -= 1;
             if (left > 0) {
-              restoreStatus.textContent = `${left} 秒后记录前台窗口，请立刻切到目标应用`;
+              statusEl.textContent = `${left} 秒后记录前台窗口，请立刻切到目标应用`;
               return;
             }
             clearInterval(timer);
             const result = await window.spike.captureForeground();
             if (result.ok) {
-              targetInfo.textContent = `${result.target.name || "(未命名)"} · pid=${result.target.pid}${result.target.bundleId ? ` · ${result.target.bundleId}` : ""}`;
-              restoreStatus.className = "status ok";
-              restoreStatus.textContent = "已记录目标窗口，回到本窗口点“恢复并粘贴”。";
+              const text = describeTarget(result.target);
+              targetInfo.textContent = text;
+              document.getElementById("mixed-target-info").textContent = text;
+              const guessed = guessApp(result.target.name || result.target.title);
+              if (guessed) mixedAppSelect.value = guessed;
+              statusEl.className = "status ok";
+              statusEl.textContent = "已记录目标窗口。";
             } else {
-              restoreStatus.className = "status fail";
-              restoreStatus.textContent = `记录失败：${result.helper?.error || result.helper?.stderr || "未识别前台窗口"}`;
+              statusEl.className = "status fail";
+              statusEl.textContent = `记录失败：${result.helper?.error || result.helper?.stderr || "未识别前台窗口"}`;
             }
           }, 1000);
+        }
+
+        document.getElementById("capture-target").addEventListener("click", () => {
+          beginCapture(restoreStatus);
+        });
+
+        document.getElementById("mixed-capture").addEventListener("click", () => {
+          beginCapture(document.getElementById("mixed-status"));
         });
 
         document.getElementById("restore-paste").addEventListener("click", async () => {
@@ -402,6 +573,124 @@
           restoreStatus.textContent = result.ok
             ? `已恢复并发送粘贴：${result.stdout || "ok"}`
             : `恢复/粘贴失败：${result.error || result.stderr || result.code}`;
+        });
+
+        const mixedLog = document.getElementById("mixed-log");
+        const mixedStatus = document.getElementById("mixed-status");
+        const mixedPath = document.getElementById("mixed-path");
+        let lastMixedRunId = null;
+
+        function appendMixedLog(line) {
+          mixedLog.textContent += `${line}\n`;
+          mixedLog.scrollTop = mixedLog.scrollHeight;
+        }
+
+        window.spike.onMixedProgress((event) => {
+          const time = new Date(event.at || Date.now()).toLocaleTimeString();
+          let line = "";
+          if (event.phase === "countdown") {
+            line = `${event.left}/${event.total} 秒后开始…`;
+          } else if (event.phase === "step-start") {
+            line = `第 ${event.index + 1}/${event.total} 段：${event.label}`;
+          } else if (event.phase === "step-done") {
+            line = `  ${event.ok ? "OK" : "FAIL"}${event.reactivated ? "（已重新激活）" : ""} ${event.message || ""}`;
+          } else if (event.phase === "delay") {
+            line = `  等待 ${event.delayMs}ms`;
+          } else if (event.phase === "abort") {
+            line = event.message || "已请求中止";
+          } else if (event.phase === "done") {
+            line = `结束：${event.status} · ${event.message || ""}`;
+          } else {
+            line = event.message || event.phase;
+          }
+          appendMixedLog(`[${time}] ${line}`);
+
+          if (event.phase === "countdown" || event.phase === "step-start") {
+            mixedStatus.className = "status muted";
+            mixedStatus.textContent = event.message || line;
+          }
+          if (event.phase === "done") {
+            mixedStatus.className =
+              event.status === "completed" ? "status ok" : "status fail";
+            mixedStatus.textContent = `${event.status}：${event.message || ""}`;
+            if (event.recordPath) mixedPath.textContent = `记录：${event.recordPath}`;
+          }
+        });
+
+        document.getElementById("mixed-top").addEventListener("click", async () => {
+          const result = await window.spike.toggleTop();
+          mixedStatus.className = "status muted";
+          mixedStatus.textContent = `置顶：${result.alwaysOnTop ? "开" : "关"}`;
+        });
+
+        document.getElementById("mixed-clear-log").addEventListener("click", () => {
+          mixedLog.textContent = "";
+        });
+
+        document.getElementById("mixed-abort").addEventListener("click", async () => {
+          const result = await window.spike.mixedAbort();
+          appendMixedLog(
+            result.running ? "已请求中止，等待当前步骤结束…" : "当前没有运行中的混排任务。",
+          );
+        });
+
+        document.getElementById("mixed-start").addEventListener("click", async () => {
+          const target = await window.spike.targetInfo();
+          if (!target) {
+            mixedStatus.className = "status fail";
+            mixedStatus.textContent = "请先记录目标窗口。";
+            return;
+          }
+
+          const startButton = document.getElementById("mixed-start");
+          startButton.disabled = true;
+          mixedLog.textContent = "";
+          mixedStatus.className = "status muted";
+          mixedStatus.textContent = "准备开始…";
+
+          try {
+            const result = await window.spike.mixedPaste({
+              scenario: mixedScenarioSelect.value,
+              textA: document.getElementById("mixed-text-a").value,
+              textB: document.getElementById("mixed-text-b").value,
+              textDelayMs: Number(document.getElementById("mixed-text-delay").value),
+              imageDelayMs: Number(document.getElementById("mixed-image-delay").value),
+              countdownMs: Number(document.getElementById("mixed-countdown").value),
+              activateMode: document.getElementById("mixed-mode").value,
+              hideWindow: document.getElementById("mixed-hide").checked,
+            });
+            lastMixedRunId = result.runId || null;
+            if (!result.ok && result.error) {
+              mixedStatus.className = "status fail";
+              mixedStatus.textContent = `失败：${result.error}`;
+              appendMixedLog(`[失败] ${result.error}`);
+            } else {
+              mixedStatus.className =
+                result.status === "completed" ? "status ok" : "status fail";
+              mixedStatus.textContent = `结束：${result.status}`;
+              appendMixedLog(`完整记录：${result.logPath}`);
+              mixedPath.textContent = `记录：${result.logPath}`;
+            }
+          } finally {
+            startButton.disabled = false;
+          }
+        });
+
+        document.getElementById("mixed-save").addEventListener("click", async () => {
+          const result = await window.spike.mixedSaveResult({
+            runId: lastMixedRunId,
+            app: mixedAppSelect.value,
+            outcome: document.getElementById("mixed-outcome").value,
+            notes: document.getElementById("mixed-notes").value,
+          });
+          if (result.ok) {
+            mixedPath.textContent = `已保存：${result.path}`;
+            mixedStatus.className = "status ok";
+            mixedStatus.textContent = "本次结论已保存。";
+          } else {
+            mixedStatus.className = "status fail";
+            mixedStatus.textContent = `保存失败：${result.error || "未知错误"}`;
+          }
         });
 
         const previewVideo = document.getElementById("preview-video");

@@ -16,6 +16,13 @@ contextBridge.exposeInMainWorld("spike", {
   captureForeground: () => ipcRenderer.invoke("spike:capture-foreground"),
   restorePaste: () => ipcRenderer.invoke("spike:restore-paste"),
   targetInfo: () => ipcRenderer.invoke("spike:target-info"),
+  mixedScenarios: () => ipcRenderer.invoke("spike:mixed-scenarios"),
+  mixedPaste: (input) => ipcRenderer.invoke("spike:mixed-paste", input),
+  mixedAbort: () => ipcRenderer.invoke("spike:mixed-abort"),
+  mixedLogPath: () => ipcRenderer.invoke("spike:mixed-log-path"),
+  mixedSaveResult: (input) => ipcRenderer.invoke("spike:mixed-save-result", input),
+  onMixedProgress: (callback) =>
+    ipcRenderer.on("spike:mixed-progress", (_event, data) => callback(data)),
   onHelperStatus: (callback) => ipcRenderer.on("spike:helper-status", (_event, data) => callback(data)),
   drag: (fileName) => ipcRenderer.send("spike:drag", fileName),
 });

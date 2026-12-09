@@ -1,0 +1,272 @@
+{
+  "capturedAt": "2026-12-09",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "electron": "45.6.0",
+    "target": {
+      "pid": 12898,
+      "bundleId": "com.github.Electron",
+      "name": "Electron"
+    }
+  },
+  "note": "机械自测目标为 Electron 内置 contenteditable，只验证剪贴板与按键序列；五款聊天应用仍需手工实测。",
+  "ok": true,
+  "cases": [
+    {
+      "scenario": "text-image-text",
+      "expected": [
+        "text:A",
+        "image:1",
+        "text:B"
+      ],
+      "actual": [
+        "text:A",
+        "image:1",
+        "text:B"
+      ],
+      "orderOk": true,
+      "runOk": true,
+      "status": "completed",
+      "steps": [
+        {
+          "label": "文字 A",
+          "type": "text",
+          "ok": true,
+          "durationMs": 399,
+          "reactivated": false,
+          "foregroundOk": null,
+          "command": "activate-paste"
+        },
+        {
+          "label": "图片 1（蓝底白 1）",
+          "type": "image",
+          "ok": true,
+          "durationMs": 145,
+          "reactivated": false,
+          "foregroundOk": true,
+          "command": "paste"
+        },
+        {
+          "label": "文字 B",
+          "type": "text",
+          "ok": true,
+          "durationMs": 134,
+          "reactivated": false,
+          "foregroundOk": true,
+          "command": "paste"
+        }
+      ],
+      "snapshot": {
+        "items": [
+          {
+            "type": "text",
+            "text": "【SELFTEST-A】第一段"
+          },
+          {
+            "type": "image",
+            "width": 480,
+            "height": 240,
+            "src": "data:image/png;base64,iVBORw0KGg"
+          },
+          {
+            "type": "text",
+            "text": "【SELFTEST-B】第二段"
+          }
+        ],
+        "text": "【SELFTEST-A】第一段\n【SELFTEST-B】第二段",
+        "imageCount": 1,
+        "htmlLength": 4271
+      },
+      "screenshotPath": "/var/folders/mq/jghl7cqn6fl2mccy65d_8k8w0000gn/T/quicktalk-spike-mixed-text-image-text.png"
+    },
+    {
+      "scenario": "image-text",
+      "expected": [
+        "image:1",
+        "text:A"
+      ],
+      "actual": [
+        "image:1",
+        "text:A"
+      ],
+      "orderOk": true,
+      "runOk": true,
+      "status": "completed",
+      "steps": [
+        {
+          "label": "图片 1（蓝底白 1）",
+          "type": "image",
+          "ok": true,
+          "durationMs": 390,
+          "reactivated": false,
+          "foregroundOk": null,
+          "command": "activate-paste"
+        },
+        {
+          "label": "文字 A",
+          "type": "text",
+          "ok": true,
+          "durationMs": 144,
+          "reactivated": false,
+          "foregroundOk": true,
+          "command": "paste"
+        }
+      ],
+      "snapshot": {
+        "items": [
+          {
+            "type": "image",
+            "width": 480,
+            "height": 240,
+            "src": "data:image/png;base64,iVBORw0KGg"
+          },
+          {
+            "type": "text",
+            "text": "【SELFTEST-A】第一段"
+          }
+        ],
+        "text": "【SELFTEST-A】第一段",
+        "imageCount": 1,
+        "htmlLength": 4256
+      },
+      "screenshotPath": "/var/folders/mq/jghl7cqn6fl2mccy65d_8k8w0000gn/T/quicktalk-spike-mixed-image-text.png"
+    },
+    {
+      "scenario": "text-image",
+      "expected": [
+        "text:A",
+        "image:1"
+      ],
+      "actual": [
+        "text:A",
+        "image:1"
+      ],
+      "orderOk": true,
+      "runOk": true,
+      "status": "completed",
+      "steps": [
+        {
+          "label": "文字 A",
+          "type": "text",
+          "ok": true,
+          "durationMs": 402,
+          "reactivated": false,
+          "foregroundOk": null,
+          "command": "activate-paste"
+        },
+        {
+          "label": "图片 1（蓝底白 1）",
+          "type": "image",
+          "ok": true,
+          "durationMs": 144,
+          "reactivated": false,
+          "foregroundOk": true,
+          "command": "paste"
+        }
+      ],
+      "snapshot": {
+        "items": [
+          {
+            "type": "text",
+            "text": "【SELFTEST-A】第一段"
+          },
+          {
+            "type": "image",
+            "width": 480,
+            "height": 240,
+            "src": "data:image/png;base64,iVBORw0KGg"
+          }
+        ],
+        "text": "【SELFTEST-A】第一段",
+        "imageCount": 1,
+        "htmlLength": 4256
+      },
+      "screenshotPath": "/var/folders/mq/jghl7cqn6fl2mccy65d_8k8w0000gn/T/quicktalk-spike-mixed-text-image.png"
+    },
+    {
+      "scenario": "text-2images-text",
+      "expected": [
+        "text:A",
+        "image:1",
+        "image:2",
+        "text:B"
+      ],
+      "actual": [
+        "text:A",
+        "image:1",
+        "image:2",
+        "text:B"
+      ],
+      "orderOk": true,
+      "runOk": true,
+      "status": "completed",
+      "steps": [
+        {
+          "label": "文字 A",
+          "type": "text",
+          "ok": true,
+          "durationMs": 418,
+          "reactivated": false,
+          "foregroundOk": null,
+          "command": "activate-paste"
+        },
+        {
+          "label": "图片 1（蓝底白 1）",
+          "type": "image",
+          "ok": true,
+          "durationMs": 145,
+          "reactivated": false,
+          "foregroundOk": true,
+          "command": "paste"
+        },
+        {
+          "label": "图片 2（橙底白 2）",
+          "type": "image",
+          "ok": true,
+          "durationMs": 138,
+          "reactivated": false,
+          "foregroundOk": true,
+          "command": "paste"
+        },
+        {
+          "label": "文字 B",
+          "type": "text",
+          "ok": true,
+          "durationMs": 129,
+          "reactivated": false,
+          "foregroundOk": true,
+          "command": "paste"
+        }
+      ],
+      "snapshot": {
+        "items": [
+          {
+            "type": "text",
+            "text": "【SELFTEST-A】第一段"
+          },
+          {
+            "type": "image",
+            "width": 480,
+            "height": 240,
+            "src": "data:image/png;base64,iVBORw0KGg"
+          },
+          {
+            "type": "image",
+            "width": 400,
+            "height": 200,
+            "src": "data:image/png;base64,iVBORw0KGg"
+          },
+          {
+            "type": "text",
+            "text": "【SELFTEST-B】第二段"
+          }
+        ],
+        "text": "【SELFTEST-A】第一段\n【SELFTEST-B】第二段",
+        "imageCount": 2,
+        "htmlLength": 7596
+      },
+      "screenshotPath": "/var/folders/mq/jghl7cqn6fl2mccy65d_8k8w0000gn/T/quicktalk-spike-mixed-text-2images-text.png"
+    }
+  ]
+}
