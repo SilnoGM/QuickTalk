@@ -120,7 +120,9 @@ docker build -f deploy/caddy/Dockerfile -t quicktalk-caddy:test .
 无镜像仓库，后续更新不再在 NAS 上重新构建，改用本机构建 amd64 镜像后导入：
 
 ```bash
-# 1. 改 gateway/package.json 与 admin/package.json 的版本号
+# 1. 在仓库根统一版本（三端 package.json、lockfile 根版本、Compose tag 与更新文案）
+node scripts/version.mjs set <x.y.z>
+node scripts/version.mjs check
 # 2. 构建、容器内校验、导出
 bash deploy/release-gateway.sh
 # 产物：~/QuickTalk-releases/quicktalk-gateway-<version>-linux-amd64.tar
@@ -142,12 +144,15 @@ NAS 侧：
 网关镜像已包含 `/updates/` 只读静态服务（`UPDATES_DIR`，默认挂载 `${QT_ROOT}/updates`），桌面端 `electron-updater` 从自己的网关地址拉取更新：
 
 ```bash
-npm --prefix desktop run release:mac   # 签名 + 公证 + dmg/zip
-npm --prefix desktop run dist:win      # Windows 安装包
-npm --prefix desktop run stage:updates # 暂存到 ~/QuickTalk-releases/updates/
+node scripts/version.mjs set <x.y.z>        # 与网关同一产品版本
+# 按需编辑 desktop/resources/release-notes.md；不写则默认「软件功能常规优化」
+npm --prefix desktop run release:mac        # 签名 + 公证 + dmg/zip
+npm --prefix desktop run dist:win           # Windows 安装包
+npm --prefix desktop run stage:updates -- --platform all
+# 产物在 ~/QuickTalk-releases/updates/
 ```
 
-把暂存目录上传到 NAS 的 `/vol1/1000/QuickTalk/updates/` 即可；脚本保留最近 3 个版本。验证：
+`stage-updates` 默认要求 mac 与 Windows 都有当前版本产物，缺一个直接失败；只发单平台时加 `--platform mac` 或 `--platform win`。脚本会校验 `latest*.yml` 版本与 `VERSION` 一致，并在文案为空时补默认文案。把暂存目录上传到 NAS 的 `/vol1/1000/QuickTalk/updates/` 即可；脚本保留最近 3 个版本。验证：
 
 ```bash
 curl -sk https://quicktalk.qianshu.ltd:8443/updates/latest-mac.yml

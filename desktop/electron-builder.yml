@@ -35,6 +35,10 @@ publish:
   provider: generic
   url: https://quicktalk.qianshu.ltd:8443/updates/
 
+# 更新文案随 latest*.yml 下发；无具体说明时保持默认文案。
+releaseInfo:
+  releaseNotesFile: resources/release-notes.md
+
 mac:
   category: public.app-category.business
   icon: resources/icon.icns

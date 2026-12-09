@@ -3,9 +3,11 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# 三端版本由仓库根 VERSION 统一管理；先校验再打包。
+node ../scripts/version.mjs check
 PROFILE="${APPLE_KEYCHAIN_PROFILE:-quicktalk-notary}"
 IDENTITY="${QT_SIGN_IDENTITY:-Developer ID Application: GUANGDA LI (MPQKFUQU26)}"
-VERSION="$(node -p "require('./package.json').version")"
+VERSION="$(tr -d '[:space:]' < ../VERSION)"
 if ! [[ "$PROFILE" =~ ^[A-Za-z0-9._-]+$ ]]; then
   echo "invalid notary profile: ${PROFILE}" >&2
   exit 1

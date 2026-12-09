@@ -21,7 +21,7 @@ export default function SettingsScreen({
   const [showTray, setShowTray] = useState(true);
   const [autoPaste, setAutoPaste] = useState(true);
   const [clickOutsideClose, setClickOutsideClose] = useState(false);
-  const [version, setVersion] = useState('0.1.0');
+  const [version, setVersion] = useState('');
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [notice, setNotice] = useState('');
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -299,12 +299,17 @@ export default function SettingsScreen({
           </div>
           <div className="setrow">
             <div className="grow">版本</div>
-            <span className="settingvalue">v{version}</span>
+            <span className="settingvalue">v{version || '—'}</span>
           </div>
           <div className="setrow">
             <div className="grow">
               更新
               <div className="sub2">{updateLabel}</div>
+              {updateState?.releaseNotes ? (
+                <div className="sub2 releasenotes">
+                  更新内容：{updateState.releaseNotes}
+                </div>
+              ) : null}
             </div>
             {updateState?.status === 'downloaded' ? (
               <button className="secondary small" onClick={installUpdateNow}>

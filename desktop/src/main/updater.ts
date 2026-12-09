@@ -52,12 +52,44 @@ function applyFeed(): boolean {
   return true;
 }
 
-function showDownloadedNotification(version: string) {
+// 更新清单的 releaseNotes 可能是字符串或 GitHub 风格数组；统一成纯文本，
+// 去掉 Markdown 标记，设置页与弹窗直接展示。
+function normalizeReleaseNotes(value: UpdateInfo['releaseNotes']): string | undefined {
+  if (typeof value === 'string') {
+    const text = value
+      .replace(/^#{1,6}[ \t]+/gm, '')
+      .replace(/^[ \t]*[-*][ \t]+/gm, '• ')
+      .replace(/\*\*(.+?)\*\*/g, '$1')
+      .trim();
+    return text || undefined;
+  }
+  if (Array.isArray(value)) {
+    const text = value
+      .map((item) => (item.note ?? '').trim())
+      .filter(Boolean)
+      .join('\n');
+    return text || undefined;
+  }
+  return undefined;
+}
+
+// 系统通知只放一行摘要，完整文案在设置页展示。
+function releaseNotesSummary(notes: string | undefined): string | undefined {
+  if (!notes) return undefined;
+  const line = notes.replace(/\s+/g, ' ').trim();
+  if (!line) return undefined;
+  return line.length > 80 ? `${line.slice(0, 80)}…` : line;
+}
+
+function showDownloadedNotification(version: string, releaseNotes?: string) {
   if (!Notification.isSupported()) return;
   activeNotification?.close();
+  const summary = releaseNotesSummary(releaseNotes);
   const notification = new Notification({
     title: 'QuickTalk 更新已就绪',
-    body: `v${version} 已下载，点击重启并安装`
+    body: summary
+      ? `v${version} 已下载：${summary}\n点击重启并安装`
+      : `v${version} 已下载，点击重启并安装`
   });
   activeNotification = notification;
   notification.on('click', () => {
@@ -98,10 +130,11 @@ export async function checkForUpdates(
   }
   if (state.status === 'downloaded') {
     if (manual && showDialog) {
+      const notes = state.releaseNotes ? `\n\n更新内容：${state.releaseNotes}` : '';
       await showManualResult(
         '检查更新',
         '更新已下载',
-        `v${state.version ?? ''} 已下载，重启 QuickTalk 后安装。`
+        `v${state.version ?? ''} 已下载，重启 QuickTalk 后安装。${notes}`
       );
     }
     return ok(getUpdateState());
@@ -109,7 +142,7 @@ export async function checkForUpdates(
 
   manualCheck = manual;
   manualDialog = manual && showDialog;
-  setState({ status: 'checking', message: undefined });
+  setState({ status: 'checking', message: undefined, releaseNotes: undefined });
   try {
     await autoUpdater.checkForUpdates();
     return ok(getUpdateState());
@@ -117,7 +150,7 @@ export async function checkForUpdates(
     manualCheck = false;
     manualDialog = false;
     const message = error instanceof Error ? error.message : '检查更新失败';
-    setState({ status: 'error', message });
+    setState({ status: 'error', message, releaseNotes: undefined });
     return fail('UPDATE_CHECK_FAILED', message);
   }
 }
@@ -165,15 +198,25 @@ export function initUpdater(
   }
 
   autoUpdater.on('checking-for-update', () => {
-    setState({ status: 'checking', message: undefined });
+    setState({ status: 'checking', message: undefined, releaseNotes: undefined });
   });
   autoUpdater.on('update-available', (info: UpdateInfo) => {
     pendingDownloadVersion = info.version;
-    setState({ status: 'available', version: info.version, percent: undefined });
+    setState({
+      status: 'available',
+      version: info.version,
+      percent: undefined,
+      releaseNotes: normalizeReleaseNotes(info.releaseNotes)
+    });
   });
   autoUpdater.on('update-not-available', (info: UpdateInfo) => {
     pendingDownloadVersion = null;
-    setState({ status: 'up-to-date', version: info.version, percent: undefined });
+    setState({
+      status: 'up-to-date',
+      version: info.version,
+      percent: undefined,
+      releaseNotes: undefined
+    });
     if (manualCheck && manualDialog) {
       void showManualResult(
         '检查更新',
@@ -194,17 +237,19 @@ export function initUpdater(
   autoUpdater.on('update-downloaded', (info: UpdateInfo) => {
     manualCheck = false;
     manualDialog = false;
+    const releaseNotes = normalizeReleaseNotes(info.releaseNotes);
     setState({
       status: 'downloaded',
       version: info.version,
       percent: 100,
-      message: undefined
+      message: undefined,
+      releaseNotes
     });
-    showDownloadedNotification(info.version);
+    showDownloadedNotification(info.version, releaseNotes);
   });
   autoUpdater.on('error', (error: Error) => {
     const message = error.message || '检查更新失败';
-    setState({ status: 'error', message });
+    setState({ status: 'error', message, releaseNotes: undefined });
     if (manualCheck && manualDialog) {
       void dialog.showMessageBox({
         type: 'error',

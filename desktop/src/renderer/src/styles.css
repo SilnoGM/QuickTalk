@@ -1540,6 +1540,11 @@ button.entry:hover {
   line-height: 1.45;
 }
 
+.releasenotes {
+  white-space: pre-line;
+  word-break: break-word;
+}
+
 .toggle {
   width: 36px;
   height: 20px;

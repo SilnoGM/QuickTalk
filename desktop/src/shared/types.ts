@@ -181,6 +181,7 @@ export type UpdateState = {
   version?: string;
   percent?: number;
   message?: string;
+  releaseNotes?: string;
 };
 
 export type SetupDefaults = {

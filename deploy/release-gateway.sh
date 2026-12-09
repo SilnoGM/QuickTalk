@@ -39,8 +39,9 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-VERSION="$(node -p "require('./gateway/package.json').version")"
-ADMIN_VERSION="$(node -p "require('./admin/package.json').version")"
+# 三端版本由仓库根 VERSION 统一管理；先校验再读取，避免用错版本构建镜像。
+node scripts/version.mjs check
+VERSION="$(tr -d '[:space:]' < VERSION)"
 
 fail() {
   echo "错误：$*" >&2
@@ -48,11 +49,7 @@ fail() {
 }
 
 if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  fail "gateway/package.json 的版本号不合法：${VERSION}"
-fi
-if [[ "$VERSION" != "$ADMIN_VERSION" ]]; then
-  echo "警告：gateway 版本 ${VERSION} 与 admin 版本 ${ADMIN_VERSION} 不一致。"
-  echo "      管理后台静态文件打进网关镜像，两者通常应同步升版本。"
+  fail "VERSION 的版本号不合法：${VERSION}"
 fi
 
 echo "== QuickTalk 网关发版 =="
@@ -112,7 +109,7 @@ echo
 echo "== 接下来在 NAS 上操作 =="
 cat <<EOF
 1. 备份数据库（活库用 sqlite backup，避免直接 cp 不一致）：
-   sudo docker exec quicktalk-gateway-102 node -e "require('better-sqlite3')('/data/quicktalk.db').backup('/data/quicktalk.db.bak-\$(date +%Y%m%d-%H%M)').then(()=>console.log('ok'))"
+   sudo docker exec quicktalk-gateway-104 node -e "require('better-sqlite3')('/data/quicktalk.db').backup('/data/quicktalk.db.bak-\$(date +%Y%m%d-%H%M)').then(()=>console.log('ok'))"
 2. 打开飞牛 Docker → 镜像 → 导入，选择：
    ${TARBALL}
 3. 编辑 Compose（当前项目 quicktalk-app5，/vol1/1000/QuickTalkApp5/docker-compose.yml）：

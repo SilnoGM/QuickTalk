@@ -22,6 +22,18 @@ QT_GATEWAY_URL=http://127.0.0.1:8787 npm run dev
 | `npm run build` | 构建 `out/` |
 | `npm run typecheck` | 主进程、preload、渲染层类型检查 |
 
+## 版本与更新文案
+
+三端版本由仓库根 `VERSION` 统一管理，不在 `desktop/package.json` 单独升版：
+
+```bash
+# 在仓库根执行
+node scripts/version.mjs set <x.y.z>        # 同步三端 package.json、lockfile、Compose tag
+node scripts/version.mjs check              # 发版前校验
+```
+
+`set` 只在版本变化时把 `resources/release-notes.md` 重置为默认文案「软件功能常规优化」；同一版本重复执行会保留现有文案，升版时想保留可加 `--keep-notes`。文案由 `electron-builder` 写入 `latest*.yml` 的 `releaseNotes`，桌面端在设置页「关于 → 更新」和下载完成通知中展示。
+
 ## 安全边界
 
 - `contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`。

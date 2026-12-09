@@ -120,7 +120,7 @@ function LoginScreen({ onSuccess }: { onSuccess: (session: SessionView) => void 
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [version, setVersion] = useState('1.0.0');
+  const [version, setVersion] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -149,7 +149,9 @@ function LoginScreen({ onSuccess }: { onSuccess: (session: SessionView) => void 
           <Mark />
           <span>QuickTalk-千树聊单助手</span>
         </div>
-        <span className="authversion">办公室局域网 · v{version}</span>
+        <span className="authversion">
+          办公室局域网{version ? ` · v${version}` : ''}
+        </span>
       </div>
       <form className="authbody" onSubmit={submit}>
         <h2>登录</h2>

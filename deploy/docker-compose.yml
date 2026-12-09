@@ -3,7 +3,7 @@ services:
     build:
       context: ..
       dockerfile: gateway/Dockerfile
-    image: quicktalk-gateway:1.0.0
+    image: quicktalk-gateway:1.0.5
     container_name: quicktalk-gateway
     restart: unless-stopped
     env_file:
@@ -37,6 +37,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/caddy/Dockerfile
+    # Caddy 只承载 TLS 与反代配置，镜像 tag 独立于产品版本。
     image: quicktalk-caddy:1.0.0
     container_name: quicktalk-caddy
     restart: unless-stopped
