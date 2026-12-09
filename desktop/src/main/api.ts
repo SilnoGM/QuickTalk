@@ -15,7 +15,7 @@ import {
   protocol,
   safeStorage
 } from 'electron';
-import { describePasteTarget, restoreAndPaste, setCaptureSuppressed } from './paste.js';
+import { describePasteTarget, getPasteTarget, isTargetForeground, pasteWithoutActivation, restoreAndPaste, setCaptureSuppressed } from './paste.js';
 import {
   ensureDragFile,
   isDragCachePath,
@@ -34,8 +34,10 @@ import type {
   FileEntry,
   FileUsage,
   Phrase,
+  PhraseBlockInput,
   PhraseFolder,
   PhraseInput,
+  PhraseTakeResult,
   SessionView,
   UploadBatchItem,
   UploadBatchResult,
@@ -410,15 +412,12 @@ function writeChunk(
 
 async function uploadToGateway(
   filePath: string,
-  directory: string,
+  endpoint: string,
   signal?: AbortSignal,
   onProgress?: (sentBytes: number, totalBytes: number) => void
 ): Promise<FileEntry> {
   const baseUrl = requireGatewayUrl();
-  const url = new URL(
-    `/api/v1/files/upload?path=${encodeURIComponent(directory)}`,
-    baseUrl
-  );
+  const url = new URL(endpoint, baseUrl);
   if (url.origin !== baseUrl) {
     throw new GatewayError('BAD_GATEWAY_URL', '网关地址不匹配', 0);
   }
@@ -552,21 +551,42 @@ async function uploadToGateway(
   }
 }
 
+async function authorizedUploadRequest(
+  filePath: string,
+  endpoint: string,
+  signal?: AbortSignal,
+  onProgress?: (sentBytes: number, totalBytes: number) => void
+) {
+  if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
+  try {
+    return await uploadToGateway(filePath, endpoint, signal, onProgress);
+  } catch (error) {
+    if (error instanceof GatewayError && error.status === 401 && (await refreshSession())) {
+      return uploadToGateway(filePath, endpoint, signal, onProgress);
+    }
+    throw error;
+  }
+}
+
 async function authorizedUpload(
   filePath: string,
   directory: string,
   signal?: AbortSignal,
   onProgress?: (sentBytes: number, totalBytes: number) => void
 ) {
-  if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
-  try {
-    return await uploadToGateway(filePath, directory, signal, onProgress);
-  } catch (error) {
-    if (error instanceof GatewayError && error.status === 401 && (await refreshSession())) {
-      return uploadToGateway(filePath, directory, signal, onProgress);
-    }
-    throw error;
-  }
+  return authorizedUploadRequest(
+    filePath,
+    `/api/v1/files/upload?path=${encodeURIComponent(directory)}`,
+    signal,
+    onProgress
+  );
+}
+
+async function authorizedPhraseImageUpload(filePath: string, hint: string) {
+  return authorizedUploadRequest(
+    filePath,
+    `/api/v1/phrases/images?hint=${encodeURIComponent(hint)}`
+  );
 }
 
 async function recordFileUse(fileId: string) {
@@ -583,6 +603,76 @@ async function writeImageToClipboard(buffer: Buffer, contentType: string) {
   bytes.set(buffer);
   const blob = new Blob([bytes], { type });
   await clipboard.write([new ClipboardItem({ [type]: blob })]);
+}
+
+const MAX_PHRASE_TAKE_BLOCKS = 20;
+const MAX_PHRASE_TAKE_IMAGES = 9;
+const MAX_PHRASE_TEXT_LENGTH = 5000;
+// 与试验壳验证过的节奏一致：文字后 400ms，图片后 1000ms。
+const PHRASE_TEXT_SETTLE_MS = 400;
+const PHRASE_IMAGE_SETTLE_MS = 1000;
+let phraseTakeInFlight = false;
+
+function delay(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
+function validatePhraseTakeBlocks(input: unknown): PhraseBlockInput[] {
+  if (!Array.isArray(input) || input.length === 0 || input.length > MAX_PHRASE_TAKE_BLOCKS) {
+    throw new GatewayError('INVALID_BLOCKS', '话术内容不合法', 400);
+  }
+  let textLength = 0;
+  let imageCount = 0;
+  const blocks: PhraseBlockInput[] = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== 'object') {
+      throw new GatewayError('INVALID_BLOCKS', '话术内容不合法', 400);
+    }
+    const block = raw as { type?: unknown; text?: unknown; file_id?: unknown };
+    if (block.type === 'text') {
+      if (typeof block.text !== 'string' || !block.text) {
+        throw new GatewayError('INVALID_BLOCKS', '文字内容不合法', 400);
+      }
+      textLength += block.text.length;
+      if (textLength > MAX_PHRASE_TEXT_LENGTH) {
+        throw new GatewayError('TEXT_TOO_LONG', `话术文字最多 ${MAX_PHRASE_TEXT_LENGTH} 字`, 400);
+      }
+      blocks.push({ type: 'text', text: block.text });
+      continue;
+    }
+    if (block.type === 'image') {
+      if (typeof block.file_id !== 'string' || !/^[0-9a-f-]{36}$/i.test(block.file_id)) {
+        throw new GatewayError('INVALID_FILE_ID', '图片标识不合法', 400);
+      }
+      imageCount += 1;
+      if (imageCount > MAX_PHRASE_TAKE_IMAGES) {
+        throw new GatewayError('TOO_MANY_IMAGES', `每条话术最多 ${MAX_PHRASE_TAKE_IMAGES} 张图片`, 400);
+      }
+      blocks.push({ type: 'image', file_id: block.file_id });
+      continue;
+    }
+    throw new GatewayError('INVALID_BLOCKS', '话术内容不合法', 400);
+  }
+  return blocks;
+}
+
+async function copyPhraseFallback(blocks: PhraseBlockInput[]) {
+  const text = blocks
+    .filter((block): block is Extract<PhraseBlockInput, { type: 'text' }> => block.type === 'text')
+    .map((block) => block.text)
+    .join('\n');
+  if (text) {
+    await clipboard.writeText(text);
+    return { copied: true, message: '已复制文字部分；图片需要逐张取用' };
+  }
+  const firstImage = blocks.find(
+    (block): block is Extract<PhraseBlockInput, { type: 'image' }> => block.type === 'image'
+  );
+  if (!firstImage) return { copied: false, message: '没有可复制的内容' };
+  const image = await authorizedBinary(`/api/v1/files/${firstImage.file_id}/content`);
+  await writeImageToClipboard(image.buffer, image.contentType);
+  void recordFileUse(firstImage.file_id);
+  return { copied: true, message: '已复制第一张图片；其余内容需要逐段取用' };
 }
 
 function preferenceView(): AppPreferences {
@@ -1288,6 +1378,132 @@ export function registerIpcHandlers() {
         throw new GatewayError('INVALID_PHRASE_ID', '话术标识不合法', 400);
       }
       return ok(await authorized<{ use_count: number }>(`/api/v1/phrases/${id}/use`, { method: 'POST' }));
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('phrases:upload-image', async (_event, hint: unknown) => {
+    try {
+      if (typeof hint !== 'string' || hint.length > 120) {
+        throw new GatewayError('INVALID_HINT', '配图提示不合法', 400);
+      }
+      setCaptureSuppressed(true);
+      let picked;
+      try {
+        picked = await dialog.showOpenDialog({
+          properties: ['openFile'],
+          filters: [
+            {
+              name: '图片',
+              extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'bmp']
+            }
+          ]
+        });
+      } finally {
+        setCaptureSuppressed(false);
+      }
+      if (picked.canceled || !picked.filePaths[0]) {
+        return ok({ cancelled: true });
+      }
+      const uploaded = await authorizedPhraseImageUpload(
+        picked.filePaths[0],
+        hint.trim() || '未命名话术'
+      );
+      return ok({ cancelled: false, uploaded });
+    } catch (error) {
+      return fail(error);
+    }
+  });
+
+  ipcMain.handle('phrases:take-blocks', async (_event, input: unknown) => {
+    try {
+      const blocks = validatePhraseTakeBlocks(input);
+      const autoPaste = getPreferences().autoPaste;
+      if (!autoPaste || !getPasteTarget()) {
+        const fallback = await copyPhraseFallback(blocks);
+        return ok({
+          copied: fallback.copied,
+          pasted: false,
+          message: autoPaste
+            ? fallback.message
+            : `自动粘贴已关闭。${fallback.message}`,
+          pasted_blocks: 0,
+          total_blocks: blocks.length
+        });
+      }
+
+      if (phraseTakeInFlight) {
+        throw new GatewayError('PASTE_BUSY', '正在粘贴，请稍候', 409);
+      }
+      phraseTakeInFlight = true;
+      let pasted = 0;
+      let failedIndex: number | undefined;
+      let failureMessage: string | undefined;
+
+      try {
+        for (let index = 0; index < blocks.length; index += 1) {
+          const block = blocks[index];
+          if (!block) {
+            failedIndex = index;
+            failureMessage = '话术内容不合法';
+            break;
+          }
+          try {
+            if (block.type === 'text') {
+              await clipboard.writeText(block.text);
+            } else {
+              const image = await authorizedBinary(`/api/v1/files/${block.file_id}/content`);
+              await writeImageToClipboard(image.buffer, image.contentType);
+            }
+            // 给剪贴板落定时间，再发按键。
+            await delay(60);
+
+            const result =
+              index === 0 || !(await isTargetForeground())
+                ? await restoreAndPaste()
+                : await pasteWithoutActivation();
+            if (!result.ok) {
+              failedIndex = index;
+              failureMessage = result.error;
+              break;
+            }
+            pasted += 1;
+            if (block.type === 'image') {
+              void recordFileUse(block.file_id);
+            }
+            if (index < blocks.length - 1) {
+              await delay(
+                block.type === 'image' ? PHRASE_IMAGE_SETTLE_MS : PHRASE_TEXT_SETTLE_MS
+              );
+            }
+          } catch (error) {
+            failedIndex = index;
+            failureMessage =
+              error instanceof GatewayError ? error.message : '内容准备失败';
+            break;
+          }
+        }
+      } finally {
+        phraseTakeInFlight = false;
+      }
+
+      if (failedIndex !== undefined) {
+        return ok({
+          copied: false,
+          pasted: false,
+          message: `第 ${failedIndex + 1} 段粘贴失败${failureMessage ? `：${failureMessage}` : ''}`,
+          pasted_blocks: pasted,
+          total_blocks: blocks.length,
+          failed_index: failedIndex
+        } satisfies PhraseTakeResult);
+      }
+      return ok({
+        copied: false,
+        pasted: true,
+        pasted_blocks: pasted,
+        total_blocks: blocks.length
+      } satisfies PhraseTakeResult);
     } catch (error) {
       return fail(error);
     }

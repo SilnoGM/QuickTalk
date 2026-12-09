@@ -3,7 +3,8 @@ import { and, count, desc, eq, inArray, isNull, like, or, sql } from 'drizzle-or
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppConfig } from '../config.js';
-import { phraseFolders, phraseTagLinks, phraseTags, phrases } from '../db/schema.js';
+import { files, phraseFolders, phraseTagLinks, phraseTags, phrases } from '../db/schema.js';
+import type { FileRow, PhraseRow } from '../db/schema.js';
 import type { AppDb } from '../db/types.js';
 import { AppError } from '../errors.js';
 import { createAuthGuard } from '../auth/guard.js';
@@ -17,15 +18,49 @@ const listSchema = z.object({
   offset: z.coerce.number().int().min(0).default(0)
 });
 
-const createSchema = z.object({
+const MAX_BLOCKS = 20;
+const MAX_IMAGES = 9;
+const MAX_TEXT_LENGTH = 5000;
+
+const blockSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('text'), text: z.string().max(MAX_TEXT_LENGTH) }),
+  z.object({ type: z.literal('image'), file_id: z.string().uuid() })
+]);
+
+const phraseInputSchema = z.object({
   title: z.string().trim().min(1).max(80),
-  content: z.string().trim().min(1).max(5000),
+  content: z.string().trim().max(MAX_TEXT_LENGTH).optional(),
+  blocks: z.array(blockSchema).max(MAX_BLOCKS).optional(),
   folder_id: z.string().max(64).nullable().optional(),
   tags: z.array(z.string().max(20)).max(10).optional(),
   is_favorite: z.boolean().optional()
 });
 
-const updateSchema = createSchema.partial();
+const createSchema = phraseInputSchema.refine(
+  (value) => value.content !== undefined || value.blocks !== undefined,
+  { message: 'content 或 blocks 至少提供一个' }
+);
+
+const updateSchema = phraseInputSchema.partial();
+
+type PhraseBlockInput = z.infer<typeof blockSchema>;
+
+type StoredPhraseBlock =
+  | { type: 'text'; text: string }
+  | { type: 'image'; file_id: string; name: string };
+
+type PhraseBlockDto =
+  | { type: 'text'; text: string }
+  | {
+      type: 'image';
+      file_id: string;
+      name: string;
+      version: string | null;
+      thumb_status: FileRow['thumbStatus'];
+      width: number | null;
+      height: number | null;
+      missing: boolean;
+    };
 
 const folderCreateSchema = z.object({
   name: z.string().trim().min(1).max(40),
@@ -87,12 +122,14 @@ function phraseWhere(ownerId: string, input: z.infer<typeof listSchema>) {
 function phraseDto(
   row: typeof phrases.$inferSelect,
   folderName: string | null,
-  tags: string[]
+  tags: string[],
+  blocks: PhraseBlockDto[] | null
 ) {
   return {
     id: row.id,
     title: row.title,
     content: row.content,
+    blocks,
     folder_id: row.folderId,
     folder_name: folderName,
     tags,
@@ -130,6 +167,169 @@ function folderNames(db: AppDb, ownerId: string, ids: Array<string | null>) {
     .where(and(eq(phraseFolders.ownerId, ownerId), inArray(phraseFolders.id, folderIds)))
     .all();
   return new Map(rows.map((row) => [row.id, row.name]));
+}
+
+function normalizeText(input: string): string {
+  const text = toTaiwanText(input.trim());
+  if (!text) throw new AppError(400, 'VALIDATION_ERROR', '标题和正文不能为空');
+  if (text.length > MAX_TEXT_LENGTH) {
+    throw new AppError(400, 'VALIDATION_ERROR', `正文最多 ${MAX_TEXT_LENGTH} 字`);
+  }
+  return text;
+}
+
+function resolveImageFiles(db: AppDb, ownerId: string, ids: string[]): Map<string, FileRow> {
+  const uniqueIds = [...new Set(ids)];
+  if (uniqueIds.length === 0) return new Map();
+  const rows = db
+    .select()
+    .from(files)
+    .where(and(eq(files.userId, ownerId), inArray(files.id, uniqueIds)))
+    .all();
+  const map = new Map(rows.map((row) => [row.id, row]));
+  for (const id of uniqueIds) {
+    const row = map.get(id);
+    if (!row || row.deletedAt) {
+      throw new AppError(400, 'IMAGE_NOT_FOUND', '配图不存在或已删除');
+    }
+    if (row.kind !== 'image') {
+      throw new AppError(400, 'IMAGE_REQUIRED', '只能引用图片素材');
+    }
+  }
+  return map;
+}
+
+/**
+ * 把客户端提交的有序块转成落库结构。
+ * content 是文字块的派生纯文本，供搜索/列表摘要/后台使用；有图片时才写 blocks_json。
+ */
+function normalizeBlocks(
+  db: AppDb,
+  ownerId: string,
+  input: PhraseBlockInput[]
+): { content: string; blocksJson: string | null } {
+  if (input.length === 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', '话术内容不能为空');
+  }
+
+  const imageIds = input
+    .filter((block) => block.type === 'image')
+    .map((block) => block.file_id);
+  if (imageIds.length > MAX_IMAGES) {
+    throw new AppError(400, 'VALIDATION_ERROR', `每条话术最多 ${MAX_IMAGES} 张图片`);
+  }
+  const imageMap = resolveImageFiles(db, ownerId, imageIds);
+
+  const blocks: StoredPhraseBlock[] = [];
+  for (const block of input) {
+    if (block.type === 'text') {
+      const text = toTaiwanText(block.text.trim());
+      if (!text) continue;
+      if (text.length > MAX_TEXT_LENGTH) {
+        throw new AppError(400, 'VALIDATION_ERROR', `正文最多 ${MAX_TEXT_LENGTH} 字`);
+      }
+      const last = blocks[blocks.length - 1];
+      if (last?.type === 'text') {
+        last.text = `${last.text}\n${text}`;
+      } else {
+        blocks.push({ type: 'text', text });
+      }
+      continue;
+    }
+
+    const file = imageMap.get(block.file_id)!;
+    blocks.push({ type: 'image', file_id: file.id, name: file.name });
+  }
+
+  if (blocks.length === 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', '话术内容不能为空');
+  }
+
+  const content = blocks
+    .filter((block): block is Extract<StoredPhraseBlock, { type: 'text' }> => block.type === 'text')
+    .map((block) => block.text)
+    .join('\n');
+  if (content.length > MAX_TEXT_LENGTH) {
+    throw new AppError(400, 'VALIDATION_ERROR', `正文最多 ${MAX_TEXT_LENGTH} 字`);
+  }
+
+  const hasImage = blocks.some((block) => block.type === 'image');
+  return {
+    content,
+    blocksJson: hasImage ? JSON.stringify({ v: 1, blocks }) : null
+  };
+}
+
+function parseStoredBlocks(row: Pick<PhraseRow, 'blocksJson'>): StoredPhraseBlock[] | null {
+  if (!row.blocksJson) return null;
+  try {
+    const value = JSON.parse(row.blocksJson) as { v?: unknown; blocks?: unknown };
+    if (value.v !== 1 || !Array.isArray(value.blocks)) return null;
+    const blocks: StoredPhraseBlock[] = [];
+    for (const raw of value.blocks) {
+      if (!raw || typeof raw !== 'object') return null;
+      const block = raw as {
+        type?: unknown;
+        text?: unknown;
+        file_id?: unknown;
+        name?: unknown;
+      };
+      if (block.type === 'text' && typeof block.text === 'string') {
+        blocks.push({ type: 'text', text: block.text });
+      } else if (block.type === 'image' && typeof block.file_id === 'string') {
+        blocks.push({
+          type: 'image',
+          file_id: block.file_id,
+          name: typeof block.name === 'string' ? block.name : ''
+        });
+      } else {
+        return null;
+      }
+    }
+    return blocks;
+  } catch {
+    return null;
+  }
+}
+
+function blockFileMap(db: AppDb, ownerId: string, rows: Array<Pick<PhraseRow, 'blocksJson'>>) {
+  const ids = new Set<string>();
+  for (const row of rows) {
+    for (const block of parseStoredBlocks(row) ?? []) {
+      if (block.type === 'image') ids.add(block.file_id);
+    }
+  }
+  if (ids.size === 0) return new Map<string, FileRow>();
+  const fileRows = db
+    .select()
+    .from(files)
+    .where(and(eq(files.userId, ownerId), inArray(files.id, [...ids])))
+    .all();
+  return new Map(fileRows.map((row) => [row.id, row]));
+}
+
+function blockDto(block: StoredPhraseBlock, fileMap: Map<string, FileRow>): PhraseBlockDto {
+  if (block.type === 'text') return block;
+  const file = fileMap.get(block.file_id);
+  const missing = !file || Boolean(file.deletedAt);
+  return {
+    type: 'image',
+    file_id: block.file_id,
+    name: file?.name ?? (block.name || '图片'),
+    version: file?.mtime ?? null,
+    thumb_status: file?.thumbStatus ?? 'failed',
+    width: file?.width ?? null,
+    height: file?.height ?? null,
+    missing
+  };
+}
+
+function blocksForRow(
+  row: Pick<PhraseRow, 'blocksJson'>,
+  fileMap: Map<string, FileRow>
+): PhraseBlockDto[] | null {
+  const blocks = parseStoredBlocks(row);
+  return blocks ? blocks.map((block) => blockDto(block, fileMap)) : null;
 }
 
 function normalizeTags(input: string[] | undefined) {
@@ -202,11 +402,17 @@ export function registerPhraseRoutes(app: FastifyInstance, config: AppConfig, db
     const ids = rows.map((row) => row.id);
     const tagMap = tagsForPhrases(db, ownerId, ids);
     const folderMap = folderNames(db, ownerId, rows.map((row) => row.folderId));
+    const fileMap = blockFileMap(db, ownerId, rows);
 
     return {
       total: Number(totalRow?.value ?? 0),
       phrases: rows.map((row) =>
-        phraseDto(row, row.folderId ? (folderMap.get(row.folderId) ?? null) : null, tagMap.get(row.id) ?? [])
+        phraseDto(
+          row,
+          row.folderId ? (folderMap.get(row.folderId) ?? null) : null,
+          tagMap.get(row.id) ?? [],
+          blocksForRow(row, fileMap)
+        )
       )
     };
   });
@@ -215,11 +421,14 @@ export function registerPhraseRoutes(app: FastifyInstance, config: AppConfig, db
     const input = createSchema.parse(request.body);
     const ownerId = request.auth!.user.id;
     const title = toTaiwanText(input.title.trim());
-    const content = toTaiwanText(input.content.trim());
-    if (!title || !content) {
-      throw new AppError(400, 'VALIDATION_ERROR', '标题和正文不能为空');
+    if (!title) {
+      throw new AppError(400, 'VALIDATION_ERROR', '标题不能为空');
     }
     findFolder(db, ownerId, input.folder_id);
+    const normalized =
+      input.blocks !== undefined
+        ? normalizeBlocks(db, ownerId, input.blocks)
+        : { content: normalizeText(input.content ?? ''), blocksJson: null };
     const tags = normalizeTags(input.tags);
     const now = new Date().toISOString();
     const id = randomUUID();
@@ -231,7 +440,8 @@ export function registerPhraseRoutes(app: FastifyInstance, config: AppConfig, db
           ownerId,
           folderId: input.folder_id ?? null,
           title,
-          content,
+          content: normalized.content,
+          blocksJson: normalized.blocksJson,
           isFavorite: input.is_favorite ?? false,
           useCount: 0,
           lastUsedAt: null,
@@ -246,9 +456,17 @@ export function registerPhraseRoutes(app: FastifyInstance, config: AppConfig, db
     const row = db.select().from(phrases).where(eq(phrases.id, id)).get()!;
     const folderMap = folderNames(db, ownerId, [row.folderId]);
     const tagMap = tagsForPhrases(db, ownerId, [row.id]);
+    const fileMap = blockFileMap(db, ownerId, [row]);
     return reply
       .status(201)
-      .send(phraseDto(row, row.folderId ? (folderMap.get(row.folderId) ?? null) : null, tagMap.get(row.id) ?? []));
+      .send(
+        phraseDto(
+          row,
+          row.folderId ? (folderMap.get(row.folderId) ?? null) : null,
+          tagMap.get(row.id) ?? [],
+          blocksForRow(row, fileMap)
+        )
+      );
   });
 
   app.patch('/phrases/:id', { preHandler: authGuard() }, async (request) => {
@@ -264,8 +482,23 @@ export function registerPhraseRoutes(app: FastifyInstance, config: AppConfig, db
 
     if (input.folder_id !== undefined) findFolder(db, ownerId, input.folder_id);
     const title = input.title === undefined ? row.title : toTaiwanText(input.title.trim());
-    const content = input.content === undefined ? row.content : toTaiwanText(input.content.trim());
-    if (!title || !content) throw new AppError(400, 'VALIDATION_ERROR', '标题和正文不能为空');
+    if (!title) throw new AppError(400, 'VALIDATION_ERROR', '标题不能为空');
+
+    let content = row.content;
+    let blocksJson = row.blocksJson;
+    if (input.blocks !== undefined) {
+      const normalized = normalizeBlocks(db, ownerId, input.blocks);
+      content = normalized.content;
+      blocksJson = normalized.blocksJson;
+    } else if (input.content !== undefined) {
+      // 老桌面端只认识 content；直接更新会清空配图，明确拒绝而不是静默丢数据。
+      if (row.blocksJson) {
+        throw new AppError(409, 'BLOCKS_REQUIRED', '该话术包含配图，请升级桌面端后再编辑');
+      }
+      content = normalizeText(input.content);
+      blocksJson = null;
+    }
+
     const tags = input.tags === undefined ? undefined : normalizeTags(input.tags);
     const now = new Date().toISOString();
 
@@ -274,6 +507,7 @@ export function registerPhraseRoutes(app: FastifyInstance, config: AppConfig, db
         .set({
           title,
           content,
+          blocksJson,
           folderId: input.folder_id === undefined ? row.folderId : input.folder_id,
           isFavorite: input.is_favorite === undefined ? row.isFavorite : input.is_favorite,
           updatedAt: now
@@ -286,10 +520,12 @@ export function registerPhraseRoutes(app: FastifyInstance, config: AppConfig, db
     const updated = db.select().from(phrases).where(eq(phrases.id, row.id)).get()!;
     const folderMap = folderNames(db, ownerId, [updated.folderId]);
     const tagMap = tagsForPhrases(db, ownerId, [updated.id]);
+    const fileMap = blockFileMap(db, ownerId, [updated]);
     return phraseDto(
       updated,
       updated.folderId ? (folderMap.get(updated.folderId) ?? null) : null,
-      tagMap.get(updated.id) ?? []
+      tagMap.get(updated.id) ?? [],
+      blocksForRow(updated, fileMap)
     );
   });
 

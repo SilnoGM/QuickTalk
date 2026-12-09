@@ -272,8 +272,12 @@ function UserDetail({ user, onClose, onChanged }: { user: AdminUser; onClose: ()
             {phrases.map((phrase) => (
               <div className="adm-phrase" key={phrase.id}>
                 <b>{phrase.title}</b>
-                <p>{phrase.content}</p>
-                <div>{phrase.tags.map((tag) => <span className="adm-tag" key={tag}>{tag}</span>)}<small>用过 {phrase.use_count} 次</small></div>
+                <p>{phrase.content || (phrase.image_count > 0 ? `含 ${phrase.image_count} 张图片` : '（无文字内容）')}</p>
+                <div>
+                  {phrase.image_count > 0 ? <span className="adm-tag">图片 {phrase.image_count}</span> : null}
+                  {phrase.tags.map((tag) => <span className="adm-tag" key={tag}>{tag}</span>)}
+                  <small>用过 {phrase.use_count} 次</small>
+                </div>
               </div>
             ))}
           </section>

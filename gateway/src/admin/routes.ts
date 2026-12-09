@@ -77,6 +77,18 @@ function countValue(row: { value: number } | undefined) {
   return Number(row?.value ?? 0);
 }
 
+function imageCountFromBlocks(blocksJson: string | null) {
+  if (!blocksJson) return 0;
+  try {
+    const parsed = JSON.parse(blocksJson) as { blocks?: Array<{ type?: string }> };
+    return Array.isArray(parsed.blocks)
+      ? parsed.blocks.filter((block) => block.type === 'image').length
+      : 0;
+  } catch {
+    return 0;
+  }
+}
+
 function userMetrics(db: AppDb, userId: string) {
   const root = db.select().from(userRoots).where(eq(userRoots.userId, userId)).get();
   const activeDevices = countValue(
@@ -524,6 +536,7 @@ export function registerAdminRoutes(app: FastifyInstance, config: AppConfig, db:
         id: item.id,
         title: item.title,
         content: item.content,
+        image_count: imageCountFromBlocks(item.blocksJson),
         tags: tagMap.get(item.id) ?? [],
         use_count: item.useCount,
         updated_at: item.updatedAt

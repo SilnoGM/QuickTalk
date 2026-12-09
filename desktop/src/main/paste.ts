@@ -372,3 +372,61 @@ export async function restoreAndPaste(): Promise<{
 
   return { ok: false, error: '当前平台不支持自动粘贴' };
 }
+
+/**
+ * 混排话术的后续片段：目标仍在前台时只发按键，避免每一段都重新激活窗口。
+ */
+export async function pasteWithoutActivation(): Promise<{
+  ok: boolean;
+  error?: string;
+  method?: string;
+}> {
+  if (!target) {
+    return { ok: false, error: '尚未记录聊天窗口' };
+  }
+
+  if (process.platform === 'darwin') {
+    if (!systemPreferences.isTrustedAccessibilityClient(false)) {
+      return { ok: false, error: '需要辅助功能权限才能自动粘贴' };
+    }
+    const result = await runMacHelper(['paste']);
+    return {
+      ok: result.ok,
+      method: 'macos-helper',
+      error: result.ok ? undefined : result.error ?? '自动粘贴失败'
+    };
+  }
+
+  if (process.platform === 'win32' && target.kind === 'windows') {
+    initWin32();
+    return { ...(await directPasteWindows()), method: 'windows-native' };
+  }
+
+  return { ok: false, error: '当前平台不支持自动粘贴' };
+}
+
+/**
+ * 后续片段粘贴前确认前台仍是记录的聊天窗口；不在前台时调用方应回退到完整恢复。
+ */
+export async function isTargetForeground(): Promise<boolean> {
+  if (!target) return false;
+
+  if (process.platform === 'darwin') {
+    const result = await runMacHelper(['foreground']);
+    if (!result.ok) return false;
+    const foreground = parseMacForeground(result.stdout);
+    return Boolean(foreground && foreground.pid === target.pid);
+  }
+
+  if (process.platform === 'win32' && target.kind === 'windows') {
+    initWin32();
+    if (!win32) return false;
+    try {
+      return win32.getForeground().toString() === target.hwnd;
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
+}

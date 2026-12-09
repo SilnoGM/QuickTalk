@@ -70,6 +70,7 @@ export type AdminPhrase = {
   id: string;
   title: string;
   content: string;
+  image_count: number;
   tags: string[];
   use_count: number;
   updated_at: string;

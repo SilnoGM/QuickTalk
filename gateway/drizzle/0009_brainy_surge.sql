@@ -1,0 +1,1 @@
+ALTER TABLE `phrases` ADD `blocks_json` text;

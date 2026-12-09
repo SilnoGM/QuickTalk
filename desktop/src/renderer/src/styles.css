@@ -4148,3 +4148,282 @@ html.ball-mode body {
 .setupfoot .btn {
   min-width: 96px;
 }
+
+/* 话术图文混排 */
+.blocklist {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.blockrow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--qt-border);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.blockrow.image {
+  background: #f8fafc;
+}
+
+.editpagebody .blockrow textarea.blocktext {
+  min-height: 68px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.blocktools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.blocktools .textbtn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.blockadd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.blockadd .secondary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.imageblockmain {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.imageblockinfo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+}
+
+.imageblockinfo b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.imageblockinfo .muted {
+  color: var(--qt-text-tertiary);
+  font-size: 11px;
+}
+
+.imageblockinfo .danger {
+  color: #dc2626;
+  font-size: 11px;
+}
+
+.phraseimgthumb {
+  display: block;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #e2e8f0;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.phraseimgthumb.editor {
+  width: 120px;
+  height: 78px;
+  flex: none;
+}
+
+.phraseimgthumb.card {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  background: #f1f5f9;
+}
+
+.phraseimgthumb.picker {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+}
+
+.phraseimgthumb.missing,
+.phraseimgthumb.pending {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  text-align: center;
+}
+
+.phraseimgthumb.missing {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.phraseblocks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  white-space: normal;
+}
+
+.phraseblocks p.phraseblocktext {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.phraseblockimage {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.phraseimagename {
+  overflow: hidden;
+  color: #64748b;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pickeroverlay {
+  z-index: 80;
+}
+
+.pickercard {
+  width: 680px;
+  max-width: 100%;
+  max-height: min(80vh, 640px);
+  display: flex;
+  flex-direction: column;
+}
+
+.pickercard .cardhead {
+  padding-bottom: 8px;
+}
+
+.pickerbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 8px;
+}
+
+.pickerbar .search {
+  flex: 1;
+}
+
+.pickercrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 0 16px 8px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.pickercrumb button {
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.pickercrumb button.cur {
+  color: var(--qt-primary-700);
+  font-weight: 600;
+}
+
+.pickercrumb i {
+  color: #cbd5e1;
+  font-style: normal;
+}
+
+.pickerbody {
+  flex: 1;
+  overflow: auto;
+  padding: 0 16px 16px;
+}
+
+.pickerfolders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.pickerfolder {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--qt-border);
+  border-radius: 7px;
+  background: #fff;
+  color: #475569;
+  font-size: 11.5px;
+}
+
+.pickerfolder .ico {
+  width: 14px;
+  height: 14px;
+}
+
+.pickergrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.pickeritem {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid var(--qt-border);
+  border-radius: 9px;
+  background: #fff;
+  color: #475569;
+  font-size: 11px;
+  text-align: left;
+}
+
+.pickeritem:hover {
+  border-color: #bfdbfe;
+  background: #f8fbff;
+}
+
+.pickeritem span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pickerempty {
+  padding: 24px;
+  color: #94a3b8;
+  font-size: 12px;
+  text-align: center;
+}
+
+.pickerhint {
+  margin-top: 10px;
+  color: #94a3b8;
+  font-size: 11px;
+}

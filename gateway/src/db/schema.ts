@@ -181,6 +181,8 @@ export const phrases = sqliteTable(
     folderId: text('folder_id').references(() => phraseFolders.id, { onDelete: 'set null' }),
     title: text('title').notNull(),
     content: text('content').notNull(),
+    // 图文混排话术的有序块；纯文字话术保持 null，老数据无需回填。
+    blocksJson: text('blocks_json'),
     isFavorite: integer('is_favorite', { mode: 'boolean' }).notNull().default(false),
     useCount: integer('use_count').notNull().default(0),
     lastUsedAt: text('last_used_at'),

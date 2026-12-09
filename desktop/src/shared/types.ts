@@ -124,10 +124,28 @@ export type ChangePasswordInput = {
   newPassword: string;
 };
 
+export type PhraseImageBlock = {
+  type: 'image';
+  file_id: string;
+  name: string;
+  version: string | null;
+  thumb_status: 'pending' | 'ready' | 'failed';
+  width: number | null;
+  height: number | null;
+  missing: boolean;
+};
+
+export type PhraseBlock = { type: 'text'; text: string } | PhraseImageBlock;
+
+export type PhraseBlockInput =
+  | { type: 'text'; text: string }
+  | { type: 'image'; file_id: string };
+
 export type Phrase = {
   id: string;
   title: string;
   content: string;
+  blocks: PhraseBlock[] | null;
   folder_id: string | null;
   folder_name: string | null;
   tags: string[];
@@ -149,9 +167,19 @@ export type PhraseFolder = {
 export type PhraseInput = {
   title: string;
   content: string;
+  blocks?: PhraseBlockInput[];
   folder_id?: string | null;
   tags?: string[];
   is_favorite?: boolean;
+};
+
+export type PhraseTakeResult = {
+  copied: boolean;
+  pasted: boolean;
+  message?: string;
+  pasted_blocks: number;
+  total_blocks: number;
+  failed_index?: number;
 };
 
 export type AppPreferences = {
@@ -278,6 +306,8 @@ export type QuickTalkApi = {
   updatePhrase: (id: string, input: Partial<PhraseInput>) => Promise<ApiResult<Phrase>>;
   deletePhrase: (id: string) => Promise<ApiResult<{ deleted: true }>>;
   usePhrase: (id: string) => Promise<ApiResult<{ use_count: number }>>;
+  uploadPhraseImage: (hint: string) => Promise<ApiResult<UploadResult>>;
+  takePhraseBlocks: (blocks: PhraseBlockInput[]) => Promise<ApiResult<PhraseTakeResult>>;
   copyText: (text: string) => Promise<ApiResult<{ copied: true }>>;
   takeText: (text: string) => Promise<
     ApiResult<{ copied: true; pasted: boolean; message?: string }>
