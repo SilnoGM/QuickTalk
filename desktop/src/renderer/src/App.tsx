@@ -461,6 +461,13 @@ function MainScreen({
     };
   }, []);
 
+  useEffect(() => {
+    // 素材管理窗口是独立窗口；回到面板时刷新一次，避免继续显示管理前的旧列表。
+    const onFocus = () => setReloadKey((value) => value + 1);
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
+
   async function togglePinned() {
     const result = await window.quicktalk.setPanelPinned(!pinned);
     if (result.ok) setPinned(result.data.pinned);
@@ -1107,6 +1114,18 @@ function MainScreen({
           <span className={`net ${netState}`}><i />{netLabel}</span>
         </div>
         <span className="wspacer" />
+        <button
+          className="wbtn"
+          title="素材管理"
+          aria-label="素材管理"
+          onClick={() =>
+            void window.quicktalk.openFilesWindow().then((result) => {
+              if (!result.ok) setNotice(result.error.message);
+            })
+          }
+        >
+          <Icon name="manage" />
+        </button>
         <button
           className={`wbtn ${pinned ? 'on' : ''}`}
           title={pinned ? '取消钉住' : '钉住窗口'}

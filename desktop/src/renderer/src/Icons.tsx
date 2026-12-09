@@ -17,7 +17,18 @@ type IconName =
   | 'trash'
   | 'cloud-off'
   | 'upload'
-  | 'file';
+  | 'file'
+  | 'manage'
+  | 'minimize'
+  | 'maximize'
+  | 'restore'
+  | 'sort'
+  | 'move'
+  | 'eye'
+  | 'chevron-down'
+  | 'image'
+  | 'play'
+  | 'warning';
 
 export function Icon({ name, className = 'ico' }: { name: IconName; className?: string }) {
   const common = {
@@ -161,6 +172,82 @@ export function Icon({ name, className = 'ico' }: { name: IconName; className?: 
         <svg {...common}>
           <path d="M6 3.8h7.2L18 8.6v11.6H6Z" />
           <path d="M13.2 3.8v4.8H18" />
+        </svg>
+      );
+    case 'manage':
+      return (
+        <svg {...common}>
+          <path d="M3.2 8.4A2.4 2.4 0 0 1 5.6 6h3.3l2.1 2.3h7.4a2.4 2.4 0 0 1 2.4 2.4v7.1a2.4 2.4 0 0 1-2.4 2.4H5.6a2.4 2.4 0 0 1-2.4-2.4Z" />
+          <path d="M12.6 13.2h6.4M16.2 10.4l2.8 2.8-2.8 2.8" />
+        </svg>
+      );
+    case 'minimize':
+      return (
+        <svg {...common}>
+          <path d="M5.5 12h13" />
+        </svg>
+      );
+    case 'maximize':
+      return (
+        <svg {...common}>
+          <rect x="5.5" y="5.5" width="13" height="13" rx="2.2" />
+        </svg>
+      );
+    case 'restore':
+      return (
+        <svg {...common}>
+          <rect x="4.5" y="7.5" width="11" height="11" rx="2" />
+          <path d="M8.5 7.5V6.3a1.8 1.8 0 0 1 1.8-1.8h7.4a1.8 1.8 0 0 1 1.8 1.8v7.4a1.8 1.8 0 0 1-1.8 1.8h-1.2" />
+        </svg>
+      );
+    case 'sort':
+      return (
+        <svg {...common}>
+          <path d="M4 6.5h9M4 11.5h6M4 16.5h3" />
+          <path d="M17.5 6.5v11M14.5 14.5l3 3 3-3" />
+        </svg>
+      );
+    case 'move':
+      return (
+        <svg {...common}>
+          <path d="M3.8 12h14.4" />
+          <path d="m13.4 7.2 4.8 4.8-4.8 4.8" />
+          <path d="M3.8 6.6v10.8" />
+        </svg>
+      );
+    case 'eye':
+      return (
+        <svg {...common}>
+          <path d="M3.5 12s3.2-5.2 8.5-5.2S20.5 12 20.5 12s-3.2 5.2-8.5 5.2S3.5 12 3.5 12Z" />
+          <circle cx="12" cy="12" r="2.4" />
+        </svg>
+      );
+    case 'chevron-down':
+      return (
+        <svg {...common}>
+          <path d="m6.5 9.2 5.5 5.5 5.5-5.5" />
+        </svg>
+      );
+    case 'image':
+      return (
+        <svg {...common}>
+          <rect x="3.5" y="4.5" width="17" height="15" rx="2.2" />
+          <circle cx="9" cy="9.5" r="1.5" />
+          <path d="m5.5 17 4.4-4.6 2.9 2.9 2.1-2.1 3.6 3.8" />
+        </svg>
+      );
+    case 'play':
+      return (
+        <svg {...common}>
+          <path d="M9 7.5v9l7.5-4.5z" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case 'warning':
+      return (
+        <svg {...common}>
+          <path d="M12 4.2 21 19H3Z" />
+          <path d="M12 9.5v4.2" />
+          <circle cx="12" cy="16.6" r="1" fill="currentColor" stroke="none" />
         </svg>
       );
     default:

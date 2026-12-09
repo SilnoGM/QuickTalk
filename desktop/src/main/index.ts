@@ -52,12 +52,15 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let mainWindow: BrowserWindow | null = null;
+let filesWindow: BrowserWindow | null = null;
+let filesWindowCreating: Promise<BrowserWindow> | null = null;
 let tray: Tray | null = null;
 let ballWindow: BrowserWindow | null = null;
 let quitting = false;
 let ballDragOffset: { offsetX: number; offsetY: number } | null = null;
 let windowDragOffset: { x: number; y: number } | null = null;
 let windowDragTimer: NodeJS.Timeout | null = null;
+let filesWindowSaveTimer: NodeJS.Timeout | null = null;
 let lastMainFocusAt = 0;
 let ballPressedAt = 0;
 let panelPinned = false;
@@ -72,19 +75,19 @@ function stopWindowDrag() {
   windowDragOffset = null;
 }
 
-function startWindowDrag() {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
+function startWindowDrag(targetWindow: BrowserWindow | null) {
+  if (!targetWindow || targetWindow.isDestroyed()) return;
   stopWindowDrag();
   const cursor = screen.getCursorScreenPoint();
-  const bounds = mainWindow.getBounds();
+  const bounds = targetWindow.getBounds();
   windowDragOffset = { x: cursor.x - bounds.x, y: cursor.y - bounds.y };
   windowDragTimer = setInterval(() => {
-    if (!mainWindow || mainWindow.isDestroyed() || !windowDragOffset) {
+    if (!targetWindow || targetWindow.isDestroyed() || !windowDragOffset) {
       stopWindowDrag();
       return;
     }
     const point = screen.getCursorScreenPoint();
-    mainWindow.setPosition(
+    targetWindow.setPosition(
       Math.round(point.x - windowDragOffset.x),
       Math.round(point.y - windowDragOffset.y)
     );
@@ -180,6 +183,149 @@ function createWindow() {
   }
 
   return window;
+}
+
+const filesWindowDefault = { width: 1040, height: 700 };
+const filesWindowMin = { width: 800, height: 560 };
+
+type WindowBounds = { x: number; y: number; width: number; height: number };
+
+function filesWindowBoundsPath() {
+  return path.join(app.getPath('userData'), 'files-window.json');
+}
+
+function clampFilesWindowBounds(value: WindowBounds): WindowBounds {
+  const display = screen.getDisplayMatching(value);
+  const area = display.workArea;
+  const width = Math.min(area.width, Math.max(filesWindowMin.width, Math.round(value.width)));
+  const height = Math.min(area.height, Math.max(filesWindowMin.height, Math.round(value.height)));
+  return {
+    width,
+    height,
+    x: Math.max(area.x, Math.min(Math.round(value.x), area.x + area.width - width)),
+    y: Math.max(area.y, Math.min(Math.round(value.y), area.y + area.height - height))
+  };
+}
+
+function defaultFilesWindowBounds(): WindowBounds {
+  const display =
+    mainWindow && !mainWindow.isDestroyed()
+      ? screen.getDisplayMatching(mainWindow.getBounds())
+      : screen.getPrimaryDisplay();
+  const area = display.workArea;
+  const width = Math.min(filesWindowDefault.width, area.width);
+  const height = Math.min(filesWindowDefault.height, area.height);
+  return {
+    width,
+    height,
+    x: area.x + Math.round((area.width - width) / 2),
+    y: area.y + Math.round((area.height - height) / 2)
+  };
+}
+
+async function loadFilesWindowBounds(): Promise<WindowBounds | null> {
+  try {
+    const value = JSON.parse(await fs.readFile(filesWindowBoundsPath(), 'utf8')) as Partial<WindowBounds>;
+    if (
+      ![value.x, value.y, value.width, value.height].every(
+        (number) => typeof number === 'number' && Number.isFinite(number)
+      )
+    ) {
+      return null;
+    }
+    return clampFilesWindowBounds(value as WindowBounds);
+  } catch {
+    // 首次打开或文件损坏时使用居中位置
+    return null;
+  }
+}
+
+async function saveFilesWindowBounds(targetWindow: BrowserWindow) {
+  if (targetWindow.isDestroyed() || targetWindow.isMinimized()) return;
+  await fs
+    .writeFile(filesWindowBoundsPath(), JSON.stringify(targetWindow.getNormalBounds()), 'utf8')
+    .catch(() => undefined);
+}
+
+function scheduleSaveFilesWindowBounds(targetWindow: BrowserWindow) {
+  if (filesWindowSaveTimer) clearTimeout(filesWindowSaveTimer);
+  filesWindowSaveTimer = setTimeout(() => {
+    filesWindowSaveTimer = null;
+    void saveFilesWindowBounds(targetWindow);
+  }, 300);
+}
+
+async function createFilesWindow() {
+  if (filesWindow && !filesWindow.isDestroyed()) return filesWindow;
+  const bounds = (await loadFilesWindowBounds()) ?? defaultFilesWindowBounds();
+  const window = new BrowserWindow({
+    ...bounds,
+    minWidth: filesWindowMin.width,
+    minHeight: filesWindowMin.height,
+    resizable: true,
+    maximizable: true,
+    fullscreenable: false,
+    movable: process.platform !== 'darwin',
+    frame: false,
+    thickFrame: true,
+    show: false,
+    title: '素材管理 - QuickTalk-千树聊单助手',
+    backgroundColor: '#EEF2F7',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  filesWindow = window;
+  if (process.platform === 'darwin') window.setMovable(false);
+  window.once('ready-to-show', () => {
+    window.show();
+    window.focus();
+  });
+  window.on('move', () => scheduleSaveFilesWindowBounds(window));
+  window.on('resize', () => scheduleSaveFilesWindowBounds(window));
+  window.on('close', () => {
+    void saveFilesWindowBounds(window);
+  });
+  window.on('closed', () => {
+    if (filesWindow === window) filesWindow = null;
+    if (filesWindowSaveTimer) {
+      clearTimeout(filesWindowSaveTimer);
+      filesWindowSaveTimer = null;
+    }
+  });
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.on('will-navigate', (event) => event.preventDefault());
+
+  if (process.env.ELECTRON_RENDERER_URL) {
+    void window.loadURL(`${process.env.ELECTRON_RENDERER_URL}?mode=files`);
+  } else {
+    void window.loadFile(path.join(__dirname, '../renderer/index.html'), {
+      query: { mode: 'files' }
+    });
+  }
+
+  return window;
+}
+
+async function openFilesWindow() {
+  if (filesWindow && !filesWindow.isDestroyed()) {
+    if (filesWindow.isMinimized()) filesWindow.restore();
+    filesWindow.show();
+    filesWindow.focus();
+    return filesWindow;
+  }
+  // 连点入口时只建一个窗口：bounds 读取是异步的，不能让两次调用同时进入创建流程。
+  if (!filesWindowCreating) {
+    filesWindowCreating = createFilesWindow().finally(() => {
+      filesWindowCreating = null;
+    });
+  }
+  return filesWindowCreating;
 }
 
 async function loadBallPosition() {
@@ -477,13 +623,46 @@ app.whenReady().then(async () => {
     return { ok: true, data: preferenceView() };
   });
 
-  ipcMain.handle('window:drag-start', async () => {
-    startWindowDrag();
+  ipcMain.handle('window:drag-start', async (event) => {
+    startWindowDrag(BrowserWindow.fromWebContents(event.sender));
     return { ok: true, data: true as const };
   });
 
   ipcMain.handle('window:drag-end', async () => {
     stopWindowDrag();
+    return { ok: true, data: true as const };
+  });
+
+  ipcMain.handle('window:open-files', async () => {
+    try {
+      await openFilesWindow();
+      return { ok: true, data: { opened: true as const } };
+    } catch {
+      return {
+        ok: false,
+        error: { code: 'WINDOW_OPEN_FAILED', message: '素材管理窗口打开失败' }
+      };
+    }
+  });
+
+  ipcMain.handle('window:minimize', async (event) => {
+    BrowserWindow.fromWebContents(event.sender)?.minimize();
+    return { ok: true, data: true as const };
+  });
+
+  ipcMain.handle('window:toggle-maximize', async (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (!window || window.isDestroyed()) {
+      return { ok: false, error: { code: 'WINDOW_NOT_FOUND', message: '窗口不存在' } };
+    }
+    const maximized = !window.isMaximized();
+    if (maximized) window.maximize();
+    else window.unmaximize();
+    return { ok: true, data: { maximized } };
+  });
+
+  ipcMain.handle('window:close', async (event) => {
+    BrowserWindow.fromWebContents(event.sender)?.close();
     return { ok: true, data: true as const };
   });
 
@@ -576,9 +755,15 @@ app.on('before-quit', () => {
 
 app.on('will-quit', () => {
   stopWindowDrag();
+  if (filesWindowSaveTimer) {
+    clearTimeout(filesWindowSaveTimer);
+    filesWindowSaveTimer = null;
+  }
   stopPasteTargetWatcher();
   stopDragCache();
   globalShortcut.unregisterAll();
+  filesWindow?.destroy();
+  filesWindow = null;
   ballWindow?.destroy();
   ballWindow = null;
   tray?.destroy();
