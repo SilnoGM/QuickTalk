@@ -89,6 +89,12 @@ echo "== verify DMG =="
 hdiutil verify "$DMG" >/dev/null
 spctl -a -t open --context context:primary-signature -vv "$DMG"
 
+# electron-builder 在重签/装订之前就写好了 latest-mac.yml，dmg 的 size/sha512 会失真；
+# 按最终文件回写，手工下载才能照清单校验。应用内更新走 zip，不受影响。
+node scripts/fix-mac-manifest.mjs
+# dmg 的 blockmap 是装订前算的，已与最终文件不匹配；MacUpdater 只对 zip 走差分，直接删掉避免误用。
+rm -f "dist/QuickTalk-${VERSION}-arm64.dmg.blockmap"
+
 # 保留 blockmap，应用内更新才能走差分下载。
 ARTIFACTS=("$DMG" "$ZIP")
 if [ -f "dist/QuickTalk-${VERSION}-x64-setup.exe" ]; then

@@ -152,7 +152,7 @@ npm --prefix desktop run stage:updates -- --platform all
 # 产物在 ~/QuickTalk-releases/updates/
 ```
 
-`stage-updates` 默认要求 mac 与 Windows 都有当前版本产物，缺一个直接失败；只发单平台时加 `--platform mac` 或 `--platform win`。脚本会校验 `latest*.yml` 版本与 `VERSION` 一致，并在文案为空时补默认文案。把暂存目录上传到 NAS 的 `/vol1/1000/QuickTalk/updates/` 即可；脚本保留最近 3 个版本。验证：
+`stage-updates` 默认要求 mac 与 Windows 都有当前版本产物，缺一个直接失败；只发单平台时加 `--platform mac` 或 `--platform win`。脚本会校验 `latest*.yml` 版本与 `VERSION` 一致，并在文案为空时补默认文案。`release:mac` 在公证装订后会按最终 dmg 回写 `latest-mac.yml` 的 dmg 条目，并删除失配的 dmg blockmap；手工跑 `dist:mac` 不经过这步。把暂存目录上传到 NAS 的 `/vol1/1000/QuickTalk/updates/` 即可；脚本保留最近 3 个版本。验证：
 
 ```bash
 curl -sk https://quicktalk.qianshu.ltd:8443/updates/latest-mac.yml
