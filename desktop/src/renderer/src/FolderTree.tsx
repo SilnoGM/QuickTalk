@@ -9,12 +9,20 @@ type FolderTreeProps = {
   onAuthError: () => void;
   currentPath: string;
   onCreateFolder: () => void;
+  onOpenFileManager: () => void;
 };
 
 const ROOT = '';
 const MAX_DEPTH = 6;
 
-export default function FolderTree({ onClose, onNavigate, onAuthError, currentPath, onCreateFolder }: FolderTreeProps) {
+export default function FolderTree({
+  onClose,
+  onNavigate,
+  onAuthError,
+  currentPath,
+  onCreateFolder,
+  onOpenFileManager
+}: FolderTreeProps) {
   const [children, setChildren] = useState<Record<string, FolderNode[] | undefined>>({});
   const [loading, setLoading] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -232,10 +240,16 @@ export default function FolderTree({ onClose, onNavigate, onAuthError, currentPa
           </div>
           {renderNodes(ROOT, 1)}
         </div>
-        <button className="treefoot" onClick={() => { onClose(); onCreateFolder(); }}>
-          <Icon name="plus" />
-          新建文件夹
-        </button>
+        <div className="treefoots">
+          <button className="treefoot" onClick={() => { onClose(); onCreateFolder(); }}>
+            <Icon name="plus" />
+            新建文件夹
+          </button>
+          <button className="treefoot" onClick={() => { onClose(); onOpenFileManager(); }}>
+            <Icon name="manage" />
+            打开文件管理器
+          </button>
+        </div>
       </div>
     </>
   );

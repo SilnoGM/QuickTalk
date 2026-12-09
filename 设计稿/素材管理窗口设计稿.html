@@ -132,8 +132,8 @@
   /* ---------- 主面板入口 ---------- */
   .entry { display: flex; align-items: flex-start; justify-content: center; gap: 34px; }
   .mini {
-    width: 480px; flex: none; background: var(--card); border-radius: var(--radius-window);
-    overflow: hidden; box-shadow: var(--shadow-window);
+    position: relative; width: 480px; height: 344px; flex: none; background: var(--card);
+    border-radius: var(--radius-window); overflow: hidden; box-shadow: var(--shadow-window);
   }
   .mini-titlebar { height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 16px; }
   .mini-tabs {
@@ -155,6 +155,40 @@
     width: 34px; height: 34px; flex: none; border: 1px solid var(--line); background: var(--card);
     border-radius: var(--radius-control); display: grid; place-items: center; color: var(--sub-strong);
   }
+  .mini-body { position: relative; height: 206px; }
+  .mini-empty {
+    position: absolute; left: 16px; top: 22px; width: 180px; display: flex;
+    flex-direction: column; align-items: center; gap: 5px; text-align: center;
+    color: var(--sub); font-size: 12px; line-height: 1.6;
+  }
+  .mini-empty i {
+    width: 42px; height: 42px; display: grid; place-items: center; margin-bottom: 2px;
+    border-radius: 12px; background: var(--p50); color: var(--p);
+  }
+  .mini-empty i svg { width: 22px; height: 22px; }
+  .mini-empty b { color: var(--ink); font-size: 12.5px; font-weight: 600; }
+  .mini-tree {
+    position: absolute; top: 6px; right: 10px; z-index: 5; width: 236px; overflow: hidden;
+    border-radius: 10px; background: var(--card);
+    box-shadow: 0 12px 24px -16px rgba(15, 23, 42, .4), 0 0 0 1px rgba(15, 23, 42, .06);
+  }
+  .mini-tree-head {
+    height: 28px; display: flex; align-items: center; padding: 0 10px;
+    border-bottom: 1px solid var(--divider); color: var(--p8); font-size: 12px; font-weight: 600;
+  }
+  .mini-tree-row {
+    height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 10px;
+    color: var(--qt-neutral-700); font-size: 12px;
+  }
+  .mini-tree-row.sel { background: var(--p50); color: var(--p8); font-weight: 600; }
+  .mini-tree-row .ico { width: 15px; height: 15px; color: var(--sub); }
+  .mini-tree-row.sel .ico { color: var(--p); }
+  .mini-tree-foot {
+    height: 34px; display: flex; align-items: center; gap: 6px; padding: 0 10px;
+    border-top: 1px solid var(--divider); color: var(--p8); font-size: 12px;
+  }
+  .mini-tree-foot.highlight { background: var(--p50); font-weight: 600; }
+  .mini-tree-foot .ico { width: 14px; height: 14px; }
   .entrynote { width: 360px; padding-top: 8px; }
   .entrynote h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
   .entrynote ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 9px; }
@@ -477,7 +511,7 @@
   <header>
     <div class="status"><i></i>设计稿 v1.0 · 待评审</div>
     <h1>素材管理窗口</h1>
-    <p>从主面板标题栏一键打开独立的无边框管理窗口：左侧目录树，右侧列表或网格，支持多选、拖拽或弹窗移动、批量删除、重命名、上传与新建文件夹。视觉沿用主面板的蓝色主色、线性图标、圆角与间距体系。</p>
+    <p>从素材目录树弹层一键打开独立的无边框管理窗口：左侧目录树，右侧列表或网格，支持多选、拖拽或弹窗移动、批量删除、重命名、上传与新建文件夹。视觉沿用主面板的蓝色主色、线性图标、圆角与间距体系。</p>
     <div class="badges">
       <span class="badge"><b>无边框</b> · 1040 × 700</span>
       <span class="badge">与主面板同源 token</span>
@@ -510,7 +544,7 @@
 
   <section>
     <div class="sechead"><h2>入口与窗口状态</h2><span>6 个画面</span></div>
-    <p class="seclead">重点看三处：新增按钮在标题栏中的位置是否顺手；1040px 宽度下目录树、列表与操作区的信息密度；右键菜单和移动弹窗是否一眼能懂。</p>
+    <p class="seclead">重点看三处：入口放在目录树弹层底部是否顺手；1040px 宽度下目录树、列表与操作区的信息密度；右键菜单和移动弹窗是否一眼能懂。</p>
     <div class="frames" id="frames"></div>
   </section>
 
@@ -737,7 +771,6 @@
         ${mark}<span class="brandname">QuickTalk-千树聊单助手</span>
         <span class="net"><i></i>在线</span>
         <span class="wspacer"></span>
-        <button class="wbtn" title="素材管理" aria-label="素材管理" style="background:var(--p50);color:var(--p)">${ico('manage')}</button>
         <button class="wbtn" title="钉住窗口" aria-label="钉住窗口">${ico('pin')}</button>
         <button class="wbtn" title="设置" aria-label="设置">${ico('sliders')}</button>
         <button class="wbtn close" title="关闭" aria-label="关闭">${ico('close')}</button>
@@ -745,23 +778,37 @@
       <div class="mini-tabs"><button class="mini-tab on">素材</button><button class="mini-tab">快捷语</button></div>
       <div class="mini-searchrow">
         <div class="mini-search">${ico('search')}<span>搜索素材、标签…</span></div>
-        <button class="mini-tool" title="目录" aria-label="目录">${ico('folder')}</button>
+        <button class="mini-tool" title="目录" aria-label="目录" style="background:var(--p50);border-color:var(--qt-primary-200);color:var(--p8)">${ico('folder')}</button>
         <button class="mini-tool" title="切换视图" aria-label="切换视图">${ico('list')}</button>
+      </div>
+      <div class="mini-body">
+        <div class="mini-empty">
+          <i>${ico('folder')}</i>
+          <b>这个文件夹还没有素材</b>
+          <span>把商品图、视频拖进来，或点击上传。</span>
+        </div>
+        <div class="mini-tree">
+          <div class="mini-tree-head">全部</div>
+          <div class="mini-tree-row sel">${ico('chev-down')}${ico('folder')}<span>全部</span></div>
+          <div class="mini-tree-row">${ico('chev-right')}${ico('folder')}<span>话术配图</span></div>
+          <div class="mini-tree-foot">${ico('plus')}<span>新建文件夹</span></div>
+          <div class="mini-tree-foot highlight">${ico('manage')}<span>打开文件管理器</span></div>
+        </div>
       </div>
     </div>
     <div class="entrynote">
-      <h3>新增：素材管理按钮</h3>
+      <h3>入口：素材目录树弹层</h3>
       <ul>
-        <li><i>${ico('check')}</i><span>位置在标题栏右侧、钉住之前；蓝色浅底标记新入口。</span></li>
-        <li><i>${ico('check')}</i><span>钉住与未钉住状态都显示，避免退出钉住后失去入口。</span></li>
-        <li><i>${ico('check')}</i><span>单例打开：重复点击只聚焦已有窗口，不叠加多个管理窗口。</span></li>
+        <li><i>${ico('check')}</i><span>入口放在目录树的「新建文件夹」下方，不再占用标题栏位置。</span></li>
+        <li><i>${ico('check')}</i><span>钉住与未钉住状态都能从目录树打开；打开后自动收起。</span></li>
+        <li><i>${ico('check')}</i><span>单例打开：重复点击只聚焦已有窗口，不叠加窗口。</span></li>
         <li><i>${ico('check')}</i><span>无边框窗口，顶部 <code>52px</code> 整条可拖动；右侧提供最小化、最大化、关闭。</span></li>
       </ul>
     </div>
   </div>`;
 
   const screens = [
-    ['01', '入口：主面板标题栏', '新增按钮放在钉住之前；与主面板共用品牌、在线标签和线性图标。', entryFrame()],
+    ['01', '入口：素材目录树弹层', '入口在目录树「新建文件夹」下方；标题栏只保留钉住、设置、关闭，打开后弹层收起。', entryFrame()],
     ['02', '列表视图（默认）', '左侧目录树常驻，顶部面包屑与当前目录搜索；列表展示名称、类型、大小和修改时间，底部显示选中项与配额。', shell({ view: 'list' })],
     ['03', '网格视图', '四列网格，缩略图优先；双击文件预览、双击文件夹进入。多选与移动逻辑和列表视图一致。', shell({ view: 'grid', left: '已选 <b>2</b> 项 · <b>4.2 MB</b>' })],
     ['04', '右键菜单', '右键文件：打开预览、重命名、移动到…、删除；右键文件夹时只保留打开、重命名、删除。重命名沿用扩展名锁定，只能改主文件名。F2、Delete、Enter、Cmd/Ctrl+A 同效。', shell({ view: 'list', overlay: ctxOverlay(), fileLimit: 2, left: '已选 <b>2</b> 项 · <b>4.2 MB</b>' })],

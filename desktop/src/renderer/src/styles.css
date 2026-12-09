@@ -2637,6 +2637,21 @@ html.ball-mode body {
   height: 14px;
 }
 
+.treefoots {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid #f1f5f9;
+}
+
+.treefoots .treefoot {
+  border-top: 0;
+}
+
+.treefoots .treefoot + .treefoot {
+  border-top: 1px solid #f1f5f9;
+}
+
 .treehint {
   padding: 8px 12px 8px 28px;
   color: #94a3b8;

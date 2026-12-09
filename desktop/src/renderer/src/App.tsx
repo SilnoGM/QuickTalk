@@ -1016,6 +1016,13 @@ function MainScreen({
     setReloadKey((value) => value + 1);
   }
 
+  function openFileManager() {
+    setTreeOpen(false);
+    void window.quicktalk.openFilesWindow().then((result) => {
+      if (!result.ok) setNotice(result.error.message);
+    });
+  }
+
   async function renameFolder(folder: { name: string; path: string }) {
     setFolderMenu(null);
     const name = await prompt({ title: '重命名文件夹', initialValue: folder.name, placeholder: '输入文件夹名称' });
@@ -1115,18 +1122,6 @@ function MainScreen({
         </div>
         <span className="wspacer" />
         <button
-          className="wbtn"
-          title="素材管理"
-          aria-label="素材管理"
-          onClick={() =>
-            void window.quicktalk.openFilesWindow().then((result) => {
-              if (!result.ok) setNotice(result.error.message);
-            })
-          }
-        >
-          <Icon name="manage" />
-        </button>
-        <button
           className={`wbtn ${pinned ? 'on' : ''}`}
           title={pinned ? '取消钉住' : '钉住窗口'}
           aria-pressed={pinned}
@@ -1186,6 +1181,7 @@ function MainScreen({
             onAuthError={onLogout}
             currentPath={path}
             onCreateFolder={createFolder}
+            onOpenFileManager={openFileManager}
           />
         ) : null}
       </div>

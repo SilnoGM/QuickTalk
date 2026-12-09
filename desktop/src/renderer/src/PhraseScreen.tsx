@@ -562,18 +562,6 @@ export default function PhraseScreen({
         </div>
         <span className="wspacer" />
         <button
-          className="wbtn"
-          title="素材管理"
-          aria-label="素材管理"
-          onClick={() =>
-            void window.quicktalk.openFilesWindow().then((result) => {
-              if (!result.ok) setNotice(result.error.message);
-            })
-          }
-        >
-          <Icon name="manage" />
-        </button>
-        <button
           className={`wbtn ${pinned ? 'on' : ''}`}
           title={pinned ? '取消钉住' : '钉住窗口'}
           aria-pressed={pinned}
