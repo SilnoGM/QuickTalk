@@ -28,14 +28,13 @@ export default function SetupScreen({
       ? 2
       : 1
     : 0;
-  const savedGateway = state.gatewayUrl ? new URL(state.gatewayUrl) : null;
   const [step, setStep] = useState(initialStep);
   const [hostsRunning, setHostsRunning] = useState(false);
   const [hostsResult, setHostsResult] = useState<SetupRunResult | null>(null);
   const [hostsError, setHostsError] = useState('');
-  const [domain, setDomain] = useState(savedGateway?.hostname ?? state.defaults.domain);
+  const [domain, setDomain] = useState(state.defaults.domain);
   const [ip, setIp] = useState(state.defaults.ip);
-  const [port, setPort] = useState(savedGateway?.port || String(state.defaults.port));
+  const [port, setPort] = useState(String(state.defaults.port));
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<GatewayTestResult | null>(null);
   const [saving, setSaving] = useState(false);
@@ -123,7 +122,7 @@ export default function SetupScreen({
     }
     setSaving(true);
     setGatewayError('');
-    const result = await window.quicktalk.saveGateway(domain.trim(), portNumber);
+    const result = await window.quicktalk.saveGateway(domain.trim(), portNumber, ip.trim());
     setSaving(false);
     if (!result.ok) {
       setGatewayError(result.error.message);

@@ -2,19 +2,22 @@ import { useEffect, useState } from 'react';
 import type { AppPreferences, PreferenceKey, SessionView, UpdateState } from '../../shared/types';
 import { Icon } from './Icons';
 import { ONBOARDING_STEP_COUNT } from './Onboarding';
+import NetworkRepairModal from './NetworkRepairModal';
 
 export default function SettingsScreen({
   session,
   onClose,
   onSession,
   onLogout,
-  onShowGuide
+  onShowGuide,
+  onGatewayChanged
 }: {
   session: SessionView;
   onClose: () => void;
   onSession: (session: SessionView) => void;
   onLogout: () => void;
   onShowGuide: () => void;
+  onGatewayChanged: () => void;
 }) {
   const [launchAtLogin, setLaunchAtLogin] = useState(false);
   const [showBall, setShowBall] = useState(true);
@@ -25,6 +28,7 @@ export default function SettingsScreen({
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [notice, setNotice] = useState('');
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [repairOpen, setRepairOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -296,6 +300,9 @@ export default function SettingsScreen({
           <div className="setrow">
             <div className="grow">网关地址</div>
             <span className="settingvalue">{session.gatewayUrl}</span>
+            <button className="secondary small" onClick={() => setRepairOpen(true)}>
+              网络诊断
+            </button>
           </div>
           <div className="setrow">
             <div className="grow">版本</div>
@@ -376,6 +383,13 @@ export default function SettingsScreen({
             </div>
           </div>
         </div>
+      ) : null}
+
+      {repairOpen ? (
+        <NetworkRepairModal
+          onClose={() => setRepairOpen(false)}
+          onSaved={onGatewayChanged}
+        />
       ) : null}
     </div>
   );

@@ -1,19 +1,32 @@
 import { app, ipcMain, shell, systemPreferences } from 'electron';
 import { execFile } from 'node:child_process';
+import { lookup } from 'node:dns/promises';
 import { promises as fs } from 'node:fs';
+import { Socket } from 'node:net';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import {
+  getGatewayTarget,
   getGatewayUrl,
   isSetupCompleted,
   markSetupCompleted,
   normalizeGatewayUrl,
   saveGatewayConfig
 } from './gatewayConfig.js';
+import { isValidIpv4 } from './gatewayConfigCore.js';
+import {
+  buildNetworkDiagnosis,
+  classifyGatewayFetchError,
+  inspectHostsContent,
+  type GatewayProbe,
+  type HostsInspection
+} from './networkDiagnosis.js';
 import { resetSessionForGatewayChange } from './api.js';
 import { checkForUpdates } from './updater.js';
 import type {
   GatewayTestResult,
+  NetworkDiagnosis,
+  SetupDefaults,
   SetupHostsInput,
   SetupRunResult,
   SetupState
@@ -215,6 +228,22 @@ function accessibilityTrusted() {
   return systemPreferences.isTrustedAccessibilityClient(false);
 }
 
+function currentSetupDefaults(): SetupDefaults {
+  const target = getGatewayTarget();
+  if (target) {
+    return {
+      domain: target.domain,
+      ip: target.ip ?? SETUP_DEFAULTS.ip,
+      port: target.port
+    };
+  }
+  return {
+    domain: SETUP_DEFAULTS.domain,
+    ip: SETUP_DEFAULTS.ip,
+    port: SETUP_DEFAULTS.port
+  };
+}
+
 export function setupState(): SetupState {
   const gatewayUrl = getGatewayUrl();
   return {
@@ -224,7 +253,7 @@ export function setupState(): SetupState {
     platform: process.platform,
     accessibilityRequired: accessibilityRequired(),
     accessibilityTrusted: accessibilityTrusted(),
-    defaults: SETUP_DEFAULTS
+    defaults: currentSetupDefaults()
   };
 }
 
@@ -238,6 +267,146 @@ function parseTarget(address: string, port: number) {
     throw new Error('端口必须在 1-65535 之间');
   }
   return normalizeGatewayUrl(`https://${host}:${port}`);
+}
+
+function hostsFilePath() {
+  if (process.platform === 'win32') {
+    return path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'drivers', 'etc', 'hosts');
+  }
+  return '/etc/hosts';
+}
+
+async function inspectHosts(domain: string, ip: string): Promise<HostsInspection | null> {
+  try {
+    const content = await fs.readFile(hostsFilePath(), 'utf8');
+    return inspectHostsContent(content, domain, ip);
+  } catch {
+    return null;
+  }
+}
+
+async function resolveHostIps(domain: string): Promise<{ ips: string[]; error?: string }> {
+  try {
+    const results = await lookup(domain, { all: true, verbatim: true });
+    const ips = [...new Set(results.map((item) => item.address))];
+    return { ips };
+  } catch (error) {
+    const code = (error as { code?: string })?.code;
+    return {
+      ips: [],
+      error: code ?? (error instanceof Error ? error.message : 'DNS 解析失败')
+    };
+  }
+}
+
+function testTcpPort(host: string, port: number, timeoutMs = 3000): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = new Socket();
+    let settled = false;
+    const finish = (result: boolean) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve(result);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => finish(true));
+    socket.once('timeout', () => finish(false));
+    socket.once('error', () => finish(false));
+    socket.connect(port, host);
+  });
+}
+
+async function probeGateway(domain: string, port: number): Promise<GatewayProbe> {
+  try {
+    const baseUrl = parseTarget(domain, port);
+    const response = await fetch(new URL('/health', baseUrl), {
+      method: 'GET',
+      redirect: 'error',
+      signal: AbortSignal.timeout(6_000)
+    });
+    if (!response.ok) {
+      return {
+        ok: false,
+        status: response.status,
+        errorKind: 'http',
+        detail: `网关返回 HTTP ${response.status}`
+      };
+    }
+    let version: string | undefined;
+    try {
+      const body = (await response.json()) as { version?: unknown };
+      if (typeof body?.version === 'string' && body.version) version = body.version;
+    } catch {
+      // /health 非 JSON 时仍按 HTTP 成功处理。
+    }
+    return {
+      ok: true,
+      status: response.status,
+      ...(version ? { version } : {})
+    };
+  } catch (error) {
+    const cause = (error as { cause?: { code?: string; message?: string } })?.cause;
+    const code = cause?.code ?? (error as { code?: string })?.code ?? '';
+    const message = error instanceof Error ? error.message : String(error);
+    const classified = classifyGatewayFetchError({
+      code,
+      message: cause?.message ? `${message} ${cause.message}` : message
+    });
+    return {
+      ok: false,
+      status: null,
+      errorKind: classified.kind,
+      detail: classified.detail
+    };
+  }
+}
+
+async function diagnoseNetwork(input?: SetupHostsInput): Promise<NetworkDiagnosis> {
+  const fallback = input ? null : currentSetupDefaults();
+  const values = validateHostsInput(
+    input ?? {
+      domain: fallback?.domain ?? SETUP_DEFAULTS.domain,
+      ip: fallback?.ip ?? SETUP_DEFAULTS.ip,
+      port: fallback?.port ?? SETUP_DEFAULTS.port
+    }
+  );
+  const [hosts, dns, tcpOk] = await Promise.all([
+    inspectHosts(values.domain, values.ip),
+    resolveHostIps(values.domain),
+    testTcpPort(values.ip, values.port)
+  ]);
+
+  const resolvedMatches = dns.ips.includes(values.ip);
+  let gateway: GatewayProbe;
+  if (!resolvedMatches) {
+    gateway = {
+      ok: false,
+      status: null,
+      errorKind: 'skipped',
+      detail: '域名解析异常，未执行网关检查'
+    };
+  } else if (!tcpOk) {
+    gateway = {
+      ok: false,
+      status: null,
+      errorKind: 'skipped',
+      detail: '端口无法连接，未执行网关检查'
+    };
+  } else {
+    gateway = await probeGateway(values.domain, values.port);
+  }
+
+  return buildNetworkDiagnosis({
+    domain: values.domain,
+    expectedIp: values.ip,
+    port: values.port,
+    hosts,
+    resolvedIps: dns.ips,
+    dnsError: dns.error,
+    tcpOk,
+    gateway
+  });
 }
 
 async function testGateway(address: string, port: number): Promise<GatewayTestResult> {
@@ -289,16 +458,39 @@ export function registerSetupIpc() {
     return ok(await testGateway(address, port));
   });
 
-  ipcMain.handle('setup:save-gateway', async (_event, address: string, port: number) => {
+  ipcMain.handle('setup:diagnose', async (_event, input?: SetupHostsInput) => {
     try {
-      const baseUrl = parseTarget(address, port);
-      await saveGatewayConfig(baseUrl);
-      await resetSessionForGatewayChange();
-      return ok(setupState());
+      return ok(await diagnoseNetwork(input));
     } catch (error) {
-      return fail(error instanceof Error ? error.message : '保存网关地址失败');
+      return fail(error instanceof Error ? error.message : '网络诊断失败');
     }
   });
+
+  ipcMain.handle(
+    'setup:save-gateway',
+    async (_event, address: string, port: number, ip?: string) => {
+      try {
+        const baseUrl = parseTarget(address, port);
+        let normalizedIp: string | undefined;
+        if (ip !== undefined) {
+          const value = String(ip).trim();
+          if (!isValidIpv4(value)) throw new Error('NAS IP 格式不正确');
+          normalizedIp = value;
+        }
+        const previousUrl = getGatewayUrl();
+        const sameGateway = previousUrl === baseUrl;
+        await saveGatewayConfig(baseUrl, {
+          ip: normalizedIp,
+          // 已完成初始化的机器只修复/更换连接地址，不应退回首次初始化向导。
+          keepSetupCompleted: isSetupCompleted()
+        });
+        if (!sameGateway) await resetSessionForGatewayChange();
+        return ok(setupState());
+      } catch (error) {
+        return fail(error instanceof Error ? error.message : '保存网关地址失败');
+      }
+    }
+  );
 
   ipcMain.handle('setup:complete', async () => {
     try {

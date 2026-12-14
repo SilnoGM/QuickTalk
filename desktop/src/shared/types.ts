@@ -253,6 +253,38 @@ export type GatewayTestResult = {
   message: string;
 };
 
+export type DiagnosisCategory =
+  | 'ok'
+  | 'hosts-mismatch'
+  | 'dns-mismatch'
+  | 'nas-unreachable'
+  | 'tls-error'
+  | 'gateway-error'
+  | 'unknown';
+
+export type NetworkDiagnosisCheck = {
+  key: 'hosts' | 'dns' | 'tcp' | 'gateway';
+  label: string;
+  ok: boolean;
+  detail: string;
+};
+
+export type NetworkDiagnosis = {
+  ok: boolean;
+  domain: string;
+  expectedIp: string;
+  port: number;
+  resolvedIps: string[];
+  hostsMatched: boolean | null;
+  tcpOk: boolean;
+  gatewayOk: boolean;
+  status: number | null;
+  version?: string;
+  category: DiagnosisCategory;
+  message: string;
+  checks: NetworkDiagnosisCheck[];
+};
+
 export type AccessibilityStatus = {
   required: boolean;
   trusted: boolean;
@@ -262,7 +294,8 @@ export type QuickTalkApi = {
   getSetupState: () => Promise<ApiResult<SetupState>>;
   runHostsSetup: (input: SetupHostsInput) => Promise<ApiResult<SetupRunResult>>;
   testGateway: (address: string, port: number) => Promise<ApiResult<GatewayTestResult>>;
-  saveGateway: (address: string, port: number) => Promise<ApiResult<SetupState>>;
+  diagnoseNetwork: (input?: SetupHostsInput) => Promise<ApiResult<NetworkDiagnosis>>;
+  saveGateway: (address: string, port: number, ip?: string) => Promise<ApiResult<SetupState>>;
   completeSetup: () => Promise<ApiResult<SetupState>>;
   getAccessibilityStatus: () => Promise<ApiResult<AccessibilityStatus>>;
   requestAccessibility: () => Promise<ApiResult<AccessibilityStatus>>;

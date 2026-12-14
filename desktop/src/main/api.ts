@@ -26,6 +26,7 @@ import {
 } from './dragCache.js';
 import { getPreferences } from './preferences.js';
 import { getGatewayUrl } from './gatewayConfig.js';
+import { classifyRefreshFailure, type RefreshOutcome } from './sessionPolicy.js';
 import type {
   ApiError,
   ApiResult,
@@ -88,6 +89,10 @@ function requireGatewayUrl(): string {
   const url = getGatewayUrl();
   if (!url) throw new GatewayError('SETUP_REQUIRED', '尚未完成初始化', 0);
   return url;
+}
+
+function networkError() {
+  return new GatewayError('NETWORK_ERROR', '无法连接网关，请检查局域网或联系管理员', 0);
 }
 
 let session: Session | null = null;
@@ -195,8 +200,8 @@ async function loadMe() {
   session.root = me.root;
 }
 
-async function refreshSession(): Promise<boolean> {
-  if (!session) return false;
+async function refreshSession(): Promise<RefreshOutcome> {
+  if (!session) return 'auth';
   try {
     const refreshed = await request<RefreshResponse>('/api/v1/auth/refresh', {
       method: 'POST',
@@ -206,11 +211,16 @@ async function refreshSession(): Promise<boolean> {
     session.refreshToken = refreshed.refresh_token;
     await saveRefreshToken(session.refreshToken);
     await loadMe();
-    return true;
-  } catch {
-    session = null;
-    await clearRefreshToken();
-    return false;
+    return 'ok';
+  } catch (error) {
+    const status = error instanceof GatewayError ? error.status : null;
+    const outcome = classifyRefreshFailure(status);
+    // 网络/DNS/超时等临时失败保留本地 refresh token，避免重启时网络未就绪把登录态清掉。
+    if (outcome === 'auth') {
+      session = null;
+      await clearRefreshToken();
+    }
+    return outcome;
   }
 }
 
@@ -222,8 +232,12 @@ async function authorized<T>(
   try {
     return await request<T>(route, { ...options, token: session.accessToken });
   } catch (error) {
-    if (error instanceof GatewayError && error.status === 401 && (await refreshSession())) {
-      return request<T>(route, { ...options, token: session.accessToken });
+    if (error instanceof GatewayError && error.status === 401) {
+      const outcome = await refreshSession();
+      if (outcome === 'ok' && session) {
+        return request<T>(route, { ...options, token: session.accessToken });
+      }
+      if (outcome === 'network') throw networkError();
     }
     throw error;
   }
@@ -271,8 +285,12 @@ async function authorizedBinary(route: string, timeoutMs = 15_000) {
   try {
     return await requestBinary(route, session.accessToken, timeoutMs);
   } catch (error) {
-    if (error instanceof GatewayError && error.status === 401 && (await refreshSession())) {
-      return requestBinary(route, session.accessToken, timeoutMs);
+    if (error instanceof GatewayError && error.status === 401) {
+      const outcome = await refreshSession();
+      if (outcome === 'ok' && session) {
+        return requestBinary(route, session.accessToken, timeoutMs);
+      }
+      if (outcome === 'network') throw networkError();
     }
     throw error;
   }
@@ -365,8 +383,12 @@ async function authorizedDownloadTo(route: string, targetPath: string) {
   try {
     return await requestToFile(route, session.accessToken, targetPath);
   } catch (error) {
-    if (error instanceof GatewayError && error.status === 401 && (await refreshSession())) {
-      return requestToFile(route, session.accessToken, targetPath);
+    if (error instanceof GatewayError && error.status === 401) {
+      const outcome = await refreshSession();
+      if (outcome === 'ok' && session) {
+        return requestToFile(route, session.accessToken, targetPath);
+      }
+      if (outcome === 'network') throw networkError();
     }
     throw error;
   }
@@ -562,8 +584,12 @@ async function authorizedUploadRequest(
   try {
     return await uploadToGateway(filePath, endpoint, signal, onProgress);
   } catch (error) {
-    if (error instanceof GatewayError && error.status === 401 && (await refreshSession())) {
-      return uploadToGateway(filePath, endpoint, signal, onProgress);
+    if (error instanceof GatewayError && error.status === 401) {
+      const outcome = await refreshSession();
+      if (outcome === 'ok') {
+        return uploadToGateway(filePath, endpoint, signal, onProgress);
+      }
+      if (outcome === 'network') throw networkError();
     }
     throw error;
   }
@@ -913,7 +939,8 @@ export async function restoreSession() {
     must_change_password: false
   };
   session = { accessToken: '', refreshToken, user: placeholderUser, root: null };
-  if (!(await refreshSession())) {
+  if ((await refreshSession()) !== 'ok') {
+    // 网络错误时 refreshSession 会保留本地 refresh token，下次启动或恢复网络后再试。
     session = null;
   }
 }
@@ -1017,12 +1044,15 @@ async function fetchMediaRange(fileId: string, range: string | null, signal: Abo
   }
   if (response.status === 401) {
     await response.body?.cancel().catch(() => undefined);
-    if (await refreshSession()) {
+    const outcome = await refreshSession();
+    if (outcome === 'ok' && session) {
       try {
         response = await run(session.accessToken);
       } catch {
-        throw new GatewayError('NETWORK_ERROR', '无法连接网关，请检查局域网或联系管理员', 0);
+        throw networkError();
       }
+    } else if (outcome === 'network') {
+      throw networkError();
     }
   }
   return response;
@@ -1117,7 +1147,9 @@ export function registerIpcHandlers() {
         });
         // 改密会提升 tokenVersion，旧 access token 立即失效；用当前设备的
         // refresh token 换一对新令牌，保持本机登录。
-        if (!(await refreshSession())) {
+        const outcome = await refreshSession();
+        if (outcome !== 'ok') {
+          if (outcome === 'network') throw networkError();
           throw new GatewayError('AUTH_REQUIRED', '密码已修改，请使用新密码重新登录', 401);
         }
         return ok(view());

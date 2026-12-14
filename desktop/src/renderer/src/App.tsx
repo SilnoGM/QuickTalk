@@ -5,6 +5,7 @@ import type {
   BrowseData,
   FileEntry,
   FileUsage,
+  NetworkDiagnosis,
   SessionView,
   SetupState,
   UploadBatchResult
@@ -13,6 +14,7 @@ import PhraseScreen from './PhraseScreen';
 import SettingsScreen from './SettingsScreen';
 import Onboarding from './Onboarding';
 import SetupScreen from './SetupScreen';
+import NetworkRepairModal from './NetworkRepairModal';
 import { PromptProvider, usePrompt } from './PromptDialog';
 import FolderTree from './FolderTree';
 import { Icon } from './Icons';
@@ -129,6 +131,9 @@ function LoginScreen({ onSuccess }: { onSuccess: (session: SessionView) => void 
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState('');
+  const [diagnosis, setDiagnosis] = useState<NetworkDiagnosis | null>(null);
+  const [diagnosing, setDiagnosing] = useState(false);
+  const [repairOpen, setRepairOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -140,62 +145,123 @@ function LoginScreen({ onSuccess }: { onSuccess: (session: SessionView) => void 
     };
   }, []);
 
+  async function runDiagnosis() {
+    setDiagnosing(true);
+    const result = await window.quicktalk.diagnoseNetwork();
+    setDiagnosing(false);
+    if (result.ok) setDiagnosis(result.data);
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError('');
+    setDiagnosis(null);
     setBusy(true);
     const result = await window.quicktalk.login({ username, password });
     setBusy(false);
-    if (result.ok) onSuccess(result.data);
-    else setError(result.error.message);
+    if (result.ok) {
+      onSuccess(result.data);
+      return;
+    }
+    setError(result.error.message);
+    if (result.error.code === 'NETWORK_ERROR') {
+      await runDiagnosis();
+    }
   }
 
   return (
-    <div className="auth">
-      <div className="authhead">
-        <div className="brandline">
-          <Mark />
-          <span>QuickTalk-千树聊单助手</span>
+    <>
+      <div className="auth">
+        <div className="authhead">
+          <div className="brandline">
+            <Mark />
+            <span>QuickTalk-千树聊单助手</span>
+          </div>
+          <span className="authversion">
+            办公室局域网{version ? ` · v${version}` : ''}
+          </span>
         </div>
-        <span className="authversion">
-          办公室局域网{version ? ` · v${version}` : ''}
-        </span>
-      </div>
-      <form className="authbody" onSubmit={submit}>
-        <h2>登录</h2>
-        <p className="authsub">使用管理员分配的账号登录。首次登录密码为 123456。</p>
-        <label className="field">
-          <span>用户名</span>
-          <input
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-            autoFocus
-            autoComplete="username"
-            required
-          />
-        </label>
-        <label className="field">
-          <span>密码</span>
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete="current-password"
-            required
-          />
-        </label>
-        {error ? <p className="formerror" role="alert">{error}</p> : null}
-        <button className="primary" type="submit" disabled={busy}>
-          {busy ? '登录中…' : '登录'}
-        </button>
-        <p className="authhint">
-          登录后会绑定本机；每个账号最多 2 台，设备满时需联系管理员解绑。首次登录后必须修改密码。
+        <form className="authbody" onSubmit={submit}>
+          <h2>登录</h2>
+          <p className="authsub">使用管理员分配的账号登录。首次登录密码为 123456。</p>
+          <label className="field">
+            <span>用户名</span>
+            <input
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              autoFocus
+              autoComplete="username"
+              required
+            />
+          </label>
+          <label className="field">
+            <span>密码</span>
+            <input
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="current-password"
+              required
+            />
+          </label>
+          {error ? <p className="formerror" role="alert">{error}</p> : null}
+          {diagnosis ? (
+            <div className={`logindiag ${diagnosis.ok ? 'ok' : 'error'}`}>
+              <div className="logindiagmsg">{diagnosis.message}</div>
+              <div className="logindiagchecks">
+                {diagnosis.checks.map((check) => (
+                  <span
+                    key={check.key}
+                    className={check.ok ? 'ok' : 'bad'}
+                    title={check.detail}
+                  >
+                    {check.ok ? '✓' : '✕'} {check.label}
+                  </span>
+                ))}
+              </div>
+              <div className="logindiactions">
+                <button
+                  type="button"
+                  className="textbtn"
+                  disabled={diagnosing}
+                  onClick={() => void runDiagnosis()}
+                >
+                  {diagnosing ? '诊断中…' : '重新诊断'}
+                </button>
+                <button
+                  type="button"
+                  className="textbtn"
+                  onClick={() => setRepairOpen(true)}
+                >
+                  修复 DNS
+                </button>
+              </div>
+            </div>
+          ) : diagnosing ? (
+            <div className="logindiag">
+              <div className="logindiagmsg">正在诊断网络…</div>
+            </div>
+          ) : null}
+          <button className="primary" type="submit" disabled={busy}>
+            {busy ? '登录中…' : '登录'}
+          </button>
+          <p className="authhint">
+            登录后会绑定本机；每个账号最多 2 台，设备满时需联系管理员解绑。首次登录后必须修改密码。
+          </p>
+          <button
+            type="button"
+            className="loginrepairlink"
+            onClick={() => setRepairOpen(true)}
+          >
+            无法连接 NAS？网络诊断 / 修复 DNS
+          </button>
+        </form>
+        <p className="authcopyright">
+          © {new Date().getFullYear()} QuickTalk-千树聊单助手 版权所有
         </p>
-      </form>
-      <p className="authcopyright">
-        © {new Date().getFullYear()} QuickTalk-千树聊单助手 版权所有
-      </p>
-    </div>
+      </div>
+      {repairOpen ? <NetworkRepairModal onClose={() => setRepairOpen(false)} /> : null}
+    </>
   );
 }
 
@@ -1837,6 +1903,10 @@ export default function App() {
             onShowGuide={() => {
               setSettingsOpen(false);
               setGuideOpen(true);
+            }}
+            onGatewayChanged={() => {
+              setSettingsOpen(false);
+              void loadSession();
             }}
           />
         ) : null}
