@@ -16,6 +16,7 @@ services:
       NAS_USERS_ROOT: /nas/users
       CACHE_DIR: /cache
       CADDY_CERT_PATH: /caddy-certs/fullchain.pem
+      SITE_DIST_PATH: /app/public/site
       UPDATES_DIR: /updates
     volumes:
       - ${QT_ROOT:-/vol1/1000/QuickTalk}/data:/data

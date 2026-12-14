@@ -1,0 +1,263 @@
+/* QuickTalk-千树聊单助手 设计 token
+ * 来源：文档/设计/界面与视觉规范.md v2.1
+ * 用法：在应用入口引入；组件优先使用语义别名，不直接写 hex。
+ * 一期不做深色模式；不要在本文件之外硬编码颜色/圆角/阴影。
+ */
+
+:root {
+  /* ---------- 品牌色 ---------- */
+  --qt-primary-50: #EFF6FF;
+  --qt-primary-100: #DBEAFE;
+  --qt-primary-200: #BFDBFE;
+  --qt-primary-300: #93C5FD;
+  --qt-primary-400: #60A5FA;
+  --qt-primary-500: #3B82F6;
+  --qt-primary-600: #2563EB;
+  --qt-primary-700: #1D4ED8;
+  --qt-primary-800: #1E40AF;
+  --qt-primary-900: #1E3A8A;
+
+  --qt-primary: var(--qt-primary-600);
+  --qt-primary-hover: var(--qt-primary-700);
+  --qt-primary-active: var(--qt-primary-800);
+  --qt-primary-soft: var(--qt-primary-100);
+
+  /* ---------- 中性色 ---------- */
+  --qt-neutral-0: #FFFFFF;
+  --qt-neutral-25: #FCFDFE;
+  --qt-neutral-50: #F8FAFC;
+  --qt-neutral-100: #F1F5F9;
+  --qt-neutral-200: #E2E8F0;
+  --qt-neutral-300: #CBD5E1;
+  --qt-neutral-400: #94A3B8;
+  --qt-neutral-500: #64748B;
+  --qt-neutral-600: #475569;
+  --qt-neutral-700: #334155;
+  --qt-neutral-800: #1E293B;
+  --qt-neutral-900: #0F172A;
+
+  /* ---------- 语义色 ---------- */
+  --qt-success: #16A34A;
+  --qt-success-text: #15803D;
+  --qt-success-bg: #DCFCE7;
+  --qt-warning: #D97706;
+  --qt-warning-text: #B45309;
+  --qt-warning-bg: #FEF3C7;
+  --qt-danger: #DC2626;
+  --qt-danger-text: #B91C1C;
+  --qt-danger-bg: #FEE2E2;
+
+  /* ---------- 语义别名（组件优先用这一层） ---------- */
+  --qt-bg-page: var(--qt-neutral-50);
+  --qt-bg-surface: var(--qt-neutral-0);
+  --qt-bg-surface-muted: var(--qt-neutral-25);
+  --qt-bg-hover: var(--qt-neutral-50);
+  --qt-bg-pressed: var(--qt-neutral-100);
+  --qt-bg-selected: var(--qt-primary-50);
+
+  --qt-text-primary: var(--qt-neutral-900);
+  --qt-text-secondary: var(--qt-neutral-600);
+  --qt-text-tertiary: var(--qt-neutral-500);
+  --qt-text-disabled: var(--qt-neutral-400);
+  --qt-text-inverse: var(--qt-neutral-0);
+
+  --qt-border-default: var(--qt-neutral-200);
+  --qt-border-divider: var(--qt-neutral-100);
+  --qt-border-focus: var(--qt-primary-600);
+
+  --qt-action-primary: var(--qt-primary-600);
+  --qt-action-primary-hover: var(--qt-primary-700);
+  --qt-action-primary-active: var(--qt-primary-800);
+  --qt-action-primary-disabled-bg: var(--qt-neutral-200);
+  --qt-action-primary-disabled-fg: var(--qt-neutral-400);
+
+  --qt-focus-color: var(--qt-primary-600);
+  --qt-focus-width: 2px;
+  --qt-focus-offset: 2px;
+
+  /* ---------- 字体 ---------- */
+  --qt-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --qt-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --qt-font-size-11: 11px;
+  --qt-font-size-12: 12px;
+  --qt-font-size-13: 13px;
+  --qt-font-size-14: 14px;
+  --qt-font-size-15: 15px;
+  --qt-font-size-16: 16px;
+  --qt-font-size-20: 20px;
+
+  --qt-font-weight-regular: 400;
+  --qt-font-weight-medium: 500;
+  --qt-font-weight-semibold: 600;
+
+  --qt-line-height-tight: 1.2;
+  --qt-line-height-compact: 1.4;
+  --qt-line-height-normal: 1.5;
+  --qt-line-height-relaxed: 1.7;
+
+  --qt-font-variant-numeric: tabular-nums;
+  --qt-font-badge: var(--qt-font-size-11);
+  --qt-font-caption: var(--qt-font-size-12);
+  --qt-font-list-title: var(--qt-font-size-13);
+  --qt-font-body: var(--qt-font-size-14);
+  --qt-font-title: var(--qt-font-size-16);
+  --qt-font-page-title: var(--qt-font-size-20);
+
+  /* ---------- 间距 ---------- */
+  --qt-space-1: 4px;
+  --qt-space-2: 8px;
+  --qt-space-3: 12px;
+  --qt-space-4: 16px;
+  --qt-space-5: 20px;
+  --qt-space-6: 24px;
+  --qt-space-7: 32px;
+
+  --qt-panel-padding: 16px;
+  --qt-panel-gap: 12px;
+  --qt-control-gap: 8px;
+
+  /* ---------- 圆角 ---------- */
+  --qt-radius-6: 6px;
+  --qt-radius-8: 8px;
+  --qt-radius-10: 10px;
+  --qt-radius-12: 12px;
+  --qt-radius-16: 16px;
+  --qt-radius-full: 999px;
+
+  --qt-radius-control: var(--qt-radius-8);
+  --qt-radius-thumb: var(--qt-radius-10);
+  --qt-radius-card: var(--qt-radius-12);
+  --qt-radius-panel: var(--qt-radius-16);
+
+  /* ---------- 阴影 ---------- */
+  --qt-shadow-xs: 0 1px 2px rgba(15, 23, 42, .06);
+  --qt-shadow-sm: 0 4px 10px -6px rgba(15, 23, 42, .25);
+  --qt-shadow-md: 0 12px 24px -16px rgba(15, 23, 42, .35);
+  --qt-shadow-lg: 0 24px 48px -24px rgba(15, 23, 42, .45);
+  --qt-shadow-ball: 0 8px 20px -8px rgba(37, 99, 235, .65);
+
+  /* ---------- 布局 ---------- */
+  --qt-panel-width: 480px;
+  --qt-panel-height: 640px;
+  --qt-panel-min-width: 420px;
+  --qt-panel-min-height: 520px;
+  --qt-panel-max-width: 720px;
+  --qt-panel-max-height: 900px;
+
+  --qt-ball-size: 64px;
+  --qt-ball-size-compact: 56px;
+  --qt-ball-size-min: 48px;
+  --qt-ball-hit-size: 64px;
+
+  --qt-titlebar-height: 48px;
+  --qt-tabs-height: 34px;
+  --qt-tab-height: 28px;
+  --qt-search-height: 36px;
+  --qt-crumb-height: 20px;
+  --qt-chips-height: 32px;
+  --qt-chip-height: 28px;
+  --qt-actionbar-height: 56px;
+
+  --qt-button-height: 34px;
+  --qt-button-height-sm: 28px;
+  --qt-input-height: 36px;
+  --qt-take-button-height: 28px;
+
+  --qt-thumb-aspect: 4 / 3;
+  --qt-list-row-height: 56px;
+  --qt-phrase-row-height: 72px;
+
+  --qt-tree-width: 260px;
+  --qt-menu-width: 168px;
+  --qt-menu-item-height: 32px;
+  --qt-toast-height: 32px;
+  --qt-toast-bottom: 84px;
+  --qt-banner-height: 32px;
+
+  /* ---------- 管理后台 ---------- */
+  --qt-admin-sidebar: 220px;
+  --qt-admin-topbar: 56px;
+  --qt-admin-content-padding: 24px;
+  --qt-admin-table-head: 40px;
+  --qt-admin-table-row: 44px;
+  --qt-admin-control: 32px;
+  --qt-admin-card-radius: 12px;
+  --qt-admin-drawer: 480px;
+  --qt-admin-drawer-wide: 520px;
+
+  /* ---------- 连接状态标签 ---------- */
+  --qt-net-height: 20px;
+  --qt-net-dot: 6px;
+  --qt-net-online-bg: #DCFCE7;
+  --qt-net-online-fg: #15803D;
+  --qt-net-online-dot: #16A34A;
+  --qt-net-connecting-bg: #F1F5F9;
+  --qt-net-connecting-fg: #64748B;
+  --qt-net-connecting-dot: #94A3B8;
+  --qt-net-offline-bg: #FEF3C7;
+  --qt-net-offline-fg: #B45309;
+  --qt-net-offline-dot: #D97706;
+
+  /* ---------- 动效 ---------- */
+  --qt-duration-press: 100ms;
+  --qt-duration-fast: 120ms;
+  --qt-duration-drag: 160ms;
+  --qt-duration-close: 160ms;
+  --qt-duration-base: 180ms;
+  --qt-duration-tab: 220ms;
+  --qt-duration-chip: 240ms;
+  --qt-duration-toast: 240ms;
+  --qt-duration-enter: 320ms;
+  --qt-duration-hover: 320ms;
+  --qt-duration-reveal: 360ms;
+  --qt-duration-stagger: 40ms;
+  --qt-duration-lift: 160ms;
+  --qt-duration-emphasis: 400ms;
+  --qt-duration-empty: 800ms;
+  --qt-duration-tour: 360ms;
+  --qt-duration-tour-step: 240ms;
+  --qt-duration-skeleton: 1400ms;
+
+  --qt-ease-standard: cubic-bezier(.2, 0, 0, 1);
+  --qt-ease-enter: cubic-bezier(.16, 1, .3, 1);
+  --qt-ease-overshoot: cubic-bezier(.34, 1.56, .64, 1);
+  --qt-ease-in: ease-in;
+
+  --qt-transition-fast: var(--qt-duration-fast) var(--qt-ease-standard);
+  --qt-transition-base: var(--qt-duration-base) var(--qt-ease-standard);
+  --qt-transition-enter: var(--qt-duration-enter) var(--qt-ease-enter);
+
+  /* ---------- 层级 ---------- */
+  --qt-z-content: 0;
+  --qt-z-actionbar: 10;
+  --qt-z-popover: 100;
+  --qt-z-preview: 200;
+  --qt-z-toast: 300;
+  --qt-z-tooltip: 400;
+}
+
+/* 系统减少动态效果：保留 1ms 以避免 transitionend 丢失 */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --qt-duration-press: 1ms;
+    --qt-duration-fast: 1ms;
+    --qt-duration-drag: 1ms;
+    --qt-duration-close: 1ms;
+    --qt-duration-base: 1ms;
+    --qt-duration-tab: 1ms;
+    --qt-duration-chip: 1ms;
+    --qt-duration-toast: 1ms;
+    --qt-duration-enter: 1ms;
+    --qt-duration-hover: 1ms;
+    --qt-duration-reveal: 1ms;
+    --qt-duration-stagger: 1ms;
+    --qt-duration-lift: 1ms;
+    --qt-duration-emphasis: 1ms;
+    --qt-duration-empty: 1ms;
+    --qt-duration-tour: 1ms;
+    --qt-duration-tour-step: 1ms;
+    --qt-duration-skeleton: 1ms;
+  }
+}

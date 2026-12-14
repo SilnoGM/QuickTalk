@@ -14,6 +14,7 @@ const envSchema = z.object({
   INITIAL_PASSWORD: z.string().min(6).optional(),
   CADDY_CERT_PATH: z.string().min(1).optional(),
   ADMIN_DIST_PATH: z.string().min(1).optional(),
+  SITE_DIST_PATH: z.string().min(1).optional(),
   UPDATES_DIR: z.string().min(1).optional()
 });
 
@@ -31,6 +32,7 @@ export type AppConfig = {
   initialPassword?: string;
   caddyCertPath?: string;
   adminDistPath?: string;
+  siteDistPath?: string;
   updatesDir?: string;
 };
 
@@ -55,6 +57,7 @@ export function parseConfig(env: NodeJS.ProcessEnv): AppConfig {
     ...(value.INITIAL_PASSWORD ? { initialPassword: value.INITIAL_PASSWORD } : {}),
     ...(value.CADDY_CERT_PATH ? { caddyCertPath: value.CADDY_CERT_PATH } : {}),
     ...(value.ADMIN_DIST_PATH ? { adminDistPath: value.ADMIN_DIST_PATH } : {}),
+    ...(value.SITE_DIST_PATH ? { siteDistPath: value.SITE_DIST_PATH } : {}),
     ...(value.UPDATES_DIR ? { updatesDir: value.UPDATES_DIR } : {})
   };
 }

@@ -79,7 +79,7 @@ IMAGE_PLATFORM="$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "${I
 [[ "$IMAGE_PLATFORM" == "$PLATFORM" ]] \
   || fail "镜像平台为 ${IMAGE_PLATFORM}，期望 ${PLATFORM}"
 
-# 在目标平台容器里验证：版本号、管理后台产物、better-sqlite3 原生模块。
+# 在目标平台容器里验证：版本号、管理后台与官网产物、better-sqlite3 原生模块。
 docker run --rm --platform "$PLATFORM" "${IMAGE}:${VERSION}" node -e "
 const fs = require('fs');
 const pkg = require('/app/package.json');
@@ -89,8 +89,11 @@ if (pkg.version !== '${VERSION}') {
 if (!fs.existsSync('/app/public/admin/index.html')) {
   throw new Error('镜像内缺少管理后台 /app/public/admin/index.html');
 }
+if (!fs.existsSync('/app/public/site/index.html')) {
+  throw new Error('镜像内缺少官网 /app/public/site/index.html');
+}
 require('better-sqlite3');
-console.log('镜像校验通过：version=' + pkg.version + ', admin=ok, better-sqlite3=ok');
+console.log('镜像校验通过：version=' + pkg.version + ', admin=ok, site=ok, better-sqlite3=ok');
 "
 echo
 
@@ -125,7 +128,8 @@ cat <<EOF
    sudo docker compose -p quicktalk-app5 -f /vol1/1000/QuickTalkApp5/docker-compose.yml up -d gateway2
 5. 验证：
    curl -sk https://quicktalk.qianshu.ltd:8443/health
-   预期包含 "version":"${VERSION}"；再打开 /admin/ 并登录抽查。
+   预期包含 "version":"${VERSION}"；打开 / 抽查官网，/download/mac 与 /download/win 应返回 302；
+   再打开 /admin/ 并登录抽查。
 
 回滚：把 image 与 container_name 改回上一个版本并重新部署，必要时恢复第 1 步的数据库备份。
 EOF

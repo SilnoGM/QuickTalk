@@ -13,6 +13,7 @@ import { registerPhraseRoutes } from './phrases/routes.js';
 import { registerPhraseImageRoutes } from './phrases/images.js';
 import { registerFolderActionRoutes } from './files/folder-actions.js';
 import { registerAdminRoutes } from './admin/routes.js';
+import { registerDownloadRoutes } from './downloads.js';
 import { APP_VERSION } from './version.js';
 
 export type BuildAppOptions = {
@@ -56,6 +57,18 @@ export function buildApp({ config, db, logger = false }: BuildAppOptions) {
     });
   }
 
+  // 内网官网：构建产物打进镜像，由网关在根路径 / 提供。
+  // decorateReply 关闭，避免和 /admin/ 的 sendFile 装饰冲突。
+  const siteDist = config.siteDistPath ? path.resolve(config.siteDistPath) : null;
+  if (siteDist && existsSync(path.join(siteDist, 'index.html'))) {
+    app.register(fastifyStatic, {
+      root: siteDist,
+      prefix: '/',
+      wildcard: false,
+      decorateReply: false
+    });
+  }
+
   // 桌面端更新包由管理员放到 NAS 的 updates 目录，网关只读提供 /updates/。
   // 关闭缓存，避免客户端拿到过期的 latest*.yml 清单。
   const updatesDir = config.updatesDir ? path.resolve(config.updatesDir) : null;
@@ -68,6 +81,9 @@ export function buildApp({ config, db, logger = false }: BuildAppOptions) {
       decorateReply: false
     });
   }
+
+  // 官网下载按钮始终指向更新源里的最新版安装包。
+  registerDownloadRoutes(app, config);
 
   app.register(
     async (instance) => {

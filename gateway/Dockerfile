@@ -22,6 +22,7 @@ FROM node:24-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV ADMIN_DIST_PATH=/app/public/admin
+ENV SITE_DIST_PATH=/app/public/site
 
 # 同上：系统依赖放在 COPY package.json 之前，版本 bump 时可复用 apt 层。
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ ffmpeg && rm -rf /var/lib/apt/lists/*
@@ -30,6 +31,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=build /app/dist ./dist
 COPY --from=admin-build /app/admin/dist ./public/admin
+COPY site ./public/site
 COPY gateway/drizzle ./drizzle
 
 EXPOSE 8787
