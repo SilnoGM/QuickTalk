@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq, isNull } from 'drizzle-orm';
 import { auditLogs, refreshTokens } from '../src/db/schema.js';
 import { authHeader, createTestContext, type TestContext } from './helpers.js';
@@ -109,7 +109,78 @@ describe('auth and device binding', () => {
     expect(third.json()).toMatchObject({ code: 'DEVICE_LIMIT' });
   });
 
-  it('rotates refresh tokens and revokes the family on replay', async () => {
+  it('returns the same rotated refresh token for concurrent refresh requests', async () => {
+    const user = await ctx.addUser({ username: 'wangwu' });
+    const login = await ctx.login({ username: 'wangwu', password: user.password, deviceId: 'device-0001' });
+    const first = login.json() as { refresh_token: string };
+
+    const attempts = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        ctx.app.inject({
+          method: 'POST',
+          url: '/api/v1/auth/refresh',
+          payload: { refresh_token: first.refresh_token }
+        })
+      )
+    );
+    expect(attempts.map((res) => res.statusCode)).toEqual([200, 200, 200, 200]);
+    const bodies = attempts.map((res) => res.json() as { refresh_token: string });
+    expect(new Set(bodies.map((body) => body.refresh_token)).size).toBe(1);
+
+    const active = ctx.client.db
+      .select()
+      .from(refreshTokens)
+      .where(and(eq(refreshTokens.userId, user.id), isNull(refreshTokens.revokedAt)))
+      .all();
+    expect(active).toHaveLength(1);
+
+    const next = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/refresh',
+      payload: { refresh_token: bodies[0]!.refresh_token }
+    });
+    expect(next.statusCode).toBe(200);
+  });
+
+  it('treats immediate reuse after rotation as a retry within the grace window', async () => {
+    const user = await ctx.addUser({ username: 'wangwu' });
+    const firstDevice = await ctx.login({ username: 'wangwu', password: user.password, deviceId: 'device-0001' });
+    const secondDevice = await ctx.login({ username: 'wangwu', password: user.password, deviceId: 'device-0002' });
+    const first = firstDevice.json() as { refresh_token: string };
+    const other = secondDevice.json() as { refresh_token: string };
+
+    const rotated = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/refresh',
+      payload: { refresh_token: first.refresh_token }
+    });
+    expect(rotated.statusCode).toBe(200);
+    const second = rotated.json() as { refresh_token: string };
+
+    const retry = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/refresh',
+      payload: { refresh_token: first.refresh_token }
+    });
+    expect(retry.statusCode).toBe(200);
+    expect((retry.json() as { refresh_token: string }).refresh_token).toBe(second.refresh_token);
+
+    const active = ctx.client.db
+      .select()
+      .from(refreshTokens)
+      .where(and(eq(refreshTokens.userId, user.id), isNull(refreshTokens.revokedAt)))
+      .all();
+    expect(active).toHaveLength(2);
+
+    const otherStillValid = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/refresh',
+      payload: { refresh_token: other.refresh_token }
+    });
+    expect(otherStillValid.statusCode).toBe(200);
+  });
+
+  it('rotates refresh tokens and revokes the family on replay after the grace window', async () => {
     const user = await ctx.addUser({ username: 'wangwu' });
     const login = await ctx.login({ username: 'wangwu', password: user.password, deviceId: 'device-0001' });
     const first = login.json() as { refresh_token: string };
@@ -122,19 +193,26 @@ describe('auth and device binding', () => {
     expect(rotated.statusCode).toBe(200);
     const second = rotated.json() as { refresh_token: string };
 
-    const replay = await ctx.app.inject({
-      method: 'POST',
-      url: '/api/v1/auth/refresh',
-      payload: { refresh_token: first.refresh_token }
-    });
-    expect(replay.statusCode).toBe(401);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() + 61_000);
 
-    const afterReplay = await ctx.app.inject({
-      method: 'POST',
-      url: '/api/v1/auth/refresh',
-      payload: { refresh_token: second.refresh_token }
-    });
-    expect(afterReplay.statusCode).toBe(401);
+      const replay = await ctx.app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/refresh',
+        payload: { refresh_token: first.refresh_token }
+      });
+      expect(replay.statusCode).toBe(401);
+
+      const afterReplay = await ctx.app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/refresh',
+        payload: { refresh_token: second.refresh_token }
+      });
+      expect(afterReplay.statusCode).toBe(401);
+    } finally {
+      vi.useRealTimers();
+    }
 
     const active = ctx.client.db
       .select()

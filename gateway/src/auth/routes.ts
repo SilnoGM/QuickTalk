@@ -73,8 +73,136 @@ function publicUser(user: typeof users.$inferSelect) {
   };
 }
 
+type RefreshResponse = {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  must_change_password: boolean;
+};
+
+// 轮换后的短宽限期：同一次过期触发的并发刷新，或响应丢失后的重试，
+// 都拿到同一组新令牌，避免被误判为重放而撤销该用户全部会话。
+const REFRESH_REPLAY_GRACE_MS = 60_000;
+
 export function registerAuthRoutes(app: FastifyInstance, config: AppConfig, db: AppDb) {
   const authGuard = createAuthGuard(config, db);
+  const refreshInFlight = new Map<string, Promise<RefreshResponse>>();
+  const recentRefreshes = new Map<string, { refreshToken: string; expiresAtMs: number }>();
+
+  function pruneRecentRefreshes(nowMs: number) {
+    for (const [tokenHash, entry] of recentRefreshes) {
+      if (entry.expiresAtMs <= nowMs) recentRefreshes.delete(tokenHash);
+    }
+  }
+
+  async function performRefresh(refreshToken: string, tokenHash: string): Promise<RefreshResponse> {
+    const claims = await verifyRefreshToken(config, refreshToken);
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    pruneRecentRefreshes(nowMs);
+
+    const stored = db.select().from(refreshTokens).where(eq(refreshTokens.tokenHash, tokenHash)).get();
+    if (!stored || stored.userId !== claims.sub || stored.deviceId !== claims.deviceId) {
+      throw new AppError(401, 'AUTH_REQUIRED', '登录状态已失效');
+    }
+    if (stored.revokedAt || stored.expiresAt <= nowIso) {
+      if (stored.revokedAt && stored.revokeReason === 'rotated') {
+        const cached = recentRefreshes.get(tokenHash);
+        if (cached && cached.expiresAtMs > nowMs) {
+          const replacement = db
+            .select()
+            .from(refreshTokens)
+            .where(eq(refreshTokens.tokenHash, hashToken(cached.refreshToken)))
+            .get();
+          const user = db.select().from(users).where(eq(users.id, stored.userId)).get();
+          const device = db
+            .select()
+            .from(devices)
+            .where(and(eq(devices.id, stored.deviceId), eq(devices.userId, stored.userId), isNull(devices.revokedAt)))
+            .get();
+          if (
+            replacement &&
+            replacement.userId === stored.userId &&
+            replacement.deviceId === stored.deviceId &&
+            !replacement.revokedAt &&
+            replacement.expiresAt > nowIso &&
+            user &&
+            user.status === 'active' &&
+            device
+          ) {
+            const accessToken = await createAccessToken(config, {
+              userId: user.id,
+              role: user.role,
+              deviceId: device.id,
+              tokenVersion: user.tokenVersion
+            });
+            return {
+              access_token: accessToken,
+              refresh_token: cached.refreshToken,
+              expires_in: config.accessTokenTtlSeconds,
+              must_change_password: user.mustChangePassword
+            };
+          }
+        }
+        // 只有超过宽限期的复用才按重放处理，撤销该用户全部会话；
+        // 改密/解绑/退出导致的撤销只拒绝当前令牌，避免误伤其他设备。
+        const rotatedAtMs = Date.parse(stored.revokedAt);
+        const withinGrace = Number.isFinite(rotatedAtMs) && nowMs - rotatedAtMs <= REFRESH_REPLAY_GRACE_MS;
+        if (!withinGrace) {
+          db.update(refreshTokens)
+            .set({ revokedAt: nowIso, revokeReason: 'replay' })
+            .where(and(eq(refreshTokens.userId, stored.userId), isNull(refreshTokens.revokedAt)))
+            .run();
+        }
+      }
+      throw new AppError(401, 'AUTH_REQUIRED', '登录状态已失效');
+    }
+
+    const user = db.select().from(users).where(eq(users.id, stored.userId)).get();
+    const device = db
+      .select()
+      .from(devices)
+      .where(and(eq(devices.id, stored.deviceId), eq(devices.userId, stored.userId), isNull(devices.revokedAt)))
+      .get();
+    if (!user || user.status !== 'active' || !device) {
+      throw new AppError(401, 'AUTH_REQUIRED', '登录状态已失效');
+    }
+
+    const nextRefresh = await createRefreshToken(config, { userId: user.id, deviceId: device.id });
+    db.transaction((tx) => {
+      tx.update(refreshTokens)
+        .set({ revokedAt: nowIso, revokeReason: 'rotated' })
+        .where(eq(refreshTokens.id, stored.id))
+        .run();
+      tx.insert(refreshTokens)
+        .values({
+          id: randomUUID(),
+          userId: user.id,
+          deviceId: device.id,
+          tokenHash: hashToken(nextRefresh.token),
+          expiresAt: nextRefresh.expiresAt.toISOString()
+        })
+        .run();
+    });
+
+    const accessToken = await createAccessToken(config, {
+      userId: user.id,
+      role: user.role,
+      deviceId: device.id,
+      tokenVersion: user.tokenVersion
+    });
+    const result: RefreshResponse = {
+      access_token: accessToken,
+      refresh_token: nextRefresh.token,
+      expires_in: config.accessTokenTtlSeconds,
+      must_change_password: user.mustChangePassword
+    };
+    recentRefreshes.set(tokenHash, {
+      refreshToken: nextRefresh.token,
+      expiresAtMs: Date.now() + REFRESH_REPLAY_GRACE_MS
+    });
+    return result;
+  }
 
   app.post('/auth/login', async (request) => {
     const input = loginSchema.parse(request.body);
@@ -189,64 +317,15 @@ export function registerAuthRoutes(app: FastifyInstance, config: AppConfig, db: 
 
   app.post('/auth/refresh', async (request) => {
     const input = refreshSchema.parse(request.body);
-    const claims = await verifyRefreshToken(config, input.refresh_token);
     const tokenHash = hashToken(input.refresh_token);
-    const stored = db.select().from(refreshTokens).where(eq(refreshTokens.tokenHash, tokenHash)).get();
+    const pending = refreshInFlight.get(tokenHash);
+    if (pending) return pending;
 
-    if (!stored || stored.userId !== claims.sub || stored.deviceId !== claims.deviceId) {
-      throw new AppError(401, 'AUTH_REQUIRED', '登录状态已失效');
-    }
-    if (stored.revokedAt || stored.expiresAt <= new Date().toISOString()) {
-      // 只有“轮换后再次使用”才按重放处理，撤销该用户全部会话；
-      // 改密/解绑/退出导致的撤销只拒绝当前令牌，避免误伤其他设备。
-      if (stored.revokedAt && stored.revokeReason === 'rotated') {
-        db.update(refreshTokens)
-          .set({ revokedAt: new Date().toISOString(), revokeReason: 'replay' })
-          .where(and(eq(refreshTokens.userId, stored.userId), isNull(refreshTokens.revokedAt)))
-          .run();
-      }
-      throw new AppError(401, 'AUTH_REQUIRED', '登录状态已失效');
-    }
-
-    const user = db.select().from(users).where(eq(users.id, stored.userId)).get();
-    const device = db
-      .select()
-      .from(devices)
-      .where(and(eq(devices.id, stored.deviceId), eq(devices.userId, stored.userId), isNull(devices.revokedAt)))
-      .get();
-    if (!user || user.status !== 'active' || !device) {
-      throw new AppError(401, 'AUTH_REQUIRED', '登录状态已失效');
-    }
-
-    const nextRefresh = await createRefreshToken(config, { userId: user.id, deviceId: device.id });
-    db.transaction((tx) => {
-      tx.update(refreshTokens)
-        .set({ revokedAt: new Date().toISOString(), revokeReason: 'rotated' })
-        .where(eq(refreshTokens.id, stored.id))
-        .run();
-      tx.insert(refreshTokens)
-        .values({
-          id: randomUUID(),
-          userId: user.id,
-          deviceId: device.id,
-          tokenHash: hashToken(nextRefresh.token),
-          expiresAt: nextRefresh.expiresAt.toISOString()
-        })
-        .run();
+    const task = performRefresh(input.refresh_token, tokenHash).finally(() => {
+      refreshInFlight.delete(tokenHash);
     });
-
-    const accessToken = await createAccessToken(config, {
-      userId: user.id,
-      role: user.role,
-      deviceId: device.id,
-      tokenVersion: user.tokenVersion
-    });
-    return {
-      access_token: accessToken,
-      refresh_token: nextRefresh.token,
-      expires_in: config.accessTokenTtlSeconds,
-      must_change_password: user.mustChangePassword
-    };
+    refreshInFlight.set(tokenHash, task);
+    return task;
   });
 
   app.post('/auth/logout', async (request, reply) => {

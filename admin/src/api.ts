@@ -1,3 +1,5 @@
+import { createRefreshCoordinator, resolveUnauthorizedAction } from './sessionPolicy';
+
 const API = '/api/v1';
 const SESSION_KEY = 'quicktalk_admin_session';
 const DEVICE_KEY = 'quicktalk_admin_device';
@@ -160,19 +162,28 @@ async function rawRequest<T>(
   return body as T;
 }
 
-async function refreshSession(): Promise<boolean> {
-  if (!session) return false;
+async function performRefreshSession(): Promise<boolean> {
+  const current = session;
+  if (!current) return false;
   try {
     const refreshed = await rawRequest<{ access_token: string; refresh_token: string }>('/auth/refresh', {
       method: 'POST',
-      body: { refresh_token: session.refreshToken }
+      body: { refresh_token: current.refreshToken }
     });
-    saveSession({ ...session, accessToken: refreshed.access_token, refreshToken: refreshed.refresh_token });
+    if (session !== current) return session !== null;
+    saveSession({ ...current, accessToken: refreshed.access_token, refreshToken: refreshed.refresh_token });
     return true;
   } catch {
-    clearSession();
+    if (session === current) clearSession();
     return false;
   }
+}
+
+// 并发 401 共用一次刷新，避免用同一个 refresh token 并发轮换触发网关重放撤销。
+const refreshCoordinator = createRefreshCoordinator(performRefreshSession);
+
+function refreshSession(): Promise<boolean> {
+  return refreshCoordinator.run();
 }
 
 async function request<T>(
@@ -180,11 +191,19 @@ async function request<T>(
   options: { method?: string; body?: unknown } = {}
 ): Promise<T> {
   if (!session) throw new ApiError('AUTH_REQUIRED', '请先登录', 401);
+  const usedAccessToken = session.accessToken;
   try {
-    return await rawRequest<T>(path, { ...options, token: session.accessToken });
+    return await rawRequest<T>(path, { ...options, token: usedAccessToken });
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401 && (await refreshSession())) {
-      return rawRequest<T>(path, { ...options, token: session.accessToken });
+    if (error instanceof ApiError && error.status === 401) {
+      const action = resolveUnauthorizedAction(session?.accessToken ?? null, usedAccessToken);
+      if (action === 'retry') {
+        const current = session;
+        if (current) return rawRequest<T>(path, { ...options, token: current.accessToken });
+      } else if (action === 'refresh' && (await refreshSession())) {
+        const current = session;
+        if (current) return rawRequest<T>(path, { ...options, token: current.accessToken });
+      }
     }
     throw error;
   }

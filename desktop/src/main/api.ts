@@ -26,7 +26,8 @@ import {
 } from './dragCache.js';
 import { getPreferences } from './preferences.js';
 import { getGatewayUrl } from './gatewayConfig.js';
-import { classifyRefreshFailure, type RefreshOutcome } from './sessionPolicy.js';
+import { classifyRefreshFailure, resolveUnauthorizedAction, type RefreshOutcome } from './sessionPolicy.js';
+import { createRefreshCoordinator } from './refreshCoordinator.js';
 import type {
   ApiError,
   ApiResult,
@@ -127,7 +128,15 @@ export async function ensureDeviceId() {
 async function saveRefreshToken(token: string) {
   if (!(await safeStorage.isAsyncEncryptionAvailable())) return;
   const encrypted = (await safeStorage.encryptStringAsync(token)).toString('base64');
-  await fs.writeFile(userDataPath('refresh-token.bin'), encrypted, { encoding: 'utf8', mode: 0o600 });
+  const target = userDataPath('refresh-token.bin');
+  const temp = `${target}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(temp, encrypted, { encoding: 'utf8', mode: 0o600 });
+    await fs.rename(temp, target);
+  } catch (error) {
+    await fs.rm(temp, { force: true }).catch(() => undefined);
+    throw error;
+  }
 }
 
 async function readRefreshToken(): Promise<string | null> {
@@ -194,29 +203,39 @@ async function request<T>(
 }
 
 async function loadMe() {
-  if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
-  const me = await request<MeResponse>('/api/v1/auth/me', { token: session.accessToken });
-  session.user = me.user;
-  session.root = me.root;
+  const current = session;
+  if (!current) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
+  const me = await request<MeResponse>('/api/v1/auth/me', { token: current.accessToken });
+  if (session !== current) return;
+  current.user = me.user;
+  current.root = me.root;
 }
 
-async function refreshSession(): Promise<RefreshOutcome> {
-  if (!session) return 'auth';
+async function performRefreshSession(): Promise<RefreshOutcome> {
+  const current = session;
+  if (!current) return 'auth';
   try {
     const refreshed = await request<RefreshResponse>('/api/v1/auth/refresh', {
       method: 'POST',
-      body: { refresh_token: session.refreshToken }
+      body: { refresh_token: current.refreshToken }
     });
-    session.accessToken = refreshed.access_token;
-    session.refreshToken = refreshed.refresh_token;
-    await saveRefreshToken(session.refreshToken);
+    // 刷新期间用户已退出、切换网关或重新登录时，丢弃这次结果。
+    if (session !== current) return 'auth';
+    current.accessToken = refreshed.access_token;
+    current.refreshToken = refreshed.refresh_token;
+    await saveRefreshToken(current.refreshToken);
+    if (session !== current) {
+      if (session === null) await clearRefreshToken().catch(() => undefined);
+      return 'auth';
+    }
     await loadMe();
+    if (session !== current) return 'auth';
     return 'ok';
   } catch (error) {
     const status = error instanceof GatewayError ? error.status : null;
     const outcome = classifyRefreshFailure(status);
     // 网络/DNS/超时等临时失败保留本地 refresh token，避免重启时网络未就绪把登录态清掉。
-    if (outcome === 'auth') {
+    if (outcome === 'auth' && session === current) {
       session = null;
       await clearRefreshToken();
     }
@@ -224,20 +243,36 @@ async function refreshSession(): Promise<RefreshOutcome> {
   }
 }
 
+// 并发 401 共用一次刷新，避免用同一个 refresh token 并发轮换触发网关重放撤销。
+const refreshCoordinator = createRefreshCoordinator(performRefreshSession);
+
+function refreshSession(): Promise<RefreshOutcome> {
+  return refreshCoordinator.run();
+}
+
+async function recoverFromUnauthorized(usedAccessToken: string): Promise<boolean> {
+  const action = resolveUnauthorizedAction(session?.accessToken ?? null, usedAccessToken);
+  if (action === 'auth') return false;
+  if (action === 'retry') return true;
+  const outcome = await refreshSession();
+  if (outcome === 'network') throw networkError();
+  return outcome === 'ok' && session !== null;
+}
+
 async function authorized<T>(
   route: string,
   options: { method?: string; body?: unknown } = {}
 ): Promise<T> {
   if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
+  const usedAccessToken = session.accessToken;
   try {
-    return await request<T>(route, { ...options, token: session.accessToken });
+    return await request<T>(route, { ...options, token: usedAccessToken });
   } catch (error) {
     if (error instanceof GatewayError && error.status === 401) {
-      const outcome = await refreshSession();
-      if (outcome === 'ok' && session) {
-        return request<T>(route, { ...options, token: session.accessToken });
+      if (await recoverFromUnauthorized(usedAccessToken)) {
+        const current = session;
+        if (current) return request<T>(route, { ...options, token: current.accessToken });
       }
-      if (outcome === 'network') throw networkError();
     }
     throw error;
   }
@@ -282,15 +317,15 @@ async function requestBinary(route: string, token: string, timeoutMs = 15_000) {
 
 async function authorizedBinary(route: string, timeoutMs = 15_000) {
   if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
+  const usedAccessToken = session.accessToken;
   try {
-    return await requestBinary(route, session.accessToken, timeoutMs);
+    return await requestBinary(route, usedAccessToken, timeoutMs);
   } catch (error) {
     if (error instanceof GatewayError && error.status === 401) {
-      const outcome = await refreshSession();
-      if (outcome === 'ok' && session) {
-        return requestBinary(route, session.accessToken, timeoutMs);
+      if (await recoverFromUnauthorized(usedAccessToken)) {
+        const current = session;
+        if (current) return requestBinary(route, current.accessToken, timeoutMs);
       }
-      if (outcome === 'network') throw networkError();
     }
     throw error;
   }
@@ -380,15 +415,15 @@ async function requestToFile(route: string, token: string, targetPath: string) {
 
 async function authorizedDownloadTo(route: string, targetPath: string) {
   if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
+  const usedAccessToken = session.accessToken;
   try {
-    return await requestToFile(route, session.accessToken, targetPath);
+    return await requestToFile(route, usedAccessToken, targetPath);
   } catch (error) {
     if (error instanceof GatewayError && error.status === 401) {
-      const outcome = await refreshSession();
-      if (outcome === 'ok' && session) {
-        return requestToFile(route, session.accessToken, targetPath);
+      if (await recoverFromUnauthorized(usedAccessToken)) {
+        const current = session;
+        if (current) return requestToFile(route, current.accessToken, targetPath);
       }
-      if (outcome === 'network') throw networkError();
     }
     throw error;
   }
@@ -436,6 +471,7 @@ function writeChunk(
 async function uploadToGateway(
   filePath: string,
   endpoint: string,
+  accessToken: string,
   signal?: AbortSignal,
   onProgress?: (sentBytes: number, totalBytes: number) => void
 ): Promise<FileEntry> {
@@ -444,7 +480,6 @@ async function uploadToGateway(
   if (url.origin !== baseUrl) {
     throw new GatewayError('BAD_GATEWAY_URL', '网关地址不匹配', 0);
   }
-  if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
 
   let size = 0;
   try {
@@ -470,7 +505,7 @@ async function uploadToGateway(
     request = transport(url, {
       method: 'POST',
       headers: {
-        authorization: `Bearer ${session.accessToken}`,
+        authorization: `Bearer ${accessToken}`,
         'content-type': `multipart/form-data; boundary=${boundary}`,
         'content-length': prefix.length + size + suffix.length,
         accept: 'application/json'
@@ -581,15 +616,15 @@ async function authorizedUploadRequest(
   onProgress?: (sentBytes: number, totalBytes: number) => void
 ) {
   if (!session) throw new GatewayError('AUTH_REQUIRED', '请先登录', 401);
+  const usedAccessToken = session.accessToken;
   try {
-    return await uploadToGateway(filePath, endpoint, signal, onProgress);
+    return await uploadToGateway(filePath, endpoint, usedAccessToken, signal, onProgress);
   } catch (error) {
     if (error instanceof GatewayError && error.status === 401) {
-      const outcome = await refreshSession();
-      if (outcome === 'ok') {
-        return uploadToGateway(filePath, endpoint, signal, onProgress);
+      if (await recoverFromUnauthorized(usedAccessToken)) {
+        const current = session;
+        if (current) return uploadToGateway(filePath, endpoint, current.accessToken, signal, onProgress);
       }
-      if (outcome === 'network') throw networkError();
     }
     throw error;
   }
@@ -1036,23 +1071,24 @@ async function fetchMediaRange(fileId: string, range: string | null, signal: Abo
       signal
     });
 
+  const usedAccessToken = session.accessToken;
   let response: Response;
   try {
-    response = await run(session.accessToken);
+    response = await run(usedAccessToken);
   } catch {
     throw new GatewayError('NETWORK_ERROR', '无法连接网关，请检查局域网或联系管理员', 0);
   }
   if (response.status === 401) {
     await response.body?.cancel().catch(() => undefined);
-    const outcome = await refreshSession();
-    if (outcome === 'ok' && session) {
-      try {
-        response = await run(session.accessToken);
-      } catch {
-        throw networkError();
+    if (await recoverFromUnauthorized(usedAccessToken)) {
+      const current = session;
+      if (current) {
+        try {
+          response = await run(current.accessToken);
+        } catch {
+          throw networkError();
+        }
       }
-    } else if (outcome === 'network') {
-      throw networkError();
     }
   }
   return response;
