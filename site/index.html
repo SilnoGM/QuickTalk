@@ -29,7 +29,7 @@
         <a href="#faq">常见问题</a>
       </nav>
       <div class="header-actions">
-        <span class="version-chip">v<span data-version>2.2.0</span></span>
+        <span class="version-chip">v<span data-version>2.3.0</span></span>
         <a class="btn btn-primary btn-sm" href="#download">下载最新版</a>
       </div>
     </div>
@@ -53,7 +53,7 @@
             </a>
           </div>
           <p class="hero-meta">
-            <span>最新版 v<span data-version>2.2.0</span></span>
+            <span>最新版 v<span data-version>2.3.0</span></span>
             <span class="meta-dot" aria-hidden="true"></span>
             <span>macOS（Apple Silicon）与 Windows 10 x64</span>
           </p>
@@ -264,9 +264,16 @@
         <header class="updates-head">
           <p class="eyebrow">最近更新</p>
           <h2>持续打磨每天都要用的细节</h2>
-          <p class="section-lead">当前版本 v<span data-version>2.2.0</span>。桌面端、网关与管理后台版本号保持一致。</p>
+          <p class="section-lead">当前版本 v<span data-version>2.3.0</span>。桌面端、网关与管理后台版本号保持一致。</p>
         </header>
         <ol class="update-list">
+          <li class="update-item">
+            <span class="update-version">2.3.0</span>
+            <div>
+              <h3>网络诊断与内网官网</h3>
+              <p>登录页可检查并修复 hosts / DNS；新增内网官网与最新版下载入口，重启后网络异常不再清空登录态。</p>
+            </div>
+          </li>
           <li class="update-item">
             <span class="update-version">2.2.0</span>
             <div>
@@ -286,13 +293,6 @@
             <div>
               <h3>重命名锁定扩展名</h3>
               <p>重命名文件时只允许修改文件名，扩展名保持不变。</p>
-            </div>
-          </li>
-          <li class="update-item">
-            <span class="update-version">1.0.5</span>
-            <div>
-              <h3>视频封面与进度预览</h3>
-              <p>面板内支持视频封面、Range 进度预览；三端版本号统一。</p>
             </div>
           </li>
         </ol>
@@ -319,6 +319,10 @@
             <p class="faq-body">每个账号最多绑定 2 台设备。联系管理员在后台解绑旧设备后，再在新电脑登录。首次登录需要修改初始密码。</p>
           </details>
           <details class="faq-item">
+            <summary>重启电脑后登录不上怎么办？</summary>
+            <p class="faq-body">在登录页点击「无法连接 NAS？网络诊断 / 修复 DNS」，按提示检查 hosts、域名解析、端口和证书，并可一键修复 hosts。若 NAS 的 IP 有变化，请在修复窗口填写 NAS 当前 IP 后重新修复。</p>
+          </details>
+          <details class="faq-item">
             <summary>快捷语会自动转成繁体吗？</summary>
             <p class="faq-body">会。输入简体后保存，会自动转为繁体（台湾）；已经存在的繁体不会重复转换。图文混排话术取用时按块顺序逐段粘贴。</p>
           </details>
@@ -336,7 +340,7 @@
           <img src="./assets/mark.svg" width="48" height="48" alt="">
           <div>
             <h2>现在就把素材库装到桌面</h2>
-            <p>当前版本 v<span data-version>2.2.0</span> · 仅办公室局域网可用</p>
+            <p>当前版本 v<span data-version>2.3.0</span> · 仅办公室局域网可用</p>
           </div>
         </div>
         <div class="cta-actions">
@@ -363,7 +367,7 @@
         <a href="#updates">更新</a>
         <a href="#faq">常见问题</a>
       </nav>
-      <p class="footer-note">仅供办公室局域网使用 · 当前版本 v<span data-version>2.2.0</span></p>
+      <p class="footer-note">仅供办公室局域网使用 · 当前版本 v<span data-version>2.3.0</span></p>
     </div>
   </footer>
 </body>
