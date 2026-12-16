@@ -1214,16 +1214,20 @@ export function registerIpcHandlers() {
     return ok(view());
   });
 
-  ipcMain.handle('files:list', async (_event, relativePath: string, query?: string) => {
-    try {
-      const params = new URLSearchParams({ path: relativePath });
-      if (typeof query === 'string' && query.trim()) params.set('q', query.trim());
-      const data = await authorized<BrowseData>(`/api/v1/files?${params.toString()}`);
-      return ok(data);
-    } catch (error) {
-      return fail(error);
+  ipcMain.handle(
+    'files:list',
+    async (_event, relativePath: string, query?: string, recursive?: boolean) => {
+      try {
+        const params = new URLSearchParams({ path: relativePath });
+        if (typeof query === 'string' && query.trim()) params.set('q', query.trim());
+        if (recursive === true) params.set('recursive', '1');
+        const data = await authorized<BrowseData>(`/api/v1/files?${params.toString()}`);
+        return ok(data);
+      } catch (error) {
+        return fail(error);
+      }
     }
-  });
+  );
 
   ipcMain.handle('files:usage', async () => {
     try {

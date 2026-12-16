@@ -51,6 +51,7 @@ export type BrowseData = {
   path: string;
   folders: FolderEntry[];
   files: FileEntry[];
+  truncated?: boolean;
 };
 
 export type FileUsage = {
@@ -305,7 +306,7 @@ export type QuickTalkApi = {
   login: (input: LoginInput) => Promise<ApiResult<SessionView>>;
   changePassword: (input: ChangePasswordInput) => Promise<ApiResult<SessionView>>;
   logout: () => Promise<ApiResult<SessionView>>;
-  listFiles: (path: string, query?: string) => Promise<ApiResult<BrowseData>>;
+  listFiles: (path: string, query?: string, recursive?: boolean) => Promise<ApiResult<BrowseData>>;
   getFileUsage: () => Promise<ApiResult<FileUsage>>;
   getThumbnail: (fileId: string, version: string) => Promise<ApiResult<string>>;
   uploadFile: (directory: string) => Promise<ApiResult<UploadResult>>;

@@ -33,6 +33,19 @@ function formatDate(value: string) {
   return new Date(value).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
 }
 
+// 递归「全部」视图里文件夹卡片显示相对当前目录的路径，便于区分不同层级的同名文件夹。
+function relativeFolderPath(folderPath: string, currentPath: string) {
+  if (!currentPath) return folderPath;
+  const prefix = `${currentPath}/`;
+  return folderPath.startsWith(prefix) ? folderPath.slice(prefix.length) : folderPath;
+}
+
+function folderParentLabel(folderPath: string, currentPath: string) {
+  const relative = relativeFolderPath(folderPath, currentPath);
+  const index = relative.lastIndexOf('/');
+  return index >= 0 ? relative.slice(0, index) : '';
+}
+
 type UploadRow = {
   name: string;
   status: 'waiting' | 'uploading' | 'done' | 'error';
@@ -544,7 +557,7 @@ function MainScreen({
     const timer = setTimeout(() => {
       setLoading(true);
       setError('');
-      void window.quicktalk.listFiles(path, query.trim() || undefined).then((result) => {
+      void window.quicktalk.listFiles(path, query.trim() || undefined, true).then((result) => {
         if (!active) return;
         setLoading(false);
         if (result.ok) {
@@ -647,7 +660,17 @@ function MainScreen({
       }
       return new Date(right.mtime).getTime() - new Date(left.mtime).getTime();
     });
-  const isEmpty = data && visibleFiles.length === 0;
+  const visibleFolders = [...(data?.folders ?? [])].sort((left, right) => {
+    const byName = left.name.localeCompare(right.name, 'zh-Hant');
+    return byName !== 0 ? byName : left.path.localeCompare(right.path, 'zh-Hant');
+  });
+  // 顶部 chips 只展示当前目录的直属子文件夹；递归响应包含全部后代文件夹。
+  const directFolders = visibleFolders.filter((folder) => {
+    const index = folder.path.lastIndexOf('/');
+    const parent = index >= 0 ? folder.path.slice(0, index) : '';
+    return parent === path;
+  });
+  const isEmpty = data && visibleFolders.length === 0 && visibleFiles.length === 0;
   const netState = offline ? 'offline' : loading && !data ? 'connecting' : 'online';
   const netLabel = netState === 'offline' ? '离线' : netState === 'connecting' ? '连接中' : '在线';
   const selectedFiles = visibleFiles.filter((file) => selectedIds.has(file.id));
@@ -1089,6 +1112,11 @@ function MainScreen({
     });
   }
 
+  function navigateFolder(next: string) {
+    setPath(next);
+    setQuery('');
+  }
+
   async function renameFolder(folder: { name: string; path: string }) {
     setFolderMenu(null);
     const name = await prompt({ title: '重命名文件夹', initialValue: folder.name, placeholder: '输入文件夹名称' });
@@ -1257,11 +1285,11 @@ function MainScreen({
 
       <div className="chips">
         <button className="chip on">全部</button>
-        {data?.folders.map((folder) => (
+        {directFolders.map((folder) => (
           <button
             className="chip"
             key={folder.path}
-            onClick={() => { setPath(folder.path); setQuery(''); }}
+            onClick={() => navigateFolder(folder.path)}
           >
             {folder.name}
           </button>
@@ -1325,6 +1353,13 @@ function MainScreen({
         </div>
       ) : null}
 
+      {!loading && data?.truncated ? (
+        <div className="banner">
+          <Icon name="warning" />
+          当前目录内容较多，仅显示部分文件夹和素材，请用搜索或进入子文件夹查看
+        </div>
+      ) : null}
+
       <main className="content" data-guide="content">
         {loading ? (
           <>
@@ -1358,7 +1393,13 @@ function MainScreen({
         ) : isEmpty ? (
           <div className="empty">
             <span className="emptymark"><Mark /></span>
-            <h4>{query.trim() || kindFilter !== 'all' ? '没有找到匹配的素材' : '这个文件夹还没有素材'}</h4>
+            <h4>
+              {query.trim() || kindFilter !== 'all'
+                ? '没有找到匹配的素材'
+                : path
+                  ? '这个文件夹下还没有文件夹和素材'
+                  : '还没有文件夹和素材'}
+            </h4>
             <p>
               {query.trim() || kindFilter !== 'all'
                 ? '换个关键词或筛选条件后再试。'
@@ -1377,9 +1418,29 @@ function MainScreen({
           </div>
         ) : (
           <>
-            {visibleFiles.length > 0 ? (
+            {visibleFolders.length > 0 || visibleFiles.length > 0 ? (
               view === 'grid' ? (
                 <div className="grid">
+                  {visibleFolders.map((folder) => {
+                    const relative = relativeFolderPath(folder.path, path);
+                    const parentLabel = folderParentLabel(folder.path, path);
+                    return (
+                      <figure
+                        className="thumbcard foldercard"
+                        key={`folder:${folder.path}`}
+                        title={`打开文件夹 ${relative}`}
+                        onClick={() => navigateFolder(folder.path)}
+                      >
+                        <span className="thumb folder">
+                          <Icon name="folder" />
+                        </span>
+                        <figcaption title={folder.name}>{folder.name}</figcaption>
+                        {parentLabel ? (
+                          <span className="foldermeta" title={relative}>{parentLabel}</span>
+                        ) : null}
+                      </figure>
+                    );
+                  })}
                   {visibleFiles.map((file) => (
                     <figure
                       className={`thumbcard ${selectedIds.has(file.id) ? 'selected' : ''}`}
@@ -1414,6 +1475,26 @@ function MainScreen({
                 </div>
               ) : (
                 <div className="list">
+                  {visibleFolders.map((folder) => {
+                    const parentLabel = folderParentLabel(folder.path, path);
+                    return (
+                      <div
+                        className="lrow folderrow"
+                        key={`folder:${folder.path}`}
+                        onClick={() => navigateFolder(folder.path)}
+                      >
+                        <span className="thumb folder compact">
+                          <Icon name="folder" />
+                        </span>
+                        <div className="lmain">
+                          <div className="lname">{folder.name}</div>
+                          <div className="lmeta">
+                            文件夹{parentLabel ? ` · ${parentLabel}` : ''}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                   {visibleFiles.map((file) => (
                     <div
                       className={`lrow ${selectedIds.has(file.id) ? 'sel' : ''}`}

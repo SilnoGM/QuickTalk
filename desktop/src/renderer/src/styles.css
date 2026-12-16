@@ -2281,6 +2281,45 @@ html.ball-mode body {
   background: #f8fafc;
 }
 
+.thumbcard .thumb.folder {
+  background: var(--qt-primary-50);
+  color: var(--qt-primary);
+}
+
+.thumbcard .thumb.folder .ico {
+  width: 36px;
+  height: 36px;
+  stroke-width: 1.5;
+}
+
+.foldercard figcaption {
+  font-weight: 500;
+}
+
+.foldermeta {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.lrow .thumb.folder {
+  background: var(--qt-primary-50);
+  color: var(--qt-primary);
+}
+
+.lrow .thumb.compact.folder .ico {
+  width: 18px;
+  height: 18px;
+}
+
+.folderrow .lname {
+  font-weight: 600;
+}
+
 .thumbcard figcaption {
   height: 18px;
   line-height: 18px;

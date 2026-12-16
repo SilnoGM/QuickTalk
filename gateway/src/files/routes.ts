@@ -7,7 +7,7 @@ import { files, folders } from '../db/schema.js';
 import type { AppDb } from '../db/types.js';
 import { AppError } from '../errors.js';
 import { createAuthGuard } from '../auth/guard.js';
-import { indexDirectory } from './indexer.js';
+import { indexDirectory, indexSubtree, MAX_RECURSIVE_ENTRIES, subtreeCondition } from './indexer.js';
 import { parseRelativePath } from './paths.js';
 import { resolveFile, userRootRealPath } from './fs.js';
 import { ensureThumbnail, renderClipboardImage, renderPreview } from './thumbnails.js';
@@ -15,7 +15,8 @@ import { fileDto } from './dto.js';
 
 const querySchema = z.object({
   path: z.string().optional(),
-  q: z.string().max(100).optional()
+  q: z.string().max(100).optional(),
+  recursive: z.enum(['0', '1']).optional()
 });
 
 // 原文件下载按扩展名给出 MIME，未知类型统一按二进制流，不做内容嗅探。
@@ -110,18 +111,28 @@ export function registerFileRoutes(app: FastifyInstance, config: AppConfig, db: 
     const query = querySchema.parse(request.query);
     const relative = parseRelativePath(query.path ?? '');
     const search = query.q?.trim() ?? '';
-    await indexDirectory(config, db, request.auth!.user.id, relative);
+    const recursive = query.recursive === '1';
 
-    const folderConditions = [
-      eq(folders.userId, request.auth!.user.id),
-      eq(folders.parentPath, relative),
-      isNull(folders.deletedAt)
-    ];
-    const fileConditions = [
-      eq(files.userId, request.auth!.user.id),
-      eq(files.parentPath, relative),
-      isNull(files.deletedAt)
-    ];
+    let indexTruncated = false;
+    if (recursive) {
+      const indexed = await indexSubtree(config, db, request.auth!.user.id, relative);
+      indexTruncated = indexed.truncated;
+    } else {
+      await indexDirectory(config, db, request.auth!.user.id, relative);
+    }
+
+    const folderConditions = [eq(folders.userId, request.auth!.user.id), isNull(folders.deletedAt)];
+    const fileConditions = [eq(files.userId, request.auth!.user.id), isNull(files.deletedAt)];
+    if (recursive) {
+      // 根目录不限制前缀，直接包含整个用户目录；子目录只取该子树内的后代。
+      if (relative) {
+        folderConditions.push(subtreeCondition(folders.relativePath, relative));
+        fileConditions.push(subtreeCondition(files.relativePath, relative));
+      }
+    } else {
+      folderConditions.push(eq(folders.parentPath, relative));
+      fileConditions.push(eq(files.parentPath, relative));
+    }
     if (search) {
       folderConditions.push(like(folders.name, `%${search}%`));
       fileConditions.push(like(files.name, `%${search}%`));
@@ -129,16 +140,34 @@ export function registerFileRoutes(app: FastifyInstance, config: AppConfig, db: 
 
     const folderRows = db.select().from(folders).where(and(...folderConditions)).all();
     const fileRows = db.select().from(files).where(and(...fileConditions)).all();
+    let folderItems = folderRows
+      .map((row) => ({ name: row.name, path: row.relativePath }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+    let fileItems = fileRows
+      .map(fileDto)
+      .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+
+    let truncated = indexTruncated;
+    if (recursive) {
+      // 文件夹优先，再按剩余额度截取文件，保证文件夹 + 文件总数不超过上限。
+      const limitedFolders = folderItems.slice(0, MAX_RECURSIVE_ENTRIES);
+      const limitedFiles = fileItems.slice(
+        0,
+        Math.max(0, MAX_RECURSIVE_ENTRIES - limitedFolders.length)
+      );
+      if (limitedFolders.length < folderItems.length || limitedFiles.length < fileItems.length) {
+        truncated = true;
+      }
+      folderItems = limitedFolders;
+      fileItems = limitedFiles;
+    }
 
     return {
       path: relative,
       query: search,
-      folders: folderRows
-        .map((row) => ({ name: row.name, path: row.relativePath }))
-        .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant')),
-      files: fileRows
-        .map(fileDto)
-        .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'))
+      folders: folderItems,
+      files: fileItems,
+      truncated: recursive ? truncated : false
     };
   });
 
