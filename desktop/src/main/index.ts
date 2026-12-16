@@ -13,6 +13,7 @@ import {
   type MenuItemConstructorOptions
 } from 'electron';
 import { ensureDeviceId, registerIpcHandlers, restoreSession } from './api.js';
+import { createWindowDragTracker } from './windowDrag.js';
 import { getGatewayUrl, loadGatewayConfig } from './gatewayConfig.js';
 import { registerSetupIpc } from './setup.js';
 import { startDragCache, stopDragCache } from './dragCache.js';
@@ -58,7 +59,6 @@ let tray: Tray | null = null;
 let ballWindow: BrowserWindow | null = null;
 let quitting = false;
 let ballDragOffset: { offsetX: number; offsetY: number } | null = null;
-let windowDragOffset: { x: number; y: number } | null = null;
 let windowDragTimer: NodeJS.Timeout | null = null;
 let filesWindowSaveTimer: NodeJS.Timeout | null = null;
 let lastMainFocusAt = 0;
@@ -66,48 +66,49 @@ let ballPressedAt = 0;
 let panelPinned = false;
 let guidePending = false;
 const ballSize = 64;
+const mainWindowSize = { width: 480, height: 720 };
 
 function stopWindowDrag() {
   if (windowDragTimer) {
     clearInterval(windowDragTimer);
     windowDragTimer = null;
   }
-  windowDragOffset = null;
 }
 
 function startWindowDrag(targetWindow: BrowserWindow | null) {
   if (!targetWindow || targetWindow.isDestroyed()) return;
   stopWindowDrag();
-  const cursor = screen.getCursorScreenPoint();
-  const bounds = targetWindow.getBounds();
-  windowDragOffset = { x: cursor.x - bounds.x, y: cursor.y - bounds.y };
+  const tracker = createWindowDragTracker(
+    screen.getCursorScreenPoint(),
+    targetWindow.getBounds()
+  );
   windowDragTimer = setInterval(() => {
-    if (!targetWindow || targetWindow.isDestroyed() || !windowDragOffset) {
+    if (!targetWindow || targetWindow.isDestroyed()) {
       stopWindowDrag();
       return;
     }
-    const point = screen.getCursorScreenPoint();
-    targetWindow.setPosition(
-      Math.round(point.x - windowDragOffset.x),
-      Math.round(point.y - windowDragOffset.y)
-    );
+    const next = tracker.nextBounds(screen.getCursorScreenPoint());
+    if (next) targetWindow.setBounds(next);
   }, 16);
 }
 
 function createWindow() {
   const window = new BrowserWindow({
-    width: 480,
-    height: 720,
-    minWidth: 480,
-    maxWidth: 480,
-    minHeight: 720,
-    maxHeight: 720,
+    width: mainWindowSize.width,
+    height: mainWindowSize.height,
+    minWidth: mainWindowSize.width,
+    maxWidth: mainWindowSize.width,
+    minHeight: mainWindowSize.height,
+    maxHeight: mainWindowSize.height,
     useContentSize: true,
     resizable: false,
     maximizable: false,
     fullscreenable: false,
     movable: process.platform !== 'darwin',
     frame: false,
+    // 主面板固定尺寸，不需要 Windows 无边框窗口向窗口外扩展的 resize 热区；
+    // 关闭 thickFrame 可避免 insets 在非 100% 缩放下随窗口移动累积舍入误差。
+    ...(process.platform === 'win32' ? { thickFrame: false } : {}),
     show: false,
     title: 'QuickTalk-千树聊单助手',
     backgroundColor: '#EEF2F7',
@@ -424,17 +425,19 @@ function positionMainWindow() {
       ? screen.getDisplayMatching(ballWindow.getBounds())
       : screen.getPrimaryDisplay();
   const area = display.workArea;
-  const bounds = mainWindow.getBounds();
+  const { width, height } = mainWindowSize;
   const margin = 24;
   const ballBounds = ballWindow && !ballWindow.isDestroyed() ? ballWindow.getBounds() : null;
   // 悬浮球常驻右侧时，面板右边缘停在球左侧 12px，避免球压住页面。
   const preferredRight = ballBounds ? ballBounds.x - 12 : area.x + area.width - margin;
-  let x = preferredRight - bounds.width;
-  if (x < area.x) x = area.x + area.width - bounds.width - margin;
-  mainWindow.setPosition(
-    Math.max(area.x, x),
-    Math.max(area.y, area.y + Math.round((area.height - bounds.height) / 2))
-  );
+  let x = preferredRight - width;
+  if (x < area.x) x = area.x + area.width - width - margin;
+  mainWindow.setBounds({
+    x: Math.max(area.x, x),
+    y: Math.max(area.y, area.y + Math.round((area.height - height) / 2)),
+    width,
+    height
+  });
 }
 
 async function showWindow(captureTarget = false) {
