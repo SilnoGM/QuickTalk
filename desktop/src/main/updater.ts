@@ -1,12 +1,21 @@
-import { app, dialog, ipcMain, Notification } from 'electron';
+import { app, dialog, ipcMain } from 'electron';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
 import { autoUpdater, type ProgressInfo, type UpdateInfo } from 'electron-updater';
 import { getGatewayUrl } from './gatewayConfig.js';
+import {
+  buildSnoozeRecord,
+  parseReminderRecord,
+  shouldRemindUpdate,
+  type UpdateReminderRecord
+} from './updateReminder.js';
 import type { ApiResult, UpdateState, UpdateStatus } from '../shared/types.js';
 
 // 更新包与清单由管理员放到 NAS updates 目录，经同一网关地址的 /updates/ 提供；
 // 不使用公网更新服务器，也不在客户端硬编码版本地址。
 const AUTO_CHECK_DELAY_MS = 60_000;
-const AUTO_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
+const AUTO_CHECK_INTERVAL_MS = 30 * 60 * 1000;
+const REMINDER_FILE = 'update-reminder.json';
 
 let state: UpdateState = {
   status: app.isPackaged ? 'idle' : 'disabled',
@@ -20,7 +29,10 @@ let manualCheck = false;
 let manualDialog = false;
 let pendingDownloadVersion: string | null = null;
 let activeFeedUrl: string | null = null;
-let activeNotification: Notification | null = null;
+let reminderRecord: UpdateReminderRecord | null = null;
+let reminderLoadPromise: Promise<void> | null = null;
+let reminderTimer: NodeJS.Timeout | null = null;
+let reminderDialogOpen = false;
 
 function ok<T>(data: T): ApiResult<T> {
   return { ok: true, data };
@@ -73,34 +85,6 @@ function normalizeReleaseNotes(value: UpdateInfo['releaseNotes']): string | unde
   return undefined;
 }
 
-// 系统通知只放一行摘要，完整文案在设置页展示。
-function releaseNotesSummary(notes: string | undefined): string | undefined {
-  if (!notes) return undefined;
-  const line = notes.replace(/\s+/g, ' ').trim();
-  if (!line) return undefined;
-  return line.length > 80 ? `${line.slice(0, 80)}…` : line;
-}
-
-function showDownloadedNotification(version: string, releaseNotes?: string) {
-  if (!Notification.isSupported()) return;
-  activeNotification?.close();
-  const summary = releaseNotesSummary(releaseNotes);
-  const notification = new Notification({
-    title: 'QuickTalk 更新已就绪',
-    body: summary
-      ? `v${version} 已下载：${summary}\n点击重启并安装`
-      : `v${version} 已下载，点击重启并安装`
-  });
-  activeNotification = notification;
-  notification.on('click', () => {
-    installUpdate();
-  });
-  notification.on('close', () => {
-    if (activeNotification === notification) activeNotification = null;
-  });
-  notification.show();
-}
-
 async function showManualResult(title: string, message: string, detail?: string) {
   await dialog.showMessageBox({
     type: 'info',
@@ -108,6 +92,97 @@ async function showManualResult(title: string, message: string, detail?: string)
     message,
     ...(detail ? { detail } : {})
   });
+}
+
+function reminderPath() {
+  return path.join(app.getPath('userData'), REMINDER_FILE);
+}
+
+// 「稍后更新」状态写入 userData，重启应用后仍遵守当天不再提醒和次日 10 点再提醒。
+function ensureReminderLoaded(): Promise<void> {
+  reminderLoadPromise ??= (async () => {
+    try {
+      const raw = await fs.readFile(reminderPath(), 'utf8');
+      reminderRecord = parseReminderRecord(JSON.parse(raw));
+    } catch {
+      reminderRecord = null;
+    }
+  })();
+  return reminderLoadPromise;
+}
+
+async function saveReminderRecord(record: UpdateReminderRecord) {
+  reminderRecord = record;
+  await fs
+    .writeFile(reminderPath(), JSON.stringify(record, null, 2), 'utf8')
+    .catch(() => undefined);
+}
+
+async function clearReminderRecord() {
+  reminderRecord = null;
+  await fs.rm(reminderPath(), { force: true }).catch(() => undefined);
+}
+
+function clearReminderTimer() {
+  if (!reminderTimer) return;
+  clearTimeout(reminderTimer);
+  reminderTimer = null;
+}
+
+function scheduleReminderTimer() {
+  clearReminderTimer();
+  if (!reminderRecord || state.status !== 'downloaded' || !state.version) return;
+  if (reminderRecord.version !== state.version) return;
+  const due = Date.parse(reminderRecord.nextPromptAt);
+  if (!Number.isFinite(due)) return;
+  const delay = Math.min(Math.max(0, due - Date.now()), 2_147_000_000);
+  reminderTimer = setTimeout(() => {
+    reminderTimer = null;
+    void promptDownloadedUpdate();
+  }, delay);
+  reminderTimer.unref();
+}
+
+async function promptDownloadedUpdate() {
+  await ensureReminderLoaded();
+  if (reminderDialogOpen) return;
+  if (state.status !== 'downloaded' || !state.version) return;
+  const version = state.version;
+  if (!shouldRemindUpdate(reminderRecord, version, new Date())) {
+    scheduleReminderTimer();
+    return;
+  }
+
+  reminderDialogOpen = true;
+  clearReminderTimer();
+  const releaseNotes = state.releaseNotes;
+  try {
+    if (process.platform === 'darwin') app.focus({ steal: true });
+    const result = await dialog.showMessageBox({
+      type: 'info',
+      title: '发现新版本',
+      message: `发现新版本 v${version}`,
+      detail: releaseNotes
+        ? `更新内容：${releaseNotes}\n\n是否立即重启并更新？`
+        : '是否立即重启并更新？',
+      buttons: ['立即更新', '稍后更新'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true
+    });
+    if (result.response === 0) {
+      await clearReminderRecord();
+      const installed = installUpdate();
+      if (!installed.ok) {
+        await showManualResult('更新失败', installed.error.message);
+      }
+      return;
+    }
+    await saveReminderRecord(buildSnoozeRecord(version, new Date()));
+    scheduleReminderTimer();
+  } finally {
+    reminderDialogOpen = false;
+  }
 }
 
 export async function checkForUpdates(
@@ -197,6 +272,8 @@ export function initUpdater(
     ).verifyUpdateCodeSignature = false;
   }
 
+  void ensureReminderLoaded();
+
   autoUpdater.on('checking-for-update', () => {
     setState({ status: 'checking', message: undefined, releaseNotes: undefined });
   });
@@ -245,7 +322,7 @@ export function initUpdater(
       message: undefined,
       releaseNotes
     });
-    showDownloadedNotification(info.version, releaseNotes);
+    void promptDownloadedUpdate();
   });
   autoUpdater.on('error', (error: Error) => {
     const message = error.message || '检查更新失败';
