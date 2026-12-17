@@ -29,7 +29,7 @@
         <a href="#faq">常见问题</a>
       </nav>
       <div class="header-actions">
-        <span class="version-chip">v<span data-version>2.4.0</span></span>
+        <span class="version-chip">v<span data-version>2.4.1</span></span>
         <a class="btn btn-primary btn-sm" href="#download">下载最新版</a>
       </div>
     </div>
@@ -53,7 +53,7 @@
             </a>
           </div>
           <p class="hero-meta">
-            <span>最新版 v<span data-version>2.4.0</span></span>
+            <span>最新版 v<span data-version>2.4.1</span></span>
             <span class="meta-dot" aria-hidden="true"></span>
             <span>macOS（Apple Silicon）与 Windows 10 x64</span>
           </p>
@@ -159,7 +159,7 @@
             <p>不用把文件再传一套网盘。QuickTalk 直接读取办公室 NAS 的个人目录，多级目录树、搜索、标签筛选、预览都在面板里完成。</p>
             <ul class="check-list">
               <li>网格 / 列表视图，按文件名搜索，按类型与标签筛选</li>
-              <li>「全部」视图递归展示所有文件夹和素材，文件夹卡片可点击进入</li>
+              <li>「全部」视图展示当前目录直属文件夹卡片与素材，点击文件夹卡片进入对应目录</li>
               <li>图片、视频在面板内预览，视频带封面，可拖进度</li>
               <li>重命名只改主文件名，扩展名保持不变，避免类型判断出错</li>
             </ul>
@@ -265,14 +265,21 @@
         <header class="updates-head">
           <p class="eyebrow">最近更新</p>
           <h2>持续打磨每天都要用的细节</h2>
-          <p class="section-lead">当前版本 v<span data-version>2.4.0</span>。桌面端、网关与管理后台版本号保持一致。</p>
+          <p class="section-lead">当前版本 v<span data-version>2.4.1</span>。桌面端、网关与管理后台版本号保持一致。</p>
         </header>
         <ol class="update-list">
           <li class="update-item">
+            <span class="update-version">2.4.1</span>
+            <div>
+              <h3>修复「全部」视图层级过多</h3>
+              <p>素材「全部」视图现在只展示当前目录直属的文件夹和素材，文件夹以卡片显示并可点击进入，不再展开子文件夹内部内容。</p>
+            </div>
+          </li>
+          <li class="update-item">
             <span class="update-version">2.4.0</span>
             <div>
-              <h3>全部视图递归展示与更新提醒</h3>
-              <p>素材「全部」视图递归展示所有文件夹和素材，文件夹以卡片显示并可点击进入；更新检查改为每 30 分钟一次，下载完成后弹窗提醒，支持稍后更新并在次日上午 10:00 再提醒。</p>
+              <h3>更新提醒与文件夹卡片</h3>
+              <p>素材列表支持文件夹卡片展示；更新检查改为每 30 分钟一次，下载完成后弹窗提醒，支持稍后更新并在次日上午 10:00 再提醒。</p>
             </div>
           </li>
           <li class="update-item">
@@ -287,13 +294,6 @@
             <div>
               <h3>修复频繁退出登录</h3>
               <p>优化登录状态刷新，长时间空闲后操作或并发请求不再被误判为异常，减少频繁掉登录。</p>
-            </div>
-          </li>
-          <li class="update-item">
-            <span class="update-version">2.3.0</span>
-            <div>
-              <h3>网络诊断与内网官网</h3>
-              <p>登录页可检查并修复 hosts / DNS；新增内网官网与最新版下载入口，重启后网络异常不再清空登录态。</p>
             </div>
           </li>
         </ol>
@@ -341,7 +341,7 @@
           <img src="./assets/mark.svg" width="48" height="48" alt="">
           <div>
             <h2>现在就把素材库装到桌面</h2>
-            <p>当前版本 v<span data-version>2.4.0</span> · 仅办公室局域网可用</p>
+            <p>当前版本 v<span data-version>2.4.1</span> · 仅办公室局域网可用</p>
           </div>
         </div>
         <div class="cta-actions">
@@ -368,7 +368,7 @@
         <a href="#updates">更新</a>
         <a href="#faq">常见问题</a>
       </nav>
-      <p class="footer-note">仅供办公室局域网使用 · 当前版本 v<span data-version>2.4.0</span></p>
+      <p class="footer-note">仅供办公室局域网使用 · 当前版本 v<span data-version>2.4.1</span></p>
     </div>
   </footer>
 </body>

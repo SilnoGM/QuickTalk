@@ -33,7 +33,7 @@ function formatDate(value: string) {
   return new Date(value).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
 }
 
-// 递归「全部」视图里文件夹卡片显示相对当前目录的路径，便于区分不同层级的同名文件夹。
+// 文件夹卡片显示相对当前目录的路径，便于展示名称和定位目标目录。
 function relativeFolderPath(folderPath: string, currentPath: string) {
   if (!currentPath) return folderPath;
   const prefix = `${currentPath}/`;
@@ -557,7 +557,7 @@ function MainScreen({
     const timer = setTimeout(() => {
       setLoading(true);
       setError('');
-      void window.quicktalk.listFiles(path, query.trim() || undefined, true).then((result) => {
+      void window.quicktalk.listFiles(path, query.trim() || undefined).then((result) => {
         if (!active) return;
         setLoading(false);
         if (result.ok) {
@@ -664,7 +664,7 @@ function MainScreen({
     const byName = left.name.localeCompare(right.name, 'zh-Hant');
     return byName !== 0 ? byName : left.path.localeCompare(right.path, 'zh-Hant');
   });
-  // 顶部 chips 只展示当前目录的直属子文件夹；递归响应包含全部后代文件夹。
+  // 顶部 chips 只展示当前目录的直属子文件夹（列表接口默认也返回直属一层）。
   const directFolders = visibleFolders.filter((folder) => {
     const index = folder.path.lastIndexOf('/');
     const parent = index >= 0 ? folder.path.slice(0, index) : '';
